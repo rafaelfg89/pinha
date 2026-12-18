@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/images/pinha-icone.png" width="112" alt="Ícone da Pinha: araucária no sol" />
+  <img src="docs/images/pinha-book-logo.svg" width="260" alt="Logo do Pinha Book: pinhões em leque ao redor de um livro aberto" />
 </p>
 
-<h1 align="center">Pinha</h1>
+<h1 align="center">Pinha Book</h1>
 
 <p align="center">
   <strong>O leitor de PDF que lembra onde você parou — e explica as palavras que você não conhece.</strong>
@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://github.com/rafaelfg89/pinha/releases/latest"><strong>⬇ Baixar para Windows</strong></a> ·
-  <a href="#por-que-a-pinha-existe">Por que existe</a> ·
+  <a href="#por-que-o-pinha-book-existe">Por que existe</a> ·
   <a href="#o-resultado">O resultado</a> ·
   <a href="#como-foi-feito">Como foi feito</a> ·
   <a href="#desenvolvimento">Desenvolvimento</a>
@@ -31,16 +31,16 @@
 
 ---
 
-## Por que a Pinha existe
+## Por que o Pinha Book existe
 
 Leio muito no computador — livros e materiais de design, produto e tecnologia, quase sempre em inglês. Dois problemas me acompanhavam toda vez:
 
 1. **A leitura não continuava de onde eu tinha parado.** Fechava o PDF e, ao abrir de novo, ele voltava para a página 1. Em um livro de 300 páginas, eu perdia minutos procurando onde estava — e às vezes simplesmente desistia.
 2. **Entender uma palavra exigia sair da leitura.** Cada palavra desconhecida virava uma aba nova: o Google para o significado, um tradutor, um vídeo para ouvir a pronúncia. O foco ia embora e, pior, a palavra se perdia: eu pesquisava a mesma coisa semanas depois.
 
-A Pinha nasceu para resolver essas duas dores com dois princípios simples: **abrir é continuar** e **uma palavra, um gesto**.
+O Pinha Book nasceu para resolver essas duas dores com dois princípios simples: **abrir é continuar** e **uma palavra, um gesto**.
 
-> **Por que "Pinha"?** A pinha é o fruto da araucária — ela guarda os pinhões. O app guarda onde você parou e as palavras que você aprendeu. O ícone traz a araucária no sol, nas cores do pinheiral.
+> **Por que "Pinha Book"?** A pinha é o fruto da araucária — ela guarda os pinhões. O app guarda onde você parou e as palavras que você aprendeu. Na logo, os pinhões se abrem em leque ao redor de um livro aberto.
 
 ## O resultado
 
@@ -81,7 +81,7 @@ Palavras, páginas e trechos ficam em **Salvos**, sempre com o livro e a página
 
 ## Instalação
 
-1. Baixe o **`Pinha-Setup-0.1.0.exe`** na página de [Releases](https://github.com/rafaelfg89/pinha/releases/latest).
+1. Baixe o **`Pinha-Book-Setup-0.1.0.exe`** na página de [Releases](https://github.com/rafaelfg89/pinha/releases/latest).
 2. Execute o instalador. Ele cria atalhos na Área de Trabalho e no Menu Iniciar e pode ser associado a arquivos `.pdf`.
 
 > O instalador ainda não tem assinatura digital, então o Windows pode exibir "O Windows protegeu o computador". Clique em **Mais informações › Executar assim mesmo**. A assinatura e a publicação na Microsoft Store estão no roadmap.
@@ -112,7 +112,7 @@ O projeto foi do problema ao app instalável seguindo um processo de produto com
 
 **5. Desenvolvimento e testes.** MVP em Electron, testado de ponta a ponta com PDFs reais: importar, gerar capas e índice, ler, **fechar o app, reabrir e confirmar que voltou na mesma página**, consultar uma palavra e salvá-la.
 
-**6. Marca.** Nome e ícone definidos depois de explorar várias direções — a escolhida foi a araucária no sol, nas cores do pinheiral.
+**6. Marca.** Depois de explorar várias direções no Figma, o nome ficou **Pinha Book** e a logo — pinhões em leque com um livro aberto — foi desenhada pelo autor, limpa e vetorizada no Figma para virar o ícone do app.
 
 ## Arquitetura
 
@@ -153,6 +153,7 @@ npm run dev
 | `npm run dist:store` | Gera o pacote AppX para a Microsoft Store |
 | `npm run test:e2e` | Teste de ponta a ponta com PDFs reais (em perfil temporário) |
 | `node scripts/import-pdfs.mjs <pasta> [filtro]` | Importa PDFs para a biblioteca sem abrir a interface |
+| `node scripts/screenshots.mjs` | Regera as capturas do README (`DEMO_PDFS` = pasta com PDFs de demonstração) |
 
 Teste de ponta a ponta (não mexe na sua biblioteca):
 
@@ -173,7 +174,7 @@ docs           planejamento, screenshots e imagens do processo
 
 ## Privacidade
 
-Biblioteca, progresso, vocabulário e estatísticas ficam apenas no seu computador, em `%APPDATA%\Pinha\pinha.db`. Os PDFs continuam onde você os guardou — a Pinha só lembra o caminho. A única coisa que sai do computador é a palavra (ou frase) consultada, enviada ao dicionário e ao serviço de tradução.
+Biblioteca, progresso, vocabulário e estatísticas ficam apenas no seu computador, em `%APPDATA%\Pinha\pinha.db`. Os PDFs continuam onde você os guardou — o Pinha Book só lembra o caminho. A única coisa que sai do computador é a palavra (ou frase) consultada, enviada ao dicionário e ao serviço de tradução.
 
 ## Roadmap
 

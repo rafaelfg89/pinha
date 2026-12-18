@@ -65,7 +65,7 @@ function Shell(): React.ReactNode {
   return (
     <div className="app">
       <header className="titlebar">
-        <span>Pinha</span>
+        <span>Pinha Book</span>
         {currentDoc && (
           <>
             <span className="dot">—</span>
@@ -89,7 +89,7 @@ function Shell(): React.ReactNode {
           <div>
             <FolderPlus size={32} color="var(--accent-ink)" />
             <p className="t-heading-m">Solte para adicionar à biblioteca</p>
-            <p className="t-body-s c-secondary">O arquivo continua onde está; a Pinha só lembra o caminho.</p>
+            <p className="t-body-s c-secondary">O arquivo continua onde está; o Pinha Book só lembra o caminho.</p>
           </div>
         </div>
       )}

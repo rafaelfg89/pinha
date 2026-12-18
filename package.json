@@ -1,6 +1,6 @@
 {
   "name": "pinha",
-  "productName": "Pinha",
+  "productName": "Pinha Book",
   "version": "0.1.0",
   "description": "Leitor de PDF que retoma a leitura de onde você parou e transforma palavras desconhecidas em aprendizado.",
   "private": true,
@@ -18,7 +18,7 @@
   },
   "build": {
     "appId": "com.studioaraucaria.pinha",
-    "productName": "Pinha",
+    "productName": "Pinha Book",
     "copyright": "© 2026 Studio Araucaria",
     "directories": {
       "output": "release",
@@ -39,9 +39,9 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
-      "shortcutName": "Pinha",
+      "shortcutName": "Pinha Book",
       "runAfterFinish": true,
-      "artifactName": "Pinha-Setup-${version}.${ext}"
+      "artifactName": "Pinha-Book-Setup-${version}.${ext}"
     },
     "fileAssociations": [
       {

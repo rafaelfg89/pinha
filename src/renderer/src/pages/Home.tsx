@@ -58,7 +58,7 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
             {name ? `, ${name}` : ''}
           </h1>
           <p className="t-body-m" style={{ maxWidth: 520 }}>
-            Abra seus PDFs aqui. A Pinha lembra exatamente onde você parou em cada livro, e com um duplo clique
+            Abra seus PDFs aqui. O Pinha Book lembra exatamente onde você parou em cada livro, e com um duplo clique
             numa palavra mostra pronúncia, significado e tradução.
           </p>
           <div className="row">
@@ -83,7 +83,7 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
                 <p className="t-body-m c-secondary" style={{ margin: 0 }}>
                   {current?.position && current.position.page > 1
                     ? `Você parou na página ${current.position.page} de ${current.title} ${relativeTime(current.position.updatedAt)}. Bora continuar?`
-                    : 'Escolha um livro para começar. A Pinha guarda sua posição automaticamente.'}
+                    : 'Escolha um livro para começar. O Pinha Book guarda sua posição automaticamente.'}
                 </p>
               </div>
               {current && (
