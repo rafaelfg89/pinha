@@ -1,0 +1,86 @@
+/* Tokens do Figma "Folio / Cores" e "Folio / Dimensões" (arquivo do projeto Pinha) (modos Light/Dark). */
+:root {
+  --bg-canvas: #f6f3ee;
+  --bg-surface: #ffffff;
+  --bg-subtle: #efebe4;
+  --bg-inverse: #1b1a18;
+  --text-primary: #1b1a18;
+  --text-secondary: #6f6a62;
+  --text-tertiary: #a39e95;
+  --text-inverse: #ffffff;
+  --border-default: #e7e2da;
+  --accent-primary: #f4b23e;
+  --accent-soft: #fdf1d8;
+  --accent-ink: #8a5a00;
+  --highlight-yellow: #fce58a;
+  --status-success: #3f9a6b;
+  --status-danger: #e0533d;
+  --reader-bg: #efebe4;
+  --page-filter: none;
+
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-56: 56px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-full: 999px;
+
+  --font-display: 'Fraunces Variable', Georgia, serif;
+  --font-ui: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-reading: 'Literata Variable', Georgia, serif;
+
+  --shadow-card: 0 4px 24px rgba(26, 20, 13, 0.06);
+  --shadow-popover: 0 16px 48px rgba(26, 20, 13, 0.14), 0 2px 6px rgba(26, 20, 13, 0.06);
+  --titlebar-h: 36px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-canvas: #141311;
+    --bg-surface: #1e1c1a;
+    --bg-subtle: #2a2724;
+    --bg-inverse: #f2efea;
+    --text-primary: #f2efea;
+    --text-secondary: #a8a29a;
+    --text-tertiary: #6f6a62;
+    --text-inverse: #1b1a18;
+    --border-default: #34312d;
+    --accent-soft: #3a2f1a;
+    --accent-ink: #f6c870;
+    --highlight-yellow: #6b5a17;
+    --status-success: #5dbb8a;
+    --status-danger: #f07a66;
+    --reader-bg: #0f0e0d;
+    /* Páginas do PDF em tons escuros sem destruir imagens demais. */
+    --page-filter: invert(0.88) hue-rotate(180deg) contrast(0.92);
+    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.3);
+    --shadow-popover: 0 16px 48px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+    color-scheme: dark;
+  }
+}
+
+/* Estilos de texto (Figma → Text styles) */
+.t-display-xl { font: 600 40px/48px var(--font-display); letter-spacing: -0.01em; }
+.t-display-l { font: 600 28px/36px var(--font-display); letter-spacing: -0.005em; }
+.t-heading-m { font: 600 20px/28px var(--font-display); }
+.t-heading-s { font: 600 16px/24px var(--font-ui); }
+.t-body-m { font: 400 14px/22px var(--font-ui); }
+.t-body-s { font: 400 13px/20px var(--font-ui); }
+.t-label-m { font: 500 13px/16px var(--font-ui); }
+.t-label-s { font: 600 11px/14px var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; }
+.t-reading { font: 400 17px/30px var(--font-reading); }
+.t-example { font: italic 400 14px/22px var(--font-reading); }
+
+.c-secondary { color: var(--text-secondary); }
+.c-tertiary { color: var(--text-tertiary); }
+.c-ink { color: var(--accent-ink); }
+.c-success { color: var(--status-success); }

@@ -1,0 +1,74 @@
+{
+  "name": "pinha",
+  "productName": "Pinha",
+  "version": "0.1.0",
+  "description": "Leitor de PDF que retoma a leitura de onde você parou e transforma palavras desconhecidas em aprendizado.",
+  "private": true,
+  "main": "./out/main/index.js",
+  "author": "Studio Araucaria",
+  "scripts": {
+    "postinstall": "node scripts/copy-pdfjs-assets.mjs",
+    "dev": "electron-vite dev",
+    "build": "npm run typecheck && electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "dist": "npm run build && electron-builder --win nsis",
+    "dist:store": "npm run build && electron-builder --win appx",
+    "test:e2e": "electron-vite build && node scripts/e2e-smoke.mjs"
+  },
+  "build": {
+    "appId": "com.studioaraucaria.pinha",
+    "productName": "Pinha",
+    "copyright": "© 2026 Studio Araucaria",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "out/**/*"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Pinha",
+      "runAfterFinish": true,
+      "artifactName": "Pinha-Setup-${version}.${ext}"
+    },
+    "fileAssociations": [
+      {
+        "ext": "pdf",
+        "name": "Documento PDF",
+        "description": "Documento PDF",
+        "role": "Viewer"
+      }
+    ]
+  },
+  "devDependencies": {
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/literata": "^5.3.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "lucide-react": "^1.94.0",
+    "pdfjs-dist": "^6.5.438",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}

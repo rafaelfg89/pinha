@@ -1,0 +1,258 @@
+import { createHash } from 'node:crypto'
+import { createReadStream, existsSync } from 'node:fs'
+import { readFile, readdir, stat } from 'node:fs/promises'
+import { basename, extname, join } from 'node:path'
+import { getDb, tx, uuidv7 } from '../db'
+import type { Doc, DocMetaUpdate } from '@shared/types'
+
+interface DocRow {
+  id: string
+  fingerprint: string
+  title: string
+  author: string | null
+  title_source: string
+  file_path: string
+  page_count: number | null
+  cover: string | null
+  added_at: number
+  last_opened_at: number | null
+  indexed_at: number | null
+  p_page: number | null
+  p_top: number | null
+  p_left: number | null
+  p_scale: string | null
+  p_max: number | null
+  p_updated: number | null
+}
+
+const SELECT = `
+  SELECT d.*, p.page AS p_page, p.top AS p_top, p.left AS p_left, p.scale AS p_scale,
+         p.max_page AS p_max, p.updated_at AS p_updated
+  FROM documents d
+  LEFT JOIN reading_positions p ON p.document_id = d.id
+  WHERE d.deleted_at IS NULL`
+
+function toDoc(r: DocRow): Doc {
+  return {
+    id: r.id,
+    fingerprint: r.fingerprint,
+    title: r.title,
+    author: r.author,
+    filePath: r.file_path,
+    pageCount: r.page_count,
+    cover: r.cover,
+    addedAt: r.added_at,
+    lastOpenedAt: r.last_opened_at,
+    indexedAt: r.indexed_at,
+    missing: !existsSync(r.file_path),
+    position:
+      r.p_page != null
+        ? {
+            page: r.p_page,
+            top: r.p_top,
+            left: r.p_left,
+            scale: r.p_scale,
+            maxPage: r.p_max ?? r.p_page,
+            updatedAt: r.p_updated ?? 0
+          }
+        : null
+  }
+}
+
+export function listDocuments(): Doc[] {
+  const rows = getDb()
+    .prepare(`${SELECT} ORDER BY COALESCE(d.last_opened_at, 0) DESC, d.added_at DESC`)
+    .all() as unknown as DocRow[]
+  return rows.map(toDoc)
+}
+
+export function getDocument(id: string): Doc | null {
+  const row = getDb().prepare(`${SELECT} AND d.id = ?`).get(id) as unknown as DocRow | undefined
+  return row ? toDoc(row) : null
+}
+
+/** Identidade do documento = hash do conteúdo. Mover/renomear não perde o progresso. */
+export function fingerprintFile(path: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const hash = createHash('sha256')
+    createReadStream(path)
+      .on('data', (c) => hash.update(c))
+      .on('error', reject)
+      .on('end', () => resolve(hash.digest('hex')))
+  })
+}
+
+const TITLE_SMALL_WORDS = new Set([
+  'a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'vs', 'via',
+  'e', 'o', 'os', 'as', 'de', 'da', 'do', 'das', 'dos', 'em', 'um', 'uma', 'para', 'com'
+])
+
+function titleCase(s: string): string {
+  return s
+    .split(' ')
+    .map((w, i) => {
+      if (!w) return w
+      if (/[A-Z]/.test(w.slice(1))) return w // siglas/nomes já formatados (UX, iPhone)
+      const lower = w.toLowerCase()
+      if (i > 0 && TITLE_SMALL_WORDS.has(lower)) return lower
+      return w[0].toUpperCase() + w.slice(1)
+    })
+    .join(' ')
+}
+
+/** "_site.com_Design_for_how_people_think_-_John_Whalen.pdf" → título e autor. */
+export function parseFileName(fileName: string): { title: string; author: string | null } {
+  let base = basename(fileName, extname(fileName))
+  base = base.replace(/^[_\s-]*[\w-]+\.(com|org|net|info|io|me|to|ru|br)[_\s-]+/i, '')
+  base = base.replace(/_/g, ' ').replace(/\s+/g, ' ').trim()
+  const parts = base.split(/\s+-\s+/)
+  if (parts.length >= 2) {
+    return { title: titleCase(parts.slice(0, -1).join(' - ')), author: parts[parts.length - 1] }
+  }
+  return { title: titleCase(base) || 'Sem título', author: null }
+}
+
+function isPdf(p: string): boolean {
+  return extname(p).toLowerCase() === '.pdf'
+}
+
+export async function importPaths(paths: string[]): Promise<Doc[]> {
+  const db = getDb()
+  const out: Doc[] = []
+  for (const path of paths) {
+    if (!isPdf(path) || !existsSync(path)) continue
+    const fingerprint = await fingerprintFile(path)
+    const now = Date.now()
+    const existing = db.prepare('SELECT id FROM documents WHERE fingerprint = ?').get(fingerprint) as
+      | { id: string }
+      | undefined
+    let id: string
+    if (existing) {
+      id = existing.id
+      db.prepare(
+        'UPDATE documents SET file_path = ?, deleted_at = NULL, updated_at = ? WHERE id = ?'
+      ).run(path, now, id)
+    } else {
+      id = uuidv7()
+      const { title, author } = parseFileName(path)
+      db.prepare(
+        `INSERT INTO documents (id, fingerprint, title, author, file_path, added_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ).run(id, fingerprint, title, author, path, now, now)
+    }
+    const doc = getDocument(id)
+    if (doc) out.push(doc)
+  }
+  return out
+}
+
+export async function findPdfs(dir: string, depth = 3): Promise<string[]> {
+  const found: string[] = []
+  async function walk(d: string, level: number): Promise<void> {
+    let entries
+    try {
+      entries = await readdir(d, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const e of entries) {
+      if (e.name.startsWith('.') || e.name === 'node_modules') continue
+      const full = join(d, e.name)
+      if (e.isDirectory() && level < depth) await walk(full, level + 1)
+      else if (e.isFile() && isPdf(e.name)) found.push(full)
+    }
+  }
+  await walk(dir, 0)
+  return found
+}
+
+function looksLikeRealTitle(t: string): boolean {
+  const s = t.trim()
+  if (s.length < 3 || s.length > 200) return false
+  if (/\.(pdf|docx?|indd|com)\b|untitled|microsoft|^document\d*$|^\d+$/i.test(s)) return false
+  return true
+}
+
+function significantWords(s: string): Set<string> {
+  return new Set(
+    s
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[^\p{L}\p{N} ]/gu, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 4)
+  )
+}
+
+/**
+ * Metadados de PDF costumam vir com lixo ("002 - Gedenkemein", "Microsoft Word - x.docx").
+ * Só trocamos o título vindo do nome do arquivo se o dos metadados tiver alguma palavra em comum com ele.
+ */
+function metaTitleAgrees(metaTitle: string, fileTitle: string): boolean {
+  const fromFile = significantWords(fileTitle)
+  if (!fromFile.size) return true
+  for (const w of significantWords(metaTitle)) if (fromFile.has(w)) return true
+  return false
+}
+
+export function updateMeta(id: string, meta: DocMetaUpdate): Doc | null {
+  const db = getDb()
+  const row = db.prepare('SELECT title, title_source, author FROM documents WHERE id = ?').get(id) as
+    | { title: string; title_source: string; author: string | null }
+    | undefined
+  if (!row) return null
+  const now = Date.now()
+  tx(() => {
+    if (
+      meta.title &&
+      row.title_source === 'file' &&
+      looksLikeRealTitle(meta.title) &&
+      metaTitleAgrees(meta.title, row.title)
+    ) {
+      db.prepare("UPDATE documents SET title = ?, title_source = 'meta' WHERE id = ?").run(meta.title.trim(), id)
+    }
+    if (meta.author && !row.author && looksLikeRealTitle(meta.author)) {
+      db.prepare('UPDATE documents SET author = ? WHERE id = ?').run(meta.author.trim(), id)
+    }
+    if (meta.pageCount && meta.pageCount > 0) {
+      db.prepare('UPDATE documents SET page_count = ? WHERE id = ?').run(meta.pageCount, id)
+    }
+    if (meta.cover && meta.cover.startsWith('data:image/')) {
+      db.prepare('UPDATE documents SET cover = ? WHERE id = ?').run(meta.cover, id)
+    }
+    db.prepare('UPDATE documents SET updated_at = ? WHERE id = ?').run(now, id)
+  })
+  return getDocument(id)
+}
+
+export function markOpened(id: string): void {
+  getDb().prepare('UPDATE documents SET last_opened_at = ?, updated_at = ? WHERE id = ?').run(Date.now(), Date.now(), id)
+}
+
+export function removeDocument(id: string): void {
+  tx(() => {
+    const now = Date.now()
+    getDb().prepare('UPDATE documents SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now, now, id)
+    getDb().prepare('DELETE FROM doc_text WHERE document_id = ?').run(id)
+    getDb().prepare('UPDATE documents SET indexed_at = NULL WHERE id = ?').run(id)
+  })
+}
+
+export async function relocateDocument(id: string, newPath: string): Promise<Doc | null> {
+  const row = getDb().prepare('SELECT fingerprint FROM documents WHERE id = ?').get(id) as
+    | { fingerprint: string }
+    | undefined
+  if (!row || !isPdf(newPath)) return null
+  const fp = await fingerprintFile(newPath)
+  if (fp !== row.fingerprint) throw new Error('Esse arquivo não é o mesmo PDF da biblioteca.')
+  getDb().prepare('UPDATE documents SET file_path = ?, updated_at = ? WHERE id = ?').run(newPath, Date.now(), id)
+  return getDocument(id)
+}
+
+export async function readDocumentFile(id: string): Promise<Uint8Array> {
+  const doc = getDocument(id)
+  if (!doc) throw new Error('Documento não encontrado')
+  const s = await stat(doc.filePath)
+  if (s.size > 1024 * 1024 * 1024) throw new Error('Arquivo grande demais (> 1 GB)')
+  return new Uint8Array(await readFile(doc.filePath))
+}

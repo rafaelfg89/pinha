@@ -1,0 +1,179 @@
+import { app, BrowserWindow, nativeTheme, net, protocol, shell } from 'electron'
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
+import { join, normalize, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { closeDb, openDb } from './db'
+import { registerIpc } from './ipc'
+import { importPaths } from './services/library'
+import { getRaw, getSettings, setRaw } from './services/settings'
+
+// Em produção o renderer é servido por app://folio/ (fetch e workers do pdf.js funcionam; file:// não).
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }
+])
+
+// Mesmo nome (e pasta %APPDATA%\Pinha) em dev, testes e instalado.
+app.setName('Pinha')
+if (process.platform === 'win32') app.setAppUserModelId('com.studioaraucaria.pinha')
+// Perfil isolado para testes automatizados (não mexe na biblioteca real).
+if (process.env['FOLIO_USER_DATA']) app.setPath('userData', process.env['FOLIO_USER_DATA'])
+else {
+  const dir = join(app.getPath('appData'), 'Pinha')
+  migrateFromFolio(join(app.getPath('appData'), 'Folio'), dir)
+  app.setPath('userData', dir)
+}
+
+/** O app se chamava Folio: traz a biblioteca antiga (folio.db) na primeira execução como Pinha. */
+function migrateFromFolio(oldDir: string, newDir: string): void {
+  try {
+    if (existsSync(join(newDir, 'pinha.db')) || !existsSync(join(oldDir, 'folio.db'))) return
+    mkdirSync(newDir, { recursive: true })
+    for (const suffix of ['', '-wal', '-shm']) {
+      const from = join(oldDir, `folio.db${suffix}`)
+      if (existsSync(from)) copyFileSync(from, join(newDir, `pinha.db${suffix}`))
+    }
+  } catch (err) {
+    console.error('[migração Folio → Pinha]', err)
+  }
+}
+
+const isDev = !app.isPackaged && !!process.env['ELECTRON_RENDERER_URL']
+let win: BrowserWindow | null = null
+let pendingPdf: string | null = null
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', (_e, argv) => {
+    if (!win) return
+    if (win.isMinimized()) win.restore()
+    win.focus()
+    const pdf = pdfFromArgv(argv)
+    if (pdf) void openExternalPdf(pdf)
+  })
+  app.whenReady().then(start)
+}
+
+function pdfFromArgv(argv: string[]): string | null {
+  return argv.slice(1).find((a) => a.toLowerCase().endsWith('.pdf') && existsSync(a)) ?? null
+}
+
+async function openExternalPdf(path: string): Promise<void> {
+  const [doc] = await importPaths([path])
+  if (doc && win) win.webContents.send('app:open-document', doc.id)
+}
+
+const COLORS = {
+  light: { bg: '#F6F3EE', fg: '#1B1A18' },
+  dark: { bg: '#141311', fg: '#F2EFEA' }
+}
+
+function applyTheme(): void {
+  nativeTheme.themeSource = getSettings().theme
+  const c = nativeTheme.shouldUseDarkColors ? COLORS.dark : COLORS.light
+  if (win && process.platform === 'win32') {
+    win.setTitleBarOverlay({ color: c.bg, symbolColor: c.fg, height: 36 })
+    win.setBackgroundColor(c.bg)
+  }
+}
+
+function start(): void {
+  openDb()
+  nativeTheme.themeSource = getSettings().theme
+
+  const rendererDir = join(__dirname, '../renderer')
+  protocol.handle('app', (req) => {
+    const { pathname } = new URL(req.url)
+    const file = normalize(join(rendererDir, decodeURIComponent(pathname)))
+    if (!file.startsWith(rendererDir + sep)) return new Response('Not found', { status: 404 })
+    return net.fetch(pathToFileURL(file).toString())
+  })
+
+  registerIpc(() => win, applyTheme)
+  nativeTheme.on('updated', applyTheme)
+
+  createWindow()
+  pendingPdf = pdfFromArgv(process.argv)
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  })
+}
+
+function createWindow(): void {
+  let bounds: { width: number; height: number; x?: number; y?: number; maximized?: boolean } = {
+    width: 1440,
+    height: 900
+  }
+  try {
+    bounds = { ...bounds, ...JSON.parse(getRaw('window') ?? '{}') }
+  } catch {
+    /* usa o padrão */
+  }
+  const c = nativeTheme.shouldUseDarkColors ? COLORS.dark : COLORS.light
+
+  win = new BrowserWindow({
+    width: bounds.width,
+    height: bounds.height,
+    x: bounds.x,
+    y: bounds.y,
+    minWidth: 1024,
+    minHeight: 680,
+    show: false,
+    title: 'Pinha',
+    // No app instalado o ícone vem do .exe; em dev usamos o PNG.
+    icon: app.isPackaged ? undefined : join(__dirname, '../../build/icon.png'),
+    backgroundColor: c.bg,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: c.bg, symbolColor: c.fg, height: 36 },
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      spellcheck: false
+    }
+  })
+  if (bounds.maximized) win.maximize()
+
+  win.once('ready-to-show', () => win?.show())
+
+  // Links externos (dentro dos PDFs) abrem no navegador; o app nunca navega para fora.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url) || /^mailto:/i.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  win.webContents.on('will-navigate', (e, url) => {
+    const current = win?.webContents.getURL() ?? ''
+    if (new URL(url).origin !== new URL(current).origin) {
+      e.preventDefault()
+      if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+    }
+  })
+
+  win.webContents.on('did-finish-load', () => {
+    if (pendingPdf) {
+      const p = pendingPdf
+      pendingPdf = null
+      void openExternalPdf(p)
+    }
+  })
+
+  win.on('close', () => {
+    if (!win) return
+    const b = win.getNormalBounds()
+    setRaw('window', JSON.stringify({ ...b, maximized: win.isMaximized() }))
+  })
+  win.on('closed', () => {
+    win = null
+  })
+
+  if (isDev) void win.loadURL(process.env['ELECTRON_RENDERER_URL']!)
+  else void win.loadURL('app://folio/index.html')
+}
+
+app.on('window-all-closed', () => {
+  closeDb()
+  app.quit()
+})

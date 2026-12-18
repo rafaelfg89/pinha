@@ -1,0 +1,106 @@
+import { useEffect, useState } from 'react'
+import { FolderPlus } from 'lucide-react'
+import { AppProvider, useApp } from './app-context'
+import { Sidebar } from './components/Sidebar'
+import { useQuery } from './lib/store'
+import { useBackgroundProcessing } from './lib/processing'
+import { useImport } from './lib/useImport'
+import { Home } from './pages/Home'
+import { LibraryPage } from './pages/Library'
+import { Reader } from './pages/Reader'
+import { Saved } from './pages/Saved'
+import { Stats } from './pages/Stats'
+import { SettingsPage } from './pages/Settings'
+
+function Shell(): React.ReactNode {
+  const { route, openBook } = useApp()
+  const { data: docs } = useQuery('docs', () => window.folio.library.list())
+  const { data: settings } = useQuery('settings', () => window.folio.settings.get())
+  const { importFiles } = useImport()
+  const [dragging, setDragging] = useState(false)
+
+  useBackgroundProcessing(docs)
+
+  // "Abrir com…" do Windows ou segunda instância do app
+  useEffect(() => window.folio.onOpenDocument((id) => openBook(id)), [openBook])
+
+  // Arrastar PDFs para qualquer lugar da janela
+  useEffect(() => {
+    let depth = 0
+    const hasFiles = (e: DragEvent): boolean => !!e.dataTransfer?.types.includes('Files')
+    const enter = (e: DragEvent): void => {
+      if (!hasFiles(e)) return
+      depth++
+      setDragging(true)
+    }
+    const leave = (): void => {
+      depth = Math.max(0, depth - 1)
+      if (!depth) setDragging(false)
+    }
+    const over = (e: DragEvent): void => {
+      if (hasFiles(e)) e.preventDefault()
+    }
+    const drop = (e: DragEvent): void => {
+      e.preventDefault()
+      depth = 0
+      setDragging(false)
+      const files = [...(e.dataTransfer?.files ?? [])]
+      const paths = files.map((f) => window.folio.library.getPathForFile(f)).filter((p) => /\.pdf$/i.test(p))
+      if (paths.length) void importFiles(paths)
+    }
+    window.addEventListener('dragenter', enter)
+    window.addEventListener('dragleave', leave)
+    window.addEventListener('dragover', over)
+    window.addEventListener('drop', drop)
+    return () => {
+      window.removeEventListener('dragenter', enter)
+      window.removeEventListener('dragleave', leave)
+      window.removeEventListener('dragover', over)
+      window.removeEventListener('drop', drop)
+    }
+  }, [importFiles])
+
+  const currentDoc = route.name === 'reader' ? docs?.find((d) => d.id === route.docId) : undefined
+
+  return (
+    <div className="app">
+      <header className="titlebar">
+        <span>Pinha</span>
+        {currentDoc && (
+          <>
+            <span className="dot">—</span>
+            <span>{currentDoc.title}</span>
+          </>
+        )}
+      </header>
+      <div className="shell">
+        <Sidebar userName={settings?.userName ?? ''} />
+        <main className="main">
+          {route.name === 'home' && <Home docs={docs} userName={settings?.userName ?? ''} />}
+          {route.name === 'library' && <LibraryPage docs={docs} />}
+          {route.name === 'reader' && <Reader key={`${route.docId}-${route.nonce ?? ''}`} docId={route.docId} page={route.page} docs={docs} />}
+          {route.name === 'saved' && <Saved initialTab={route.tab} initialTerm={route.term} />}
+          {route.name === 'stats' && <Stats docs={docs} />}
+          {route.name === 'settings' && <SettingsPage />}
+        </main>
+      </div>
+      {dragging && (
+        <div className="drop-overlay">
+          <div>
+            <FolderPlus size={32} color="var(--accent-ink)" />
+            <p className="t-heading-m">Solte para adicionar à biblioteca</p>
+            <p className="t-body-s c-secondary">O arquivo continua onde está; a Pinha só lembra o caminho.</p>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function App(): React.ReactNode {
+  return (
+    <AppProvider>
+      <Shell />
+    </AppProvider>
+  )
+}
