@@ -55,7 +55,12 @@ function sentenceAround(pageEl: Element, range: Range): string | null {
   const start = before.search(/[^.!?]*$/)
   const endRel = full.slice(idx).search(/[.!?](\s|$)/)
   const end = endRel < 0 ? full.length : idx + endRel + 1
-  let s = full.slice(start, end).replace(/\s+/g, ' ').trim()
+  let s = full
+    .slice(start, end)
+    .replace(/\s+/g, ' ')
+    .trim()
+    // títulos de capítulo grudados no início da frase ("CHAPTER 5 It was…")
+    .replace(/^(chapter|letter|cap[ií]tulo|part|parte)\s+[\divxlc]+\.?\s+/i, '')
   if (s.length > 420) {
     const local = idx - start
     s = '…' + s.slice(Math.max(0, local - 200), local + 200).trim() + '…'

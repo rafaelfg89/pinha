@@ -150,6 +150,8 @@ async function translateWord(word: string): Promise<string[] | null> {
     if (!t) return
     const c = cleanTranslation(t)
     if (!c || c.length > 60 || c.toLowerCase() === word) return
+    // variações de gênero ("curioso/curiosa") quando a forma base já entrou
+    if (c.includes('/') && c.split('/').some((p) => out.includes(p.trim().toLowerCase()))) return
     if (/[A-Z]{4,}|MYMEMORY|QUERY LENGTH/i.test(c) && c === c.toUpperCase()) return
     if (!out.some((o) => o.toLowerCase() === c.toLowerCase())) out.push(c.toLowerCase())
   }
