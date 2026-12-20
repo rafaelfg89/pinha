@@ -1,6 +1,6 @@
-# Pinha — Leitor de PDF para Windows
+# Pinha Book — Leitor de PDF para Windows
 
-> Nome definido: **Pinha** — o fruto da araucária guarda os pinhões; o app guarda onde você parou e as palavras que aprendeu. (Nome de trabalho anterior: Folio.) Ícone: araucária no sol, página "06 · Marca" do Figma.
+> Nome definido: **Pinha Book** — o fruto da araucária guarda os pinhões; o app guarda onde você parou e as palavras que aprendeu. (Nomes anteriores: Folio, Pinha.) Logo: pinhões em leque com um livro aberto, vetorizada na página "06 · Marca" do Figma.
 > Figma: https://www.figma.com/design/cOzOxkseCgwcLbmbeE0fJm (time Studio Araucaria)
 
 ## 1. Problema
@@ -62,7 +62,7 @@ Um leitor de PDF calmo e minimalista, inspirado no Books/Preview da Apple, em qu
 
 ## 6. Jornada principal
 
-1. Abre a Pinha → Home mostra "Continuar lendo: *Sapiens*, pág. 142 de 498 (28%)".
+1. Abre o Pinha Book → Home mostra "Continuar lendo: *Sapiens*, pág. 142 de 498 (28%)".
 2. Clica em **Continuar** → o leitor abre exatamente onde parou; toast discreto confirma.
 3. Encontra "*ubiquitous*" → duplo clique → popover com /juːˈbɪk.wɪ.təs/, botão ▶ (US/UK), significado, tradução "onipresente", 2 exemplos.
 4. Clica em **Salvar palavra** → vai para Salvos › Palavras com a frase original e "Sapiens · pág. 142".
@@ -161,7 +161,7 @@ Diferenças em relação ao plano original (decisões do MVP):
 
 Ver página **02 · Personas** no Figma. Resumo:
 
-| Persona | Contexto | Dor principal | O que a Pinha resolve |
+| Persona | Contexto | Dor principal | O que o Pinha Book resolve |
 |---|---|---|---|
 | **Rafael**, 30 — Product Designer | Lê livros e materiais em inglês no PC | PDF reabre do início; sai do app para buscar pronúncia e significado | Retomada automática + popover de dicionário |
 | **Camila**, 26 — Mestranda em Letras | 15+ artigos acadêmicos abertos ao mesmo tempo | Perde onde parou em cada artigo e precisa citar a página | Progresso por documento, marcadores com página |

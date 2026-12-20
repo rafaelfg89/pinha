@@ -1,4 +1,4 @@
-// Importa PDFs para a biblioteca real da Pinha (%APPDATA%\Pinha) e prepara capas + índice.
+// Importa PDFs para a biblioteca real do Pinha Book (%APPDATA%\Pinha) e prepara capas + índice.
 //   node scripts/import-pdfs.mjs <pasta ou arquivo.pdf> [trecho-do-nome-para-filtrar]
 // Precisa do app compilado (npx electron-vite build).
 import { _electron as electron } from 'playwright-core'

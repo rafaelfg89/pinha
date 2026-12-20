@@ -12,8 +12,8 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }
 ])
 
-// Mesmo nome (e pasta %APPDATA%\Pinha) em dev, testes e instalado.
-app.setName('Pinha')
+// Nome do app: Pinha Book. A pasta de dados continua %APPDATA%\Pinha (dev, testes e instalado).
+app.setName('Pinha Book')
 if (process.platform === 'win32') app.setAppUserModelId('com.studioaraucaria.pinha')
 // Perfil isolado para testes automatizados (não mexe na biblioteca real).
 if (process.env['FOLIO_USER_DATA']) app.setPath('userData', process.env['FOLIO_USER_DATA'])
@@ -120,7 +120,7 @@ function createWindow(): void {
     minWidth: 1024,
     minHeight: 680,
     show: false,
-    title: 'Pinha',
+    title: 'Pinha Book',
     // No app instalado o ícone vem do .exe; em dev usamos o PNG.
     icon: app.isPackaged ? undefined : join(__dirname, '../../build/icon.png'),
     backgroundColor: c.bg,

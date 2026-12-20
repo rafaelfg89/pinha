@@ -4,6 +4,7 @@ import { AppProvider, useApp } from './app-context'
 import { Sidebar } from './components/Sidebar'
 import { useQuery } from './lib/store'
 import { useBackgroundProcessing } from './lib/processing'
+import { useI18n } from './i18n'
 import { useImport } from './lib/useImport'
 import { Home } from './pages/Home'
 import { LibraryPage } from './pages/Library'
@@ -14,6 +15,7 @@ import { SettingsPage } from './pages/Settings'
 
 function Shell(): React.ReactNode {
   const { route, openBook } = useApp()
+  const { t } = useI18n()
   const { data: docs } = useQuery('docs', () => window.folio.library.list())
   const { data: settings } = useQuery('settings', () => window.folio.settings.get())
   const { importFiles } = useImport()
@@ -65,7 +67,7 @@ function Shell(): React.ReactNode {
   return (
     <div className="app">
       <header className="titlebar">
-        <span>Pinha</span>
+        <span>Pinha Book</span>
         {currentDoc && (
           <>
             <span className="dot">—</span>
@@ -88,8 +90,8 @@ function Shell(): React.ReactNode {
         <div className="drop-overlay">
           <div>
             <FolderPlus size={32} color="var(--accent-ink)" />
-            <p className="t-heading-m">Solte para adicionar à biblioteca</p>
-            <p className="t-body-s c-secondary">O arquivo continua onde está; a Pinha só lembra o caminho.</p>
+            <p className="t-heading-m">{t('shell.drop.title')}</p>
+            <p className="t-body-s c-secondary">{t('shell.drop.desc')}</p>
           </div>
         </div>
       )}

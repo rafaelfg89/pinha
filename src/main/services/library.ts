@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { createHash } from 'node:crypto'
 import { createReadStream, existsSync } from 'node:fs'
 import { readFile, readdir, stat } from 'node:fs/promises'
@@ -244,15 +245,15 @@ export async function relocateDocument(id: string, newPath: string): Promise<Doc
     | undefined
   if (!row || !isPdf(newPath)) return null
   const fp = await fingerprintFile(newPath)
-  if (fp !== row.fingerprint) throw new Error('Esse arquivo não é o mesmo PDF da biblioteca.')
+  if (fp !== row.fingerprint) throw new Error(t('error.notSamePdf'))
   getDb().prepare('UPDATE documents SET file_path = ?, updated_at = ? WHERE id = ?').run(newPath, Date.now(), id)
   return getDocument(id)
 }
 
 export async function readDocumentFile(id: string): Promise<Uint8Array> {
   const doc = getDocument(id)
-  if (!doc) throw new Error('Documento não encontrado')
+  if (!doc) throw new Error(t('error.docNotFound'))
   const s = await stat(doc.filePath)
-  if (s.size > 1024 * 1024 * 1024) throw new Error('Arquivo grande demais (> 1 GB)')
+  if (s.size > 1024 * 1024 * 1024) throw new Error(t('error.fileTooLarge'))
   return new Uint8Array(await readFile(doc.filePath))
 }

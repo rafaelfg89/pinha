@@ -146,12 +146,17 @@ export interface StatsSummary {
 }
 
 export type ThemeSetting = 'light' | 'dark' | 'system'
+export type LanguageSetting = 'system' | 'pt-BR' | 'en' | 'es'
+/** Idioma da tradução no dicionário. 'auto' segue o idioma do app (inglês = sem tradução). */
+export type TranslateTarget = 'auto' | 'pt-BR' | 'es' | 'none'
 
 export interface Settings {
   userName: string
   theme: ThemeSetting
   yearlyGoal: number
   dailyGoalMinutes: number
+  language: LanguageSetting
+  translateTo: TranslateTarget
 }
 
 export interface FolioApi {

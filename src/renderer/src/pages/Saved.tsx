@@ -3,10 +3,11 @@ import { ArrowUpRight, BookOpen, Bookmark, Check, Copy, Download, Languages, Sea
 import type { ContextResult, VocabItem, VocabStatus } from '@shared/types'
 import { useApp, type SavedTab } from '../app-context'
 import { invalidate, useQuery } from '../lib/store'
-import { plural, posPt, relativeTime } from '../lib/format'
+import { plural, posLabel, relativeTime } from '../lib/format'
 import { pronounce } from '../lib/speech'
+import { t as tGlobal, useI18n } from '../i18n'
 
-const STATUS: Record<VocabStatus, string> = { new: 'Nova', learning: 'Aprendendo', known: 'Dominada' }
+const statusLabel = (s: VocabStatus): string => tGlobal(`saved.status.${s}`)
 
 function Marked({ text }: { text: string }): React.ReactNode {
   return (
@@ -18,16 +19,16 @@ function Marked({ text }: { text: string }): React.ReactNode {
 
 function groupLabel(ts: number): string {
   const days = (Date.now() - ts) / 86400000
-  if (days < 7) return 'Esta semana'
-  if (days < 14) return 'Semana passada'
-  if (days < 31) return 'Este mês'
-  return 'Mais antigas'
+  if (days < 7) return tGlobal('saved.group.thisWeek')
+  if (days < 14) return tGlobal('saved.group.lastWeek')
+  if (days < 31) return tGlobal('saved.group.thisMonth')
+  return tGlobal('saved.group.older')
 }
 
 function exportCsv(items: VocabItem[]): void {
   const esc = (s: string | null | undefined): string => `"${(s ?? '').replace(/"/g, '""')}"`
   const rows = [
-    ['palavra', 'ipa', 'traducao', 'significado', 'frase', 'livro', 'pagina', 'status'].join(','),
+    ['term', 'ipa', 'translation', 'meaning', 'sentence', 'book', 'page', 'status'].map((c) => tGlobal(`saved.csv.${c}`)).join(','),
     ...items.map((v) =>
       [
         esc(v.term),
@@ -37,20 +38,21 @@ function exportCsv(items: VocabItem[]): void {
         esc(v.occurrences[0]?.sentence),
         esc(v.occurrences[0]?.title),
         v.occurrences[0]?.page ?? '',
-        STATUS[v.status]
+        esc(statusLabel(v.status))
       ].join(',')
     )
   ]
   const blob = new Blob(['﻿' + rows.join('\n')], { type: 'text/csv;charset=utf-8' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = 'folio-vocabulario.csv'
+  a.download = tGlobal('saved.csv.filename')
   a.click()
   URL.revokeObjectURL(a.href)
 }
 
 export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; initialTerm?: string }): React.ReactNode {
   const { openBook, toast } = useApp()
+  const { t } = useI18n()
   const [tab, setTab] = useState<SavedTab>(initialTab ?? 'words')
   const { data: vocab } = useQuery('vocab', () => window.folio.vocab.list())
   const { data: bookmarks } = useQuery('bookmarks', () => window.folio.bookmarks.list())
@@ -81,7 +83,7 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
   const removeWord = async (v: VocabItem): Promise<void> => {
     await window.folio.vocab.remove(v.id)
     invalidate('vocab', 'stats')
-    toast({ message: `“${v.term}” removida` })
+    toast({ message: t('saved.words.removed', { term: v.term }) })
   }
 
   const groups: [string, VocabItem[]][] = []
@@ -97,30 +99,33 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
       <div className="row" style={{ alignItems: 'flex-end', gap: 16 }}>
         <div className="col" style={{ gap: 4 }}>
           <h1 className="t-display-xl" style={{ margin: 0 }}>
-            Salvos
+            {t('saved.title')}
           </h1>
           <span className="t-body-m c-secondary">
-            {plural(vocab?.length ?? 0, 'palavra', 'palavras')} · {plural(bookmarks?.length ?? 0, 'página', 'páginas')} ·{' '}
-            {plural(highlights?.length ?? 0, 'trecho', 'trechos')} — tudo com o livro e a página de origem
+            {t('saved.summary', {
+              words: plural(vocab?.length ?? 0, 'saved.words'),
+              pages: plural(bookmarks?.length ?? 0, 'saved.pages'),
+              quotes: plural(highlights?.length ?? 0, 'saved.quotes')
+            })}
           </span>
         </div>
         <div className="spacer" />
-        <div className="segmented">
+        <div className="segmented" role="group" aria-label={t('saved.tabs.label')}>
           {(
             [
-              ['words', 'Palavras', vocab?.length],
-              ['pages', 'Páginas', bookmarks?.length],
-              ['quotes', 'Trechos', highlights?.length]
+              ['words', t('saved.tab.words'), vocab?.length],
+              ['pages', t('saved.tab.pages'), bookmarks?.length],
+              ['quotes', t('saved.tab.quotes'), highlights?.length]
             ] as const
           ).map(([k, l, n]) => (
-            <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+            <button key={k} className={tab === k ? 'on' : ''} aria-pressed={tab === k} onClick={() => setTab(k)}>
               {l} <span className="count">{n ?? 0}</span>
             </button>
           ))}
         </div>
         {tab === 'words' && (
           <button className="btn btn-secondary" disabled={!vocab?.length} onClick={() => vocab && exportCsv(vocab)}>
-            <Download /> Exportar CSV
+            <Download /> {t('saved.exportCsv')}
           </button>
         )}
       </div>
@@ -130,11 +135,10 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
           <div className="card empty" style={{ flex: 1 }}>
             <Languages size={32} color="var(--accent-ink)" />
             <p className="t-heading-m" style={{ color: 'var(--text-primary)', margin: 0 }}>
-              Nenhuma palavra salva ainda
+              {t('saved.words.emptyTitle')}
             </p>
             <p className="t-body-m" style={{ margin: 0, maxWidth: 460 }}>
-              Durante a leitura, dê um duplo clique numa palavra e toque em “Salvar palavra”. Ela aparece aqui com a frase,
-              o livro e a página.
+              {t('saved.words.emptyBody')}
             </p>
           </div>
         ) : (
@@ -143,11 +147,21 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
               <div className="row" style={{ gap: 8 }}>
                 <label className="search-field" style={{ height: 38, flex: 1 }}>
                   <Search />
-                  <input placeholder="Filtrar palavras" value={q} onChange={(e) => setQ(e.target.value)} />
+                  <input
+                    placeholder={t('saved.words.filterPlaceholder')}
+                    aria-label={t('saved.words.filterPlaceholder')}
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                  />
                 </label>
                 {(['all', 'learning', 'known'] as const).map((f) => (
-                  <button key={f} className={`tag ${filter === f ? 'tag-accent' : ''}`} onClick={() => setFilter(f)}>
-                    {f === 'all' ? 'Todas' : f === 'learning' ? 'Aprendendo' : 'Dominadas'}
+                  <button
+                    key={f}
+                    className={`tag ${filter === f ? 'tag-accent' : ''}`}
+                    aria-pressed={filter === f}
+                    onClick={() => setFilter(f)}
+                  >
+                    {t(`saved.filter.${f}`)}
                   </button>
                 ))}
               </div>
@@ -177,12 +191,12 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
                         </div>
                         {v.occurrences[0]?.title && (
                           <span className="t-body-s c-tertiary" style={{ maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {v.occurrences[0].title} · p. {v.occurrences[0].page}
+                            {t('saved.words.bookPage', { title: v.occurrences[0].title, page: v.occurrences[0].page ?? '' })}
                           </span>
                         )}
                         <button
                           className="play"
-                          aria-label={`Ouvir ${v.term}`}
+                          aria-label={t('saved.words.listen', { term: v.term })}
                           onClick={(e) => {
                             e.stopPropagation()
                             pronounce(v.entry, v.term, 'us')
@@ -194,7 +208,7 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
                     ))}
                   </div>
                 ))}
-                {!words.length && <p className="t-body-s c-secondary">Nada com esse filtro.</p>}
+                {!words.length && <p className="t-body-s c-secondary">{t('saved.words.noMatch')}</p>}
               </div>
             </div>
 
@@ -204,33 +218,37 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
                   <div className="col" style={{ gap: 10, flex: 1 }}>
                     <div className="row" style={{ gap: 10 }}>
                       <span className="t-display-xl">{sel.entry?.headword ?? sel.term}</span>
-                      {sel.entry?.meanings[0] && <span className="tag">{posPt(sel.entry.meanings[0].partOfSpeech)}</span>}
-                      <span className={`tag ${sel.status === 'known' ? 'tag-success' : 'tag-accent'}`}>{STATUS[sel.status]}</span>
+                      {sel.entry?.meanings[0] && <span className="tag">{posLabel(sel.entry.meanings[0].partOfSpeech)}</span>}
+                      <span className={`tag ${sel.status === 'known' ? 'tag-success' : 'tag-accent'}`}>{t(`saved.status.${sel.status}`)}</span>
                     </div>
                     <div className="row" style={{ gap: 8 }}>
                       {sel.ipa && <span className="t-body-m c-secondary">{sel.ipa}</span>}
-                      <button className="audio-btn dark" onClick={() => pronounce(sel.entry, sel.term, 'us')}>
+                      <button
+                        className="audio-btn dark"
+                        title={t('saved.detail.listenUs')}
+                        onClick={() => pronounce(sel.entry, sel.term, 'us')}
+                      >
                         <Volume2 /> US
                       </button>
-                      <button className="audio-btn" onClick={() => pronounce(sel.entry, sel.term, 'uk')}>
+                      <button className="audio-btn" title={t('saved.detail.listenUk')} onClick={() => pronounce(sel.entry, sel.term, 'uk')}>
                         <Volume2 /> UK
                       </button>
-                      <button className="audio-btn" onClick={() => pronounce(sel.entry, sel.term, 'us', 0.5)}>
+                      <button className="audio-btn" title={t('saved.detail.slow')} onClick={() => pronounce(sel.entry, sel.term, 'us', 0.5)}>
                         0.5×
                       </button>
                     </div>
                   </div>
                   <button
                     className="icon-btn outline"
-                    aria-label="Copiar"
+                    aria-label={t('saved.detail.copy')}
                     onClick={() => {
                       void navigator.clipboard.writeText([sel.term, sel.ipa, sel.translation].filter(Boolean).join(' — '))
-                      toast({ message: 'Copiado' })
+                      toast({ message: t('saved.detail.copied') })
                     }}
                   >
                     <Copy />
                   </button>
-                  <button className="icon-btn outline" aria-label="Remover palavra" onClick={() => void removeWord(sel)}>
+                  <button className="icon-btn outline" aria-label={t('saved.detail.remove')} onClick={() => void removeWord(sel)}>
                     <Trash />
                   </button>
                 </div>
@@ -241,19 +259,19 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
                     <span className="t-heading-s" style={{ flex: 1 }}>
                       {sel.translation}
                     </span>
-                    <span className="t-label-s c-ink">Tradução · PT-BR</span>
+                    <span className="t-label-s c-ink">{t('saved.detail.translation')}</span>
                   </div>
                 )}
 
                 <div className="row" style={{ alignItems: 'flex-start', gap: 24 }}>
                   <div className="col" style={{ gap: 12, flex: 1, minWidth: 0 }}>
-                    <span className="t-label-s c-tertiary">Significado</span>
+                    <span className="t-label-s c-tertiary">{t('saved.detail.meaning')}</span>
                     {sel.entry?.meanings.length ? (
                       sel.entry.meanings.slice(0, 3).map((m) => (
                         <div key={m.partOfSpeech} className="col" style={{ gap: 10 }}>
                           {sel.entry!.meanings.length > 1 && (
                             <span className="tag" style={{ alignSelf: 'flex-start' }}>
-                              {posPt(m.partOfSpeech)}
+                              {posLabel(m.partOfSpeech)}
                             </span>
                           )}
                           {m.definitions.slice(0, 3).map((d, i) => (
@@ -267,7 +285,7 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
                           ))}
                           {m.synonyms.length > 0 && (
                             <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                              <span className="t-body-s c-tertiary">Sinônimos</span>
+                              <span className="t-body-s c-tertiary">{t('saved.detail.synonyms')}</span>
                               {m.synonyms.slice(0, 6).map((s) => (
                                 <span key={s} className="tag">
                                   {s}
@@ -278,18 +296,22 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
                         </div>
                       ))
                     ) : (
-                      <span className="t-body-s c-secondary">Sem definição salva (a palavra foi salva sem conexão).</span>
+                      <span className="t-body-s c-secondary">{t('saved.detail.noDefinition')}</span>
                     )}
                   </div>
 
                   {sel.occurrences[0] && (
                     <div className="origin" style={{ width: 340, flex: 'none' }}>
-                      <span className="t-label-s c-tertiary">Onde você encontrou</span>
+                      <span className="t-label-s c-tertiary">{t('saved.detail.whereFound')}</span>
                       {sel.occurrences.slice(0, 3).map((o) => (
                         <div key={o.id} className="col" style={{ gap: 6 }}>
                           {o.sentence && <span className="t-example">“{o.sentence}”</span>}
                           <span className="t-body-s c-secondary">
-                            {o.title ?? 'Livro removido'} · pág. {o.page} · salvo {relativeTime(o.createdAt)}
+                            {t('saved.detail.occurrence', {
+                              title: o.title ?? t('saved.detail.bookRemoved'),
+                              page: o.page ?? '',
+                              when: relativeTime(o.createdAt)
+                            })}
                           </span>
                         </div>
                       ))}
@@ -299,7 +321,7 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
                           style={{ alignSelf: 'flex-start' }}
                           onClick={() => openBook(sel.occurrences[0].documentId!, sel.occurrences[0].page ?? 1)}
                         >
-                          <BookOpen /> Ir para a página {sel.occurrences[0].page}
+                          <BookOpen /> {t('saved.detail.goToPage', { page: sel.occurrences[0].page ?? 1 })}
                         </button>
                       )}
                     </div>
@@ -309,9 +331,9 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
                 <div className="col" style={{ gap: 10 }}>
                   <div className="row">
                     <span className="t-label-s c-tertiary" style={{ flex: 1 }}>
-                      Em outros contextos · nos seus livros
+                      {t('saved.detail.otherContexts')}
                     </span>
-                    <span className="t-label-m c-ink">{ctx ? `${ctx.total} ocorrências` : '…'}</span>
+                    <span className="t-label-m c-ink">{ctx ? plural(ctx.total, 'saved.detail.occurrences') : '…'}</span>
                   </div>
                   <div className="ctx-grid">
                     {ctx?.hits.slice(0, 6).map((h, i) => (
@@ -321,14 +343,14 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
                             <Marked text={h.snippet} />
                           </span>
                           <span className="t-body-s c-secondary">
-                            {h.title} · pág. {h.page}
+                            {t('saved.detail.contextSource', { title: h.title, page: h.page })}
                           </span>
                         </div>
                         <ArrowUpRight />
                       </button>
                     ))}
                     {ctx && !ctx.hits.length && (
-                      <span className="t-body-s c-secondary">Ainda não aparece nos livros indexados.</span>
+                      <span className="t-body-s c-secondary">{t('saved.detail.noContexts')}</span>
                     )}
                   </div>
                 </div>
@@ -337,21 +359,21 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
                 <div className="row" style={{ gap: 10 }}>
                   {sel.status !== 'known' ? (
                     <button className="btn btn-secondary" onClick={() => void setStatus(sel, 'known')}>
-                      <Check /> Marcar como dominada
+                      <Check /> {t('saved.detail.markKnown')}
                     </button>
                   ) : (
                     <button className="btn btn-secondary" onClick={() => void setStatus(sel, 'learning')}>
-                      Voltar para “aprendendo”
+                      {t('saved.detail.backToLearning')}
                     </button>
                   )}
                   {sel.status === 'new' && (
                     <button className="btn btn-ghost" onClick={() => void setStatus(sel, 'learning')}>
-                      Estou aprendendo
+                      {t('saved.detail.markLearning')}
                     </button>
                   )}
                   <div className="spacer" />
                   <span className="t-body-s c-tertiary">
-                    Consultada {sel.lookupCount}× · salva {relativeTime(sel.createdAt)}
+                    {t('saved.detail.lookups', { count: sel.lookupCount, when: relativeTime(sel.createdAt) })}
                   </span>
                 </div>
               </section>
@@ -367,16 +389,16 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
                 <Bookmark size={18} color="var(--accent-ink)" />
                 <div className="col" style={{ flex: 1 }}>
                   <span className="t-heading-s">
-                    {b.title} · página {b.page}
+                    {t('saved.pages.item', { title: b.title, page: b.page })}
                   </span>
-                  <span className="t-body-s c-tertiary">Salva {relativeTime(b.createdAt)}</span>
+                  <span className="t-body-s c-tertiary">{t('saved.pages.savedAt', { when: relativeTime(b.createdAt) })}</span>
                 </div>
                 <button className="btn btn-primary btn-sm" onClick={() => openBook(b.documentId, b.page)}>
-                  <BookOpen /> Ir para a página
+                  <BookOpen /> {t('saved.pages.goToPage')}
                 </button>
                 <button
                   className="icon-btn sm"
-                  aria-label="Remover"
+                  aria-label={t('saved.pages.remove')}
                   onClick={async () => {
                     await window.folio.bookmarks.remove(b.id)
                     invalidate('bookmarks')
@@ -390,7 +412,7 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
             <div className="card empty">
               <Bookmark size={28} color="var(--accent-ink)" />
               <p className="t-body-m" style={{ margin: 0 }}>
-                Use o marcador na barra do leitor para salvar páginas importantes.
+                {t('saved.pages.empty')}
               </p>
             </div>
           )}
@@ -408,16 +430,16 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
                       “{h.text}”
                     </span>
                     <span className="t-body-s c-secondary">
-                      {h.title} · pág. {h.page} · {relativeTime(h.createdAt)}
+                      {t('saved.quotes.source', { title: h.title, page: h.page, when: relativeTime(h.createdAt) })}
                     </span>
                   </div>
                 </div>
                 <button className="btn btn-secondary btn-sm" onClick={() => openBook(h.documentId, h.page)}>
-                  <BookOpen /> Abrir
+                  <BookOpen /> {t('saved.quotes.open')}
                 </button>
                 <button
                   className="icon-btn sm"
-                  aria-label="Remover"
+                  aria-label={t('saved.quotes.remove')}
                   onClick={async () => {
                     await window.folio.highlights.remove(h.id)
                     invalidate('highlights')
@@ -430,7 +452,7 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
           ) : (
             <div className="card empty">
               <p className="t-body-m" style={{ margin: 0 }}>
-                Selecione uma frase ou parágrafo durante a leitura e toque em “Salvar trecho”.
+                {t('saved.quotes.empty')}
               </p>
             </div>
           )}

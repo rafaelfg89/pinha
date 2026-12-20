@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Check, X } from 'lucide-react'
+import { useI18n } from './i18n'
 
 export type SavedTab = 'words' | 'pages' | 'quotes'
 
@@ -51,6 +52,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const [processing, setProcessing] = useState<ProcessingState>({ title: null, done: 0, total: 0 })
   const seq = useRef(0)
+  const { t: tr } = useI18n()
 
   const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), [])
 
@@ -101,7 +103,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
                 {t.action.label}
               </button>
             )}
-            <button className="close" aria-label="Fechar" onClick={() => dismiss(t.id)}>
+            <button className="close" aria-label={tr('shell.toast.close')} onClick={() => dismiss(t.id)}>
               <X />
             </button>
           </div>

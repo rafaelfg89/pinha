@@ -1277,6 +1277,7 @@ input[type='range'].reader-track::-webkit-slider-thumb {
 .field .grow {
   flex: 1;
 }
+.field select,
 .field input[type='text'],
 .field input[type='number'] {
   height: 38px;
@@ -1289,4 +1290,9 @@ input[type='range'].reader-track::-webkit-slider-thumb {
 }
 .field input[type='number'] {
   width: 100px;
+}
+.field select {
+  color: var(--text-primary);
+  font: inherit;
+  padding: 0 12px;
 }

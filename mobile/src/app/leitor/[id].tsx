@@ -1,0 +1,342 @@
+import { router, useLocalSearchParams } from 'expo-router'
+import { StatusBar } from 'expo-status-bar'
+import { ChevronLeft, ChevronRight, List, Minus, Plus, RotateCcw, Type as TypeIcon } from 'lucide-react-native'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { Button } from '@/components/Button'
+import { IconButton } from '@/components/IconButton'
+import { StateView } from '@/components/StateView'
+import { ProgressBar } from '@/components/ui'
+import { fileExists, fillAuthor, getBook, getPosition, markOpened, removeBook, savePosition } from '@/data/library'
+import { useI18n } from '@/i18n'
+import { AppearanceSheet } from '@/reader/AppearanceSheet'
+import { READER_COLORS, useAppearance, webSettings } from '@/reader/appearance'
+import { DictionarySheet, type WordHit } from '@/reader/DictionarySheet'
+import { ReaderWeb, type ReaderEvent, type ReaderHandle, type TocItem } from '@/reader/ReaderWeb'
+import { TocSheet } from '@/reader/TocSheet'
+import { useReadingSession } from '@/reader/useReadingSession'
+import { minTouch, paperShadow, radius, type } from '@/theme/tokens'
+import { useTheme } from '@/theme/useTheme'
+
+const SAVE_DELAY = 800
+const RESUME_TOAST_MS = 9000
+
+interface Loc {
+  locator: string | null
+  progress: number
+  page: number | null
+  pageCount: number | null
+  chapter: string | null
+}
+
+// Leitor (Figma M07 EPUB, M12 PDF, M13 quadrinhos, A02 escuro). O livro é
+// desenhado numa WebView; o app cuida da barra, do progresso, da posição,
+// do tempo de leitura e das folhas (dicionário, aparência, sumário).
+export default function Leitor() {
+  const { id } = useLocalSearchParams<{ id: string }>()
+  const { t } = useI18n()
+  const { c, scheme } = useTheme()
+  const book = useMemo(() => (id ? getBook(id) : null), [id])
+  const startPos = useMemo(() => (id ? getPosition(id) : null), [id])
+  const appearance = useAppearance()
+  const settings = useMemo(() => webSettings(appearance, scheme), [appearance, scheme])
+  const rc = READER_COLORS[settings.theme]
+
+  const [exists, setExists] = useState<boolean | null>(book ? null : false)
+  const [status, setStatus] = useState<'opening' | 'ready' | 'error'>('opening')
+  const [loc, setLoc] = useState<Loc | null>(null)
+  const [toc, setToc] = useState<TocItem[]>([])
+  const [reflowable, setReflowable] = useState(book?.format !== 'pdf')
+  const [zoom, setZoom] = useState<number | null>(null)
+  const [sheet, setSheet] = useState<'appearance' | 'toc' | null>(null)
+  const [word, setWord] = useState<WordHit | null>(null)
+  const [resumeToast, setResumeToast] = useState(false)
+
+  const reader = useRef<ReaderHandle>(null)
+  const session = useReadingSession(exists && book ? book.id : null)
+  const lastPage = useRef<number | null>(null)
+  const pending = useRef<{ timer: ReturnType<typeof setTimeout>; loc: Loc } | null>(null)
+
+  useEffect(() => {
+    if (!book) return
+    let alive = true
+    void fileExists(book).then(ok => {
+      if (!alive) return
+      setExists(ok)
+      if (ok) markOpened(book.id)
+    })
+    return () => {
+      alive = false
+    }
+  }, [book])
+
+  const flushSave = useCallback(() => {
+    const p = pending.current
+    if (!p || !book) return
+    clearTimeout(p.timer)
+    pending.current = null
+    savePosition(book.id, p.loc)
+  }, [book])
+  useEffect(() => flushSave, [flushSave])
+
+  // "Retomado na pág. 11"; ainda na primeira página, a porcentagem diz mais.
+  const resumedText = useCallback(
+    (p: { page: number | null; progress: number }) =>
+      p.page && p.page > 1 ? t('reader.resumed', { page: p.page }) : t('reader.resumedPercent', { percent: Math.round(p.progress * 100) }),
+    [t],
+  )
+
+  const onEvent = useCallback(
+    (e: ReaderEvent) => {
+      switch (e.type) {
+        case 'opened':
+          setToc(e.toc)
+          setReflowable(e.reflowable)
+          setStatus('ready')
+          if (book && !book.author && e.author) fillAuthor(book.id, e.author)
+          if (startPos && (startPos.progress > 0.005 || (startPos.page ?? 1) > 1)) {
+            setResumeToast(true)
+            AccessibilityInfo.announceForAccessibility(resumedText(startPos))
+          }
+          break
+        case 'relocate': {
+          const next: Loc = { locator: e.locator, progress: e.progress, page: e.page, pageCount: e.pageCount, chapter: e.chapter }
+          setLoc(next)
+          setStatus(s => (s === 'opening' ? 'ready' : s))
+          if (lastPage.current !== null && e.page !== lastPage.current) session.pageTurned()
+          lastPage.current = e.page
+          if (pending.current) clearTimeout(pending.current.timer)
+          pending.current = { loc: next, timer: setTimeout(flushSave, SAVE_DELAY) }
+          break
+        }
+        case 'word':
+          session.activity()
+          setResumeToast(false)
+          setWord({ word: e.word, sentence: e.sentence, page: e.page })
+          break
+        case 'scale':
+          setZoom(e.percent)
+          break
+        case 'tap':
+          session.activity()
+          break
+        case 'error':
+          if (e.fatal) setStatus('error')
+          else console.warn('[leitor]', e.message)
+          break
+      }
+    },
+    [startPos, session, flushSave, book, resumedText],
+  )
+
+  useEffect(() => {
+    if (!resumeToast) return
+    const timer = setTimeout(() => setResumeToast(false), RESUME_TOAST_MS)
+    return () => clearTimeout(timer)
+  }, [resumeToast])
+
+  const turn = (dir: 1 | -1) => {
+    session.activity()
+    setResumeToast(false)
+    if (dir > 0) reader.current?.next()
+    else reader.current?.prev()
+  }
+
+  const percent = Math.round((loc?.progress ?? startPos?.progress ?? 0) * 100)
+  const pageLabel = loc?.page
+    ? loc.pageCount
+      ? t('reader.page', { page: loc.page, total: loc.pageCount })
+      : t('reader.pageShort', { page: loc.page })
+    : null
+  const progressText = [pageLabel, t('reader.percent', { percent })].filter(Boolean).join(' · ')
+
+  // ---------- Livro sumiu do aparelho (M24) ----------
+  if (!book || exists === false) {
+    return (
+      <SafeAreaView style={[styles.root, { backgroundColor: c.bgCanvas }]}>
+        <BackBar title={book?.title} />
+        <View style={styles.center}>
+          <StateView pose="lanterna" title={t('reader.notFound.title')} text={t('reader.notFound.text', { title: book?.title ?? '' })}>
+            {book ? (
+              <Button
+                label={t('reader.notFound.remove')}
+                variant="destructive"
+                onPress={() => {
+                  removeBook(book.id)
+                  router.back()
+                }}
+              />
+            ) : null}
+            <Button label={t('reader.backToLibrary')} variant="secondary" onPress={() => router.back()} />
+          </StateView>
+        </View>
+      </SafeAreaView>
+    )
+  }
+
+  const subtitle = loc?.chapter ?? book.author ?? null
+
+  return (
+    <SafeAreaView style={[styles.root, { backgroundColor: rc.bg }]}>
+      <StatusBar style={rc.dark ? 'light' : 'dark'} />
+      {/* Barra superior */}
+      <View style={[styles.bar, { borderBottomColor: rc.line }]}>
+        <IconButton accessibilityLabel={t('common.back')} icon={<ChevronLeft size={24} color={rc.fg} />} onPress={() => router.back()} />
+        <View style={styles.titleBox}>
+          <Text accessibilityRole="header" numberOfLines={1} style={[type.headline, { color: rc.fg }]}>
+            {book.title}
+          </Text>
+          {subtitle ? (
+            <Text numberOfLines={1} style={[type.caption, { color: rc.muted }]}>
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
+        {toc.length > 0 ? (
+          <IconButton accessibilityLabel={t('reader.contents')} icon={<List size={22} color={rc.fg} />} onPress={() => setSheet('toc')} />
+        ) : null}
+        <IconButton accessibilityLabel={t('reader.appearance')} icon={<TypeIcon size={22} color={rc.fg} />} onPress={() => setSheet('appearance')} />
+      </View>
+
+      {/* Livro */}
+      <View style={styles.content}>
+        {exists ? (
+          <ReaderWeb
+            ref={reader}
+            fileUri={book.fileUri}
+            format={book.format}
+            locator={startPos?.locator ?? null}
+            settings={settings}
+            onEvent={onEvent}
+          />
+        ) : null}
+
+        {book.format === 'pdf' && status === 'ready' ? (
+          <View style={styles.zoomWrap} pointerEvents="box-none">
+            <View style={[styles.zoom, paperShadow, { backgroundColor: c.bgSurface }]}>
+              <IconButton accessibilityLabel={t('reader.zoomOut')} icon={<Minus size={18} color={c.textPrimary} />} onPress={() => reader.current?.zoom(-1)} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={zoom ? `${t('reader.zoomValue', { percent: zoom })}. ${t('reader.zoomFit')}` : t('reader.zoomFit')}
+                onPress={() => reader.current?.zoom(0)}
+                style={styles.zoomValue}
+              >
+                <Text style={[type.callout, { color: c.textPrimary }]}>{zoom ? `${zoom}%` : '—'}</Text>
+              </Pressable>
+              <IconButton accessibilityLabel={t('reader.zoomIn')} icon={<Plus size={18} color={c.textPrimary} />} onPress={() => reader.current?.zoom(1)} />
+            </View>
+          </View>
+        ) : null}
+
+        {status !== 'ready' ? (
+          <View style={[styles.overlay, { backgroundColor: c.bgCanvas }]}>
+            {status === 'error' ? (
+              <StateView pose="lanterna" title={t('reader.error.title')} text={t('reader.error.text')}>
+                <Button label={t('reader.backToLibrary')} variant="secondary" onPress={() => router.back()} />
+              </StateView>
+            ) : (
+              <StateView pose="lendo" title={t('reader.opening', { title: book.title })} text={t('reader.opening.text')} />
+            )}
+          </View>
+        ) : null}
+
+        {resumeToast && status === 'ready' ? (
+          <View style={[styles.toast, { backgroundColor: c.bgInverse }]} accessibilityLiveRegion="polite">
+            <Text style={[type.callout, styles.toastText, { color: c.textInverse }]}>
+              {startPos ? resumedText(startPos) : null}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setResumeToast(false)
+                reader.current?.goStart()
+              }}
+              style={[styles.toastBtn, { borderColor: c.textInverse }]}
+            >
+              <RotateCcw size={16} color={c.textInverse} />
+              <Text style={[type.callout, { color: c.textInverse }]}>{t('reader.backToStart')}</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+
+      {/* Rodapé: página anterior · progresso · próxima */}
+      <View style={[styles.footer, { borderTopColor: rc.line }]}>
+        <IconButton background={rc.button} accessibilityLabel={t('reader.prevPage')} icon={<ChevronLeft size={22} color={rc.fg} />} onPress={() => turn(-1)} />
+        <View style={styles.progress}>
+          <ProgressBar value={percent / 100} label={t('reader.progressLabel')} trackColor={rc.track} />
+          <Text style={[type.caption, styles.progressText, { color: rc.muted }]} numberOfLines={1}>
+            {progressText}
+          </Text>
+        </View>
+        <IconButton background={rc.button} accessibilityLabel={t('reader.nextPage')} icon={<ChevronRight size={22} color={rc.fg} />} onPress={() => turn(1)} />
+      </View>
+
+      <AppearanceSheet visible={sheet === 'appearance'} reflowable={reflowable} onClose={() => setSheet(null)} />
+      <TocSheet
+        visible={sheet === 'toc'}
+        items={toc}
+        current={loc?.chapter ?? null}
+        onPick={item => {
+          setSheet(null)
+          reader.current?.goToc(item.id)
+        }}
+        onClose={() => setSheet(null)}
+      />
+      <DictionarySheet
+        hit={word}
+        bookId={book.id}
+        onClose={() => {
+          setWord(null)
+          reader.current?.clearMark()
+        }}
+      />
+    </SafeAreaView>
+  )
+}
+
+function BackBar({ title }: { title?: string }) {
+  const { t } = useI18n()
+  const { c } = useTheme()
+  return (
+    <View style={styles.bar}>
+      <IconButton accessibilityLabel={t('common.back')} icon={<ChevronLeft size={24} color={c.textPrimary} />} onPress={() => router.back()} />
+      {title ? (
+        <Text numberOfLines={1} style={[type.headline, styles.titleBox, { color: c.textPrimary }]}>
+          {title}
+        </Text>
+      ) : null}
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  center: { flex: 1, justifyContent: 'center', paddingHorizontal: 16 },
+  bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth },
+  titleBox: { flex: 1, paddingHorizontal: 4 },
+  content: { flex: 1 },
+  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'center', paddingHorizontal: 16 },
+  zoomWrap: { position: 'absolute', top: 10, left: 0, right: 0, alignItems: 'center' },
+  zoom: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.full, paddingHorizontal: 2 },
+  zoomValue: { minWidth: 56, minHeight: minTouch, alignItems: 'center', justifyContent: 'center' },
+  toast: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 12,
+    borderRadius: radius.md,
+    paddingVertical: 10,
+    paddingLeft: 16,
+    paddingRight: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  toastText: { flex: 1 },
+  toastBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: radius.full, paddingHorizontal: 14, minHeight: 40 },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth },
+  progress: { flex: 1, gap: 4 },
+  progressText: { textAlign: 'center' },
+})

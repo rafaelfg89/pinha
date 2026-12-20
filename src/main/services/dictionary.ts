@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto'
 import { getDb } from '../db'
 import type { ContextResult, DictEntry, DictMeaning } from '@shared/types'
+import { translationTarget } from '../i18n'
+
+type Target = 'pt-BR' | 'es'
 
 /**
  * Dicionário em cadeia (Strategy + Chain of Responsibility):
  *   cache local → provedor online de definições/fonética/áudio → (futuro) WordNet offline / IA.
- * Tradução PT-BR vem de um provedor separado, também com cache.
+ * Tradução (português ou espanhol, conforme o ajuste) vem de um provedor separado, também com cache.
  * Áudio sem arquivo do provedor é tocado no renderer com as vozes do Windows.
  */
 
@@ -124,9 +127,9 @@ interface MyMemoryResponse {
   matches?: { segment?: string; translation?: string; quality?: string | number }[]
 }
 
-async function myMemory(text: string): Promise<MyMemoryResponse | null> {
+async function myMemory(text: string, target: Target): Promise<MyMemoryResponse | null> {
   try {
-    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=en|pt-BR`
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=en|${target}`
     const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT) })
     if (!res.ok) return null
     return (await res.json()) as MyMemoryResponse
@@ -139,11 +142,12 @@ function cleanTranslation(s: string): string {
   return s.replace(/\s+/g, ' ').replace(/^[\s"'“”.,;:]+|[\s"'“”.,;:]+$/g, '').trim()
 }
 
-async function translateWord(word: string): Promise<string[] | null> {
-  const key = `tr:en>pt:${word}`
+async function translateWord(word: string, target: Target): Promise<string[] | null> {
+  // A chave antiga (en>pt) continua valendo para o português: o cache já existente não se perde.
+  const key = target === 'pt-BR' ? `tr:en>pt:${word}` : `tr:en>${target}:${word}`
   const hit = cacheGet<string[]>(key)
   if (hit) return hit.value
-  const data = await myMemory(word)
+  const data = await myMemory(word, target)
   if (!data) return null
   const out: string[] = []
   const push = (t?: string): void => {
@@ -165,12 +169,14 @@ async function translateWord(word: string): Promise<string[] | null> {
 }
 
 export async function translateText(text: string): Promise<string | null> {
+  const target = translationTarget()
+  if (!target) return null
   const clean = text.replace(/\s+/g, ' ').trim().slice(0, 480)
   if (!clean) return null
-  const key = `trs:en>pt:${createHash('sha1').update(clean).digest('hex')}`
+  const key = `trs:en>${target === 'pt-BR' ? 'pt' : target}:${createHash('sha1').update(clean).digest('hex')}`
   const hit = cacheGet<string>(key)
   if (hit) return hit.value
-  const data = await myMemory(clean)
+  const data = await myMemory(clean, target)
   const t = data?.responseData?.translatedText
   if (!t || data?.responseStatus !== 200) return null
   cacheSet(key, t)
@@ -265,7 +271,8 @@ export async function lookup(raw: string): Promise<DictEntry> {
     if (found || offline) break
   }
 
-  const translations = (await translateWord(def?.headword ?? term)) ?? []
+  const target = translationTarget()
+  const translations = target ? ((await translateWord(def?.headword ?? term, target)) ?? []) : []
   getDb().prepare('UPDATE vocabulary SET lookup_count = lookup_count + 1 WHERE term = ?').run(term)
 
   if (def) return { ...base, ...def, translations, status: 'ok', fromCache }

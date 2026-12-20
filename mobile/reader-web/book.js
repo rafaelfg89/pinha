@@ -1,0 +1,281 @@
+// Leitor de e-books (EPUB, MOBI, AZW3, FB2, CBZ via foliate-js) e de texto simples.
+import { makeBook } from 'foliate-js/view.js'
+import {
+  addFontsTo,
+  clearMark,
+  fonts,
+  LINE_HEIGHTS,
+  markRange,
+  on,
+  post,
+  reportError,
+  sentenceAround,
+  THEMES,
+  wordAt,
+} from './common.js'
+
+const MIME = {
+  epub: 'application/epub+zip',
+  mobi: 'application/x-mobipocket-ebook',
+  azw3: 'application/vnd.amazon.ebook',
+  fb2: 'application/x-fictionbook+xml',
+  cbz: 'application/vnd.comicbook+zip',
+}
+
+const FAMILIES = {
+  literata: "'Literata', Georgia, serif",
+  inter: "'Inter', system-ui, sans-serif",
+  atkinson: "'Atkinson Hyperlegible', system-ui, sans-serif",
+}
+
+let settings = null
+let view = null // foliate-view (e-books)
+let text = null // modo texto simples
+let last = null
+
+on('open', async ({ file, locator, settings: s }) => {
+  settings = s
+  if (file.format === 'txt') return openText(file.bytes, locator)
+  view = document.createElement('foliate-view')
+  document.body.append(view)
+  const blob = new File([file.bytes], `livro.${file.format}`, { type: MIME[file.format] ?? '' })
+  try {
+    const book = await makeBook(blob)
+    // Celular em pé: quadrinhos e livros de página fixa mostram uma página por vez.
+    if (book.rendition?.layout === 'pre-paginated' && window.innerWidth < window.innerHeight) {
+      book.rendition = { ...book.rendition, spread: 'none' }
+    }
+    await view.open(book)
+  } catch (e) {
+    post({ type: 'error', message: String(e?.message ?? e), fatal: true })
+    return
+  }
+  const r = view.renderer
+  r.setAttribute('flow', 'paginated')
+  r.setAttribute('margin', '28px')
+  r.setAttribute('gap', '7%')
+  r.setAttribute('max-column-count', '1')
+  r.setAttribute('max-inline-size', '680px')
+  applyBookStyles()
+
+  view.addEventListener('load', ({ detail: { doc } }) => {
+    addFontsTo(doc)
+    doc.addEventListener('click', e => onBookClick(doc, e))
+  })
+  view.addEventListener('relocate', ({ detail: d }) => {
+    last = d
+    const fixed = view.isFixedLayout
+    const sections = view.book.sections.length
+    const index = d.section?.current ?? 0
+    post({
+      type: 'relocate',
+      locator: d.cfi ?? null,
+      // página fixa: conta por página; texto ajustável: pela posição no livro
+      progress: fixed ? (sections > 1 ? index / (sections - 1) : 1) : (d.fraction ?? 0),
+      page: fixed ? index + 1 : d.location ? d.location.current + 1 : null,
+      pageCount: fixed ? sections : (d.location?.total ?? null),
+      chapter: fixed ? null : d.tocItem?.label?.trim() || null,
+    })
+  })
+  // EPUB sem posição salva pula capa e sumário e abre no começo do texto.
+  await view.init({ lastLocation: locator || null, showTextStart: !locator && file.format === 'epub' })
+  post({
+    type: 'opened',
+    // quadrinhos: o "sumário" são nomes de arquivo (001.png…), não ajuda
+    toc: file.format === 'cbz' ? [] : flatToc(view.book.toc),
+    reflowable: !view.isFixedLayout,
+    title: titleOf(view.book.metadata?.title),
+    author: authorOf(view.book.metadata?.author),
+  })
+})
+
+function authorOf(a) {
+  const one = x => (typeof x === 'string' ? x : x?.name ? titleOf(x.name) : null)
+  const list = (Array.isArray(a) ? a : [a]).map(one).filter(Boolean)
+  return list.length ? list.join(', ') : null
+}
+
+function titleOf(t) {
+  if (!t) return null
+  if (typeof t === 'string') return t
+  return Object.values(t)[0] ?? null
+}
+
+function flatToc(items, depth = 0, out = []) {
+  for (const it of items ?? []) {
+    if (out.length >= 400) break
+    if (it.href) out.push({ id: it.href, label: (it.label ?? '').trim() || '—', depth })
+    flatToc(it.subitems, depth + 1, out)
+  }
+  return out
+}
+
+function bookCss() {
+  const s = settings ?? {}
+  const theme = THEMES[s.theme] ?? THEMES.light
+  const lh = LINE_HEIGHTS[s.lineHeight] ?? LINE_HEIGHTS.normal
+  const family = FAMILIES[s.font]
+  return `
+    html { color-scheme: ${theme.dark ? 'dark' : 'light'}; font-size: ${Math.round(16 * (s.size ?? 100) / 100)}px !important; }
+    /* fundo transparente: a cor do tema vem da página por trás, inclusive nas margens */
+    html, body { background: transparent !important; color: ${theme.fg} !important; }
+    body *:not(img):not(svg):not(image) { color: ${theme.fg} !important; background-color: transparent !important; border-color: currentColor; }
+    a, a * { color: ${theme.link} !important; }
+    ${family ? `body, body p, body li, body div, body span, body blockquote, body td { font-family: ${family} !important; }` : ''}
+    p, li, blockquote, dd {
+      line-height: ${lh} !important;
+      text-align: ${s.justify ? 'justify' : 'start'} !important;
+      -webkit-hyphens: auto; hyphens: auto; widows: 2; orphans: 2;
+    }
+    [align="center"] { text-align: center !important; }
+    pre { white-space: pre-wrap !important; }
+    img, svg { max-width: 100%; height: auto; }
+    mark.pinha-word { background: ${theme.mark} !important; color: inherit !important; border-radius: 3px; padding: 0 1px; }
+  `
+}
+
+function applyBookStyles() {
+  const theme = THEMES[settings?.theme] ?? THEMES.light
+  document.documentElement.style.setProperty('--reader-bg', theme.bg)
+  document.documentElement.style.setProperty('--reader-fg', theme.fg)
+  // mesmo esquema de cor dos capítulos; senão o navegador pinta um fundo opaco atrás deles
+  document.documentElement.style.colorScheme = theme.dark ? 'dark' : 'light'
+  document.documentElement.style.setProperty('--reader-mark', theme.mark)
+  if (view?.renderer) {
+    view.renderer.setStyles?.(bookCss())
+    for (const { doc } of view.renderer.getContents?.() ?? []) addFontsTo(doc)
+  }
+  if (text) applyTextStyles()
+}
+
+function onBookClick(doc, e) {
+  if (e.target.closest?.('a[href]')) return
+  try {
+    const hit = wordAt(doc, e.clientX, e.clientY)
+    if (hit) {
+      const block = hit.range.startContainer.parentElement?.closest('p, li, blockquote, dd, td, h1, h2, h3, h4, h5, h6, div') ?? doc.body
+      const sentence = sentenceAround(block, hit.range)
+      markRange(hit.range)
+      post({ type: 'word', word: hit.word, sentence, page: view.isFixedLayout ? (last?.section?.current ?? 0) + 1 : last?.location ? last.location.current + 1 : null })
+      return
+    }
+    clearMark()
+    // Toque nas bordas vira a página; no meio, não faz nada.
+    const frame = doc.defaultView?.frameElement
+    const x = e.clientX + (frame ? frame.getBoundingClientRect().left : 0)
+    // A troca de capítulo destrói o iframe deste toque: navega fora do evento.
+    if (x < window.innerWidth * 0.28) setTimeout(() => view.goLeft())
+    else if (x > window.innerWidth * 0.72) setTimeout(() => view.goRight())
+    else post({ type: 'tap' })
+  } catch (err) {
+    reportError(err)
+  }
+}
+
+// ---------- Texto simples (TXT) ----------
+
+function decodeText(bytes) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes)
+  }
+}
+
+function openText(bytes, locator) {
+  const raw = decodeText(bytes).replace(/\r\n?/g, '\n').replace(/^﻿/, '')
+  text = document.createElement('div')
+  text.id = 'txt'
+  const article = document.createElement('article')
+  // Parágrafos separados por linha em branco; quebras simples (texto "duro" do Gutenberg) viram espaço.
+  for (const para of raw.split(/\n\s*\n/)) {
+    const t = para.replace(/\s*\n\s*/g, ' ').trim()
+    if (!t) continue
+    const p = document.createElement('p')
+    p.textContent = t
+    article.append(p)
+  }
+  text.append(article)
+  document.body.append(text)
+  applyTextStyles()
+  addFontsTo(document)
+  const frac = parseFloat(String(locator ?? '').replace(/^txt:/, ''))
+  requestAnimationFrame(() => {
+    if (frac > 0) text.scrollTop = frac * (text.scrollHeight - text.clientHeight)
+    reportText()
+  })
+  let pending = 0
+  text.addEventListener('scroll', () => {
+    if (pending) return
+    pending = setTimeout(() => {
+      pending = 0
+      reportText()
+    }, 250)
+  })
+  text.addEventListener('click', e => {
+    const hit = wordAt(document, e.clientX, e.clientY)
+    if (!hit) {
+      clearMark()
+      post({ type: 'tap' })
+      return
+    }
+    const block = hit.range.startContainer.parentElement?.closest('p') ?? text
+    const sentence = sentenceAround(block, hit.range)
+    markRange(hit.range)
+    post({ type: 'word', word: hit.word, sentence, page: textPage().page })
+  })
+  post({ type: 'opened', toc: [], reflowable: true, title: null, author: null })
+}
+
+function textPage() {
+  const h = Math.max(1, text.clientHeight)
+  return { page: Math.floor(text.scrollTop / h) + 1, pageCount: Math.max(1, Math.ceil(text.scrollHeight / h)) }
+}
+
+function reportText() {
+  const max = text.scrollHeight - text.clientHeight
+  const progress = max > 0 ? Math.min(1, text.scrollTop / max) : 1
+  const { page, pageCount } = textPage()
+  post({ type: 'relocate', locator: `txt:${progress.toFixed(5)}`, progress, page, pageCount, chapter: null })
+}
+
+function applyTextStyles() {
+  const s = settings ?? {}
+  const theme = THEMES[s.theme] ?? THEMES.light
+  Object.assign(text.style, {
+    background: theme.bg,
+    color: theme.fg,
+    fontSize: `${Math.round(18 * (s.size ?? 100) / 100)}px`,
+    lineHeight: String(LINE_HEIGHTS[s.lineHeight] ?? LINE_HEIGHTS.normal),
+    textAlign: s.justify ? 'justify' : 'start',
+    fontFamily: FAMILIES[s.font] ?? FAMILIES.literata,
+  })
+}
+
+// ---------- Comandos do app ----------
+
+on('settings', ({ settings: s }) => {
+  settings = s
+  addFontsTo(document)
+  applyBookStyles()
+})
+on('fontsReady', () => {
+  addFontsTo(document)
+  for (const { doc } of view?.renderer?.getContents?.() ?? []) addFontsTo(doc)
+})
+on('next', () => {
+  if (view) return view.goRight()
+  if (text) text.scrollBy({ top: text.clientHeight * 0.9, behavior: 'smooth' })
+})
+on('prev', () => {
+  if (view) return view.goLeft()
+  if (text) text.scrollBy({ top: -text.clientHeight * 0.9, behavior: 'smooth' })
+})
+on('goStart', () => {
+  if (view) return view.goToFraction(0)
+  if (text) text.scrollTop = 0
+})
+on('goToc', ({ id }) => view?.goTo(id))
+
+void fonts
+post({ type: 'ready' })

@@ -1,35 +1,36 @@
 import type { Doc } from '@shared/types'
+import { getIntlLocale, t } from '../i18n'
 
 export function greeting(d = new Date()): string {
   const h = d.getHours()
-  if (h < 5) return 'Boa noite'
-  if (h < 12) return 'Bom dia'
-  if (h < 18) return 'Boa tarde'
-  return 'Boa noite'
+  if (h < 5) return t('greeting.evening')
+  if (h < 12) return t('greeting.morning')
+  if (h < 18) return t('greeting.afternoon')
+  return t('greeting.evening')
 }
 
 export function relativeTime(ts: number | null | undefined): string {
   if (!ts) return ''
   const diff = Date.now() - ts
   const min = Math.round(diff / 60000)
-  if (min < 1) return 'agora há pouco'
-  if (min < 60) return `há ${min} min`
+  if (min < 1) return t('time.justNow')
+  if (min < 60) return t('time.minutesAgo', { count: min })
   const h = Math.round(min / 60)
-  if (h < 24) return `há ${h} h`
+  if (h < 24) return t('time.hoursAgo', { count: h })
   const d = Math.round(h / 24)
-  if (d === 1) return 'ontem'
-  if (d < 7) return `há ${d} dias`
+  if (d === 1) return t('time.yesterday')
+  if (d < 7) return t('time.daysAgo', { count: d })
   const w = Math.round(d / 7)
-  if (w < 5) return w === 1 ? 'há 1 semana' : `há ${w} semanas`
-  return new Date(ts).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
+  if (w < 5) return t('time.weeksAgo', { count: w })
+  return new Date(ts).toLocaleDateString(getIntlLocale(), { day: 'numeric', month: 'short' })
 }
 
 export function duration(seconds: number): string {
   const m = Math.round(seconds / 60)
-  if (m < 60) return `${m} min`
+  if (m < 60) return t('duration.minutes', { m })
   const h = Math.floor(m / 60)
   const r = m % 60
-  return r ? `${h}h ${String(r).padStart(2, '0')}min` : `${h}h`
+  return r ? t('duration.hoursMinutes', { h, mm: String(r).padStart(2, '0') }) : t('duration.hours', { h })
 }
 
 export function progressOf(doc: Doc): number {
@@ -46,21 +47,9 @@ export function docState(doc: Doc): DocState {
   return 'reading'
 }
 
-const POS: Record<string, string> = {
-  noun: 'substantivo',
-  verb: 'verbo',
-  adjective: 'adjetivo',
-  adverb: 'advérbio',
-  pronoun: 'pronome',
-  preposition: 'preposição',
-  conjunction: 'conjunção',
-  interjection: 'interjeição',
-  determiner: 'determinante',
-  article: 'artigo',
-  numeral: 'numeral',
-  exclamation: 'exclamação'
-}
-export const posPt = (p: string): string => POS[p] ?? p
+const POS = ['noun', 'verb', 'adjective', 'adverb', 'pronoun', 'preposition', 'conjunction', 'interjection', 'determiner', 'article', 'numeral', 'exclamation']
+/** Classe gramatical no idioma do app. */
+export const posLabel = (p: string): string => (POS.includes(p) ? t('pos.' + p) : p)
 
 /** Gradiente estável por livro, para capas geradas. */
 const PALETTE = [
@@ -82,6 +71,7 @@ export function coverGradient(seed: string): string {
   return `linear-gradient(160deg, ${a}, ${b})`
 }
 
-export function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`
+/** Número + palavra no plural certo do idioma. A chave precisa ter as formas _one e _other. */
+export function plural(n: number, key: string): string {
+  return t(key, { count: n })
 }

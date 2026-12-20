@@ -1,5 +1,6 @@
 import type { Doc } from '@shared/types'
 import { coverGradient } from '../lib/format'
+import { useI18n } from '../i18n'
 
 interface Props {
   doc: Pick<Doc, 'id' | 'title' | 'author' | 'cover' | 'missing'>
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function BookCover({ doc, width, height, className = '', onClick, title }: Props): React.ReactNode {
+  const { t } = useI18n()
   const h = height ?? Math.round(width * 1.45)
   const Tag = onClick ? 'button' : 'div'
   return (
@@ -19,7 +21,7 @@ export function BookCover({ doc, width, height, className = '', onClick, title }
       style={{ width, height: h }}
       onClick={onClick}
       title={title ?? doc.title}
-      aria-label={onClick ? `Abrir ${doc.title}` : undefined}
+      aria-label={onClick ? t('shell.openBook', { title: doc.title }) : undefined}
     >
       {doc.cover ? (
         <img src={doc.cover} alt="" draggable={false} />
@@ -31,7 +33,7 @@ export function BookCover({ doc, width, height, className = '', onClick, title }
           {doc.author && width > 90 && <span className="ca">{doc.author}</span>}
         </div>
       )}
-      {doc.missing && <span className="missing">Arquivo não encontrado</span>}
+      {doc.missing && <span className="missing">{t('shell.fileMissing')}</span>}
     </Tag>
   )
 }
