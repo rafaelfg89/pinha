@@ -32,7 +32,17 @@ const pem = z
   .transform((v) => v?.split('\\n').join('\n'))
 
 const envShape = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  /**
+   * Sem default, de propósito. Todas as travas de produção (CORS, HTTPS,
+   * chaves distintas, sem entrada de dev, trustProxy) dependem desta variável;
+   * um default "development" as desligava em silêncio num deploy que esquecesse
+   * dela. Agora o processo não sobe sem dizer onde está rodando.
+   */
+  NODE_ENV: z.enum(['development', 'test', 'production'], {
+    errorMap: () => ({
+      message: 'obrigatória: production no servidor, development na sua máquina (test é dos testes)',
+    }),
+  }),
   PORT: z.coerce.number().int().positive().default(3340),
   HOST: z.string().default('0.0.0.0'),
 
@@ -168,25 +178,50 @@ const envShape = z.object({
     .transform((v) => v === 'true'),
 })
 
+/** Endereço da própria máquina: localhost, 127.x ou ::1. */
+export function isLocalUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname
+    return host === 'localhost' || host === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(host)
+  } catch {
+    return false
+  }
+}
+
+/** IP de quem chamou é a própria máquina (sem proxy no meio: trustProxy é só de produção). */
+export function isLoopbackIp(ip: string): boolean {
+  return ip === '::1' || /^(::ffff:)?127\.\d+\.\d+\.\d+$/.test(ip)
+}
+
 /** Apple Root CA - G3, a raiz que assina os JWS da App Store. */
 export const APPLE_ROOT_CA_G3_SHA256 =
   '63343ABFB89A6A03EBB57E9B3F5FA7BE7C4F5C756F3017B3A8C488C3653E9179'
 
 const parsed = envShape
   .superRefine((value, ctx) => {
-    if (value.NODE_ENV !== 'production') return
-
     const fail = (path: string, message: string) =>
       ctx.addIssue({ code: 'custom', path: [path], message })
+
+    /*
+      A entrada sem Google emite token de administrador só com o e-mail. Vale
+      só na máquina de quem desenvolve: fora de development/test, ou com a API
+      num endereço público, ela não pode estar ligada — nem com NODE_ENV errado.
+    */
+    if (value.ADMIN_DEV_LOGIN) {
+      if (value.NODE_ENV === 'production') {
+        fail('ADMIN_DEV_LOGIN', 'a entrada sem Google do backoffice não existe em produção')
+      } else if (!isLocalUrl(value.PUBLIC_API_URL)) {
+        fail('ADMIN_DEV_LOGIN', 'só com PUBLIC_API_URL em localhost: esta API parece publicada')
+      }
+    }
+
+    if (value.NODE_ENV !== 'production') return
 
     if (value.CORS_ORIGINS.length === 0) {
       fail('CORS_ORIGINS', 'obrigatória em produção: diga quais origens de navegador podem chamar a API')
     }
     if (!value.PUBLIC_API_URL.startsWith('https://')) {
       fail('PUBLIC_API_URL', 'precisa ser HTTPS em produção (a Apple recusa retorno sem TLS)')
-    }
-    if (value.ADMIN_DEV_LOGIN) {
-      fail('ADMIN_DEV_LOGIN', 'a entrada sem Google do backoffice não existe em produção')
     }
     if (value.GOOGLE_CLIENT_IDS.length === 0) {
       fail('GOOGLE_CLIENT_IDS', 'obrigatória em produção: sem ela ninguém entra com Google')

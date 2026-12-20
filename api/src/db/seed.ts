@@ -18,8 +18,9 @@ import { pseudonymFor } from '../lib/crypto.ts'
 import { EVENT_SCHEMA_VERSION } from '../analytics/events.ts'
 import { rollupDay } from '../analytics/retention.ts'
 
-if (env.NODE_ENV === 'production') {
-  console.error('seed recusado em produção')
+// Só em development: o seed cria administradores de exemplo (admin@pinha.local).
+if (env.NODE_ENV !== 'development') {
+  console.error(`seed recusado com NODE_ENV=${env.NODE_ENV}: só roda em development`)
   process.exit(1)
 }
 

@@ -36,12 +36,17 @@ npm run smoke            # 33 passos por HTTP de verdade (ver "Testes")
 ```
 
 Sem as variáveis obrigatórias o processo **não sobe** — de propósito, como no
-Bardofolk. Em produção, o `env.ts` exige ainda CORS fechado, HTTPS, Google,
-Apple (inclusive a chave de revogação) e as quatro chaves diferentes entre si.
+Bardofolk. `NODE_ENV` é uma delas e não tem padrão: no servidor é
+**`NODE_ENV=production`**, e é ela que liga as travas de produção. Em produção,
+o `env.ts` exige ainda CORS fechado, HTTPS, Google, Apple (inclusive a chave de
+revogação) e as quatro chaves diferentes entre si.
 
 O backoffice local entra sem Google com `ADMIN_DEV_LOGIN=true` (o
-`env:local` já liga) e o e-mail `admin@pinha.local` do seed. Essa porta não é
-registrada sem a variável e o processo recusa subir com ela em produção.
+`env:local` já liga) e o e-mail `admin@pinha.local` do seed. Essa porta só é
+registrada com a variável e `NODE_ENV` development ou test, só atende quem chama
+do próprio computador, e o processo recusa subir com ela em produção ou com
+`PUBLIC_API_URL` fora de localhost. Nunca monte o `.env` do servidor a partir
+do `.env` local.
 
 ## Estrutura
 
@@ -295,7 +300,7 @@ dono do produto:
 | Item | Onde | Variáveis |
 |---|---|---|
 | Domínio e HTTPS da API (a Apple exige) | hospedagem | `PUBLIC_API_URL`, `CORS_ORIGINS` |
-| Hospedagem Node + Postgres 17 | Hostinger (VPS) ou Postgres gerenciado | `DATABASE_URL`, `STORAGE_DIR` em disco persistente com backup |
+| Hospedagem Node + Postgres 17 | Hostinger (VPS) ou Postgres gerenciado | **`NODE_ENV=production`**, `DATABASE_URL`, `STORAGE_DIR` em disco persistente com backup |
 | Clientes OAuth do Google (iOS, Android, web, desktop, backoffice) | Google Cloud Console | `GOOGLE_CLIENT_IDS`, `GOOGLE_DESKTOP_CLIENT_*`, `GOOGLE_BACKOFFICE_CLIENT_IDS` |
 | Apple Developer (US$ 99/ano): App ID com Sign in with Apple, Services ID com o retorno `https://<api>/v1/auth/apple/callback`, chave .p8 | Apple Developer | `APPLE_BUNDLE_ID`, `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` |
 | Assinaturas na App Store + URL das notificações v2 (`/v1/webhooks/apple`) | App Store Connect | `APPLE_APP_ID` |

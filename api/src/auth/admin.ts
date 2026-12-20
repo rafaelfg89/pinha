@@ -23,7 +23,7 @@ import { SignJWT, jwtVerify } from 'jose'
 import { z } from 'zod'
 import { db } from '../db/client.ts'
 import { adminAccount } from '../db/schema.ts'
-import { env } from '../env.ts'
+import { env, isLoopbackIp } from '../env.ts'
 import { errors, ok } from '../lib/http.ts'
 import { recordAdminAudit } from '../modules/audit.ts'
 import { bearer } from './guard.ts'
@@ -128,12 +128,17 @@ export async function adminAuthRoutes(app: FastifyInstance) {
   })
 
   /**
-   * Entrada sem Google, **só em desenvolvimento** e com `ADMIN_DEV_LOGIN=true`.
-   * O `env.ts` recusa subir em produção com ela ligada, e a rota nem é
-   * registrada sem a variável.
+   * Entrada sem Google, **só na máquina de quem desenvolve**: com
+   * `ADMIN_DEV_LOGIN=true`, com NODE_ENV development ou test (nunca "qualquer
+   * coisa que não seja production") e só para quem chama do próprio
+   * computador. O `env.ts` recusa subir com ela ligada em produção ou com a API
+   * num endereço público. Ela emite token de administrador só com o e-mail.
    */
-  if (env.ADMIN_DEV_LOGIN && env.NODE_ENV !== 'production') {
+  if (env.ADMIN_DEV_LOGIN && (env.NODE_ENV === 'development' || env.NODE_ENV === 'test')) {
     app.post('/v1/admin/auth/dev', async (req) => {
+      // Com HOST=0.0.0.0 a API fica visível na rede local (para o celular):
+      // a entrada sem senha, não.
+      if (!isLoopbackIp(req.ip)) throw notAllowed()
       const { email } = z.object({ email: z.string().email() }).parse(req.body)
       const row = await byEmail(email)
       if (!row || !row.active) throw notAllowed()
