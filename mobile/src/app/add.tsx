@@ -12,7 +12,7 @@ import { type } from '@/theme/tokens'
 import { useTheme } from '@/theme/useTheme'
 
 // Figma M06 · Adicionar livros (folha).
-export default function Adicionar() {
+export default function AddBooksScreen() {
   const { t } = useI18n()
   const { c } = useTheme()
   const [busy, setBusy] = useState(false)
@@ -37,7 +37,7 @@ export default function Adicionar() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: c.bgCanvas }} contentContainerStyle={styles.content}>
+    <ScrollView style={{ backgroundColor: c.paper }} contentContainerStyle={styles.content}>
       <View style={styles.head}>
         <Text accessibilityRole="header" style={[type.title, styles.title, { color: c.textPrimary }]}>
           {t('add.title')}
@@ -49,11 +49,11 @@ export default function Adicionar() {
         <ListRow
           title={t('add.device')}
           subtitle={t('add.device.sub')}
-          left={<PaperIcon name="biblioteca" size={22} />}
+          left={<PaperIcon name="library" size={22} />}
           right={busy ? <ActivityIndicator color={c.textSecondary} /> : <ChevronRight size={20} color={c.textSecondary} />}
           onPress={busy ? undefined : pick}
         />
-        <ListRow title={t('add.share')} subtitle={t('add.share.sub')} left={<PaperIcon name="sincronizar" size={22} />} />
+        <ListRow title={t('add.share')} subtitle={t('add.share.sub')} left={<PaperIcon name="sync" size={22} />} />
       </RowGroup>
 
       <Text accessibilityRole="header" style={[type.headline, { color: c.textPrimary }]}>
@@ -70,7 +70,7 @@ export default function Adicionar() {
           </View>
         )
       })}
-      <View style={[styles.note, { backgroundColor: c.bgSubtle }]}>
+      <View style={[styles.note, { backgroundColor: c.paper2 }]}>
         <Info size={20} color={c.textPrimary} />
         <Text style={[type.subhead, styles.desc, { color: c.textPrimary }]}>{t('add.drm')}</Text>
       </View>

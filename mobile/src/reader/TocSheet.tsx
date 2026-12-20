@@ -27,9 +27,9 @@ export function TocSheet({ visible, items, current, onPick, onClose }: {
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             onPress={() => onPick(it)}
-            style={({ pressed }) => [styles.row, { paddingLeft: 4 + it.depth * 16, opacity: pressed ? 0.6 : 1, borderBottomColor: c.borderDefault }]}
+            style={({ pressed }) => [styles.row, { paddingLeft: 4 + it.depth * 16, opacity: pressed ? 0.6 : 1, borderBottomColor: c.lineSoft }]}
           >
-            <Text style={[on ? type.headline : type.body, { color: on ? c.brandAraucaria : c.textPrimary }]} numberOfLines={2}>
+            <Text style={[on ? type.headline : type.body, { color: on ? c.ink : c.textPrimary }]} numberOfLines={2}>
               {it.label}
             </Text>
           </Pressable>

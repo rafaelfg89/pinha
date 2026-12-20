@@ -1,0 +1,5 @@
+# As páginas do leitor levam na CSP o SHA-256 do próprio script
+# (scripts/build-reader.mjs). Trocar LF por CRLF no checkout muda os bytes e o
+# leitor para de rodar: estes arquivos ficam LF em toda máquina.
+assets/reader/*.html text eol=lf
+reader-web/template.html text eol=lf

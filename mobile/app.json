@@ -16,12 +16,14 @@
           "es"
         ],
         "CFBundleDevelopmentRegion": "pt-BR"
-      }
+      },
+      "requireFullScreen": false
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#FBF8F2",
-        "foregroundImage": "./assets/android-icon-foreground.png"
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png",
+        "backgroundColor": "#B8C9AC"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.studioaraucaria.pinhabook"
@@ -35,7 +37,22 @@
       "expo-font",
       "expo-localization",
       "expo-sqlite",
-      "expo-asset"
+      "expo-asset",
+      "expo-audio",
+      "./plugins/with-foldable-config",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#F6EEE3",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#14221B"
+          }
+        }
+      ]
     ],
     "scheme": "pinhabook",
     "experiments": {

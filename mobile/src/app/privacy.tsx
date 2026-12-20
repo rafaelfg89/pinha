@@ -9,8 +9,8 @@ import { useI18n } from '@/i18n'
 import { type } from '@/theme/tokens'
 import { useTheme } from '@/theme/useTheme'
 
-// Figma M02 · Estatísticas de uso (consentimento opt-in, mesmo peso nas duas opções).
-export default function Privacidade() {
+// Figma M02 · Estatísticas de uso (consentimento opt-in, mesmo peso nas duas opções), no estilo v2.
+export default function PrivacyScreen() {
   const { t } = useI18n()
   const { c } = useTheme()
   const finish = (allow: boolean) => {
@@ -19,7 +19,7 @@ export default function Privacidade() {
     router.replace('/')
   }
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: c.bgCanvas }]}>
+    <SafeAreaView style={[styles.root, { backgroundColor: c.paper }]}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text accessibilityRole="header" style={[type.largeTitle, { color: c.textPrimary }]}>
           {t('consent.title')}
@@ -27,20 +27,21 @@ export default function Privacidade() {
         <Text style={[type.body, { color: c.textSecondary }]}>{t('consent.text')}</Text>
         <Card>
           <View style={styles.head}>
-            <PaperIcon name="pinhao" size={24} />
+            <PaperIcon name="pineNut" size={24} />
             <Text style={[type.headline, { color: c.textPrimary }]}>{t('consent.never.title')}</Text>
           </View>
           <Text style={[type.subhead, { color: c.textPrimary }]}>{t('consent.never.items')}</Text>
         </Card>
         <Card>
           <View style={styles.head}>
-            <PaperIcon name="estatisticas" size={24} />
+            <PaperIcon name="stats" size={24} />
             <Text style={[type.headline, { color: c.textPrimary }]}>{t('consent.with.title')}</Text>
           </View>
           <Text style={[type.subhead, { color: c.textPrimary }]}>{t('consent.with.items')}</Text>
         </Card>
         <View style={styles.actions}>
-          <Button label={t('consent.allow')} onPress={() => finish(true)} />
+          {/* opt-in: as duas respostas têm o mesmo peso visual */}
+          <Button label={t('consent.allow')} variant="secondary" onPress={() => finish(true)} />
           <Button label={t('consent.deny')} variant="secondary" onPress={() => finish(false)} />
           <Text style={[type.subhead, styles.note, { color: c.textSecondary }]}>{t('consent.note')}</Text>
         </View>

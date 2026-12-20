@@ -55,6 +55,11 @@ const MIGRATIONS: string[] = [
      fetched_at INTEGER NOT NULL
    );
    CREATE INDEX occurrences_vocab ON occurrences(vocab_id);`,
+  // 3: livro já indexado para a busca de "outros contextos"; verbete completo na palavra salva (como no desktop)
+  `ALTER TABLE books ADD COLUMN indexed_at INTEGER;
+   ALTER TABLE vocabulary ADD COLUMN entry TEXT;
+   ALTER TABLE occurrences ADD COLUMN locator TEXT;
+   ALTER TABLE books ADD COLUMN deleted_at INTEGER;`,
 ]
 
 export function getDb(): SQLiteDatabase {
@@ -69,7 +74,32 @@ export function getDb(): SQLiteDatabase {
       db!.execSync(`PRAGMA user_version = ${v + 1}`)
     })
   }
+  ensureTextIndex(db)
   return db
+}
+
+let fts: boolean | null = null
+/**
+ * Índice de texto dos livros (FTS5, o mesmo recurso do desktop). Fica fora das
+ * migrações: se o SQLite do aparelho não tiver FTS5, o app segue sem a busca.
+ */
+function ensureTextIndex(d: SQLiteDatabase): void {
+  if (fts !== null) return
+  try {
+    d.execSync(
+      `CREATE VIRTUAL TABLE IF NOT EXISTS doc_text USING fts5(
+         book_id UNINDEXED, page UNINDEXED, locator UNINDEXED, label UNINDEXED, text,
+         tokenize = 'porter unicode61 remove_diacritics 2')`,
+    )
+    fts = true
+  } catch {
+    fts = false
+  }
+}
+
+export function hasTextIndex(): boolean {
+  getDb()
+  return fts === true
 }
 
 /** Data local no formato AAAA-MM-DD (as estatísticas contam pelo dia do aparelho). */

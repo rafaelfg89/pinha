@@ -34,7 +34,7 @@ npm run build:reader
 
 ```
 src/
-  app/            rotas (Expo Router): abas, boas-vindas, privacidade, adicionar, leitor/[id], entrar
+  app/            rotas (Expo Router): (tabs) index/library/saved/stats/settings, welcome, goal, privacy, add, reader/[id], word/[term], sign-in
   components/     Button, IconButton, Screen, StateView, ui — espelham os componentes "Mobile/*" do Figma
   data/           SQLite local: biblioteca e posição, estatísticas, dicionário (com cache), palavras salvas
   reader/         leitor: ReaderWeb (WebView), folhas de dicionário, aparência e sumário, tempo de leitura
@@ -88,3 +88,7 @@ O app está em português (Brasil), inglês e espanhol, com um módulo próprio,
 ## Privacidade
 
 O app não usa nenhum SDK de analytics ou de terceiros. As estatísticas de uso são opcionais (opt-in) e vão só para o servidor do Pinha Book. Ver [../docs/DADOS-E-RASTREAMENTO.md](../docs/DADOS-E-RASTREAMENTO.md).
+
+## Regra de nomes
+
+Identificadores de código (variáveis, funções, tipos, componentes, arquivos e rotas) sempre em inglês. O português fica nos comentários e nos catálogos de texto (src/i18n). Dados já gravados no aparelho que mantêm nome antigo: a pasta de livros `livros/` (dentro dos documentos do app) e o banco `pinha.db`.

@@ -1,3 +1,4 @@
+import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto'
 import { getDb } from './db'
 
 // Dicionário (mesma cadeia do desktop): cache local → dictionaryapi.dev para
@@ -17,12 +18,16 @@ export interface DictEntry {
   term: string
   headword: string
   phonetic: string | null
+  /** Gravações do dicionário (como no desktop): americana, britânica ou outra. */
+  audio: { us?: string; uk?: string; other?: string }
   meanings: DictMeaning[]
   translations: string[]
   status: 'ok' | 'not-found' | 'offline'
+  /** Veio do cache do aparelho: funciona sem internet. */
+  fromCache: boolean
 }
 
-type Definition = Pick<DictEntry, 'headword' | 'phonetic' | 'meanings'>
+type Definition = Pick<DictEntry, 'headword' | 'phonetic' | 'audio' | 'meanings'>
 
 const TIMEOUT = 7000
 const NOT_FOUND_TTL = 7 * 24 * 3600 * 1000
@@ -63,7 +68,7 @@ async function fetchWithTimeout(url: string): Promise<Response> {
 interface FdEntry {
   word: string
   phonetic?: string
-  phonetics?: { text?: string }[]
+  phonetics?: { text?: string; audio?: string }[]
   meanings?: { partOfSpeech: string; definitions: { definition: string; example?: string; synonyms?: string[] }[]; synonyms?: string[] }[]
 }
 
@@ -81,6 +86,14 @@ async function freeDictionary(word: string): Promise<ProviderResult> {
   const entries = (await res.json()) as FdEntry[]
   if (!Array.isArray(entries) || !entries.length) return { status: 'not-found' }
   const phonetic = entries.find(e => e.phonetic)?.phonetic ?? entries.flatMap(e => e.phonetics ?? []).find(p => p.text)?.text ?? null
+  const audio: Definition['audio'] = {}
+  for (const p of entries.flatMap(e => e.phonetics ?? [])) {
+    if (!p.audio) continue
+    const url = p.audio.startsWith('//') ? `https:${p.audio}` : p.audio
+    if (/-us\.mp3$/i.test(url)) audio.us ??= url
+    else if (/-uk\.mp3$/i.test(url)) audio.uk ??= url
+    else audio.other ??= url
+  }
   const byPos = new Map<string, DictMeaning>()
   for (const e of entries) {
     for (const m of e.meanings ?? []) {
@@ -94,7 +107,7 @@ async function freeDictionary(word: string): Promise<ProviderResult> {
     }
   }
   const meanings = [...byPos.values()].map(m => ({ ...m, synonyms: m.synonyms.slice(0, 8) }))
-  return { status: 'ok', data: { headword: entries[0].word, phonetic, meanings } }
+  return { status: 'ok', data: { headword: entries[0].word, phonetic, audio, meanings } }
 }
 
 // ---------- Tradução: MyMemory ----------
@@ -141,6 +154,22 @@ async function translateWord(word: string, target: TranslateTarget): Promise<str
   return result
 }
 
+/** Tradução da frase inteira ("Traduzir a frase", como no desktop). */
+export async function translateText(text: string, target: TranslateTarget | null): Promise<string | null> {
+  if (!target) return null
+  const clean = text.replace(/\s+/g, ' ').trim().slice(0, 480)
+  if (!clean) return null
+  const hash = await digestStringAsync(CryptoDigestAlgorithm.SHA1, clean)
+  const key = `trs:en>${target}:${hash}`
+  const hit = cacheGet<string>(key)
+  if (hit) return hit.value
+  const data = await myMemory(clean, target)
+  const t = data?.responseData?.translatedText
+  if (!t || data?.responseStatus !== 200) return null
+  cacheSet(key, t)
+  return t
+}
+
 // ---------- Normalização ----------
 
 export function normalizeWord(raw: string): string {
@@ -184,22 +213,25 @@ export function candidates(w: string): string[] {
 
 export async function lookup(raw: string, target: TranslateTarget | null): Promise<DictEntry> {
   const term = normalizeWord(raw)
-  const base: DictEntry = { term, headword: term, phonetic: null, meanings: [], translations: [], status: 'not-found' }
+  const base: DictEntry = { term, headword: term, phonetic: null, audio: {}, meanings: [], translations: [], status: 'not-found', fromCache: false }
   if (!term) return base
 
   let def: Definition | null = null
   let offline = false
+  let fromCache = true
   for (const cand of candidates(term)) {
     const key = `def:en:${cand}`
     const hit = cacheGet<Definition | { notFound: true }>(key)
     if (hit) {
       if ('notFound' in hit.value) {
         if (Date.now() - hit.fetchedAt < NOT_FOUND_TTL) continue
-      } else {
+      } else if (hit.value.audio) {
         def = hit.value
         break
       }
+      // verbete guardado por uma versão antiga, sem as gravações: busca de novo se der
     }
+    fromCache = false
     const r = await freeDictionary(cand)
     if (r.status === 'ok') {
       cacheSet(key, r.data)
@@ -208,6 +240,10 @@ export async function lookup(raw: string, target: TranslateTarget | null): Promi
     }
     if (r.status === 'offline') {
       offline = true
+      if (hit && !('notFound' in hit.value)) {
+        def = { ...hit.value, audio: {} }
+        fromCache = true
+      }
       break
     }
     cacheSet(key, { notFound: true })
@@ -215,6 +251,11 @@ export async function lookup(raw: string, target: TranslateTarget | null): Promi
 
   const translations = target ? ((await translateWord(def?.headword ?? term, target)) ?? []) : []
   getDb().runSync('UPDATE vocabulary SET lookup_count = lookup_count + 1 WHERE term = ?', term)
-  if (def) return { ...base, ...def, translations, status: 'ok' }
-  return { ...base, translations, status: offline ? 'offline' : 'not-found' }
+  if (def) return { ...base, ...def, audio: def.audio ?? {}, translations, status: 'ok', fromCache }
+  return { ...base, translations, status: offline ? 'offline' : 'not-found', fromCache }
+}
+
+/** "Limpar cache" dos Ajustes, como no desktop: definições e traduções guardadas. */
+export function clearDictionaryCache(): void {
+  getDb().runSync('DELETE FROM dictionary_cache')
 }

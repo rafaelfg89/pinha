@@ -28,6 +28,37 @@ export const settings = {
     return v === null ? null : v === '1'
   },
   setAnalyticsConsent: (v: boolean) => set('analytics_consent', v ? '1' : '0'),
+
+  // Mesmos ajustes do desktop (src/main/services/settings.ts), com os mesmos padrões e limites.
+  /** Idioma da tradução no dicionário: auto segue o idioma do app (em inglês, não traduz). */
+  translateTo: (): TranslateSetting => {
+    const v = get('translate_to')
+    return v === 'pt-BR' || v === 'es' || v === 'none' ? v : 'auto'
+  },
+  setTranslateTo: (v: TranslateSetting) => set('translate_to', v),
+  /** Tema do app: claro, escuro ou o do sistema. */
+  theme: (): ThemeSetting => {
+    const v = get('theme')
+    return v === 'light' || v === 'dark' ? v : 'system'
+  },
+  setTheme: (v: ThemeSetting) => set('theme', v),
+  /** Nome usado na saudação (até 60 caracteres). */
+  name: (): string => get('name') ?? '',
+  setName: (v: string) => set('name', v.trim().slice(0, 60)),
+  /** Meta diária em minutos: 5–600, padrão 30. */
+  dailyGoalMinutes: (): number => clampInt(get('daily_goal'), 5, 600, 30),
+  setDailyGoalMinutes: (v: number) => set('daily_goal', String(clampInt(String(v), 5, 600, 30))),
+  /** Meta de livros no ano: 1–365, padrão 12. */
+  yearlyGoalBooks: (): number => clampInt(get('yearly_goal'), 1, 365, 12),
+  setYearlyGoalBooks: (v: number) => set('yearly_goal', String(clampInt(String(v), 1, 365, 12))),
+}
+
+export type TranslateSetting = 'auto' | 'pt-BR' | 'es' | 'none'
+export type ThemeSetting = 'light' | 'dark' | 'system'
+
+function clampInt(raw: string | null, min: number, max: number, fallback: number): number {
+  const n = raw === null ? NaN : Math.round(Number(raw))
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback
 }
 
 /** Re-renderiza quando algum ajuste muda. */

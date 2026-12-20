@@ -4,6 +4,8 @@ import {
   addFontsTo,
   clearMark,
   fonts,
+  keyNav,
+  wideSpread,
   LINE_HEIGHTS,
   markRange,
   on,
@@ -13,6 +15,7 @@ import {
   THEMES,
   wordAt,
 } from './common.js'
+import { sanitizeBook } from './sanitize.js'
 
 const MIME = {
   epub: 'application/epub+zip',
@@ -41,6 +44,8 @@ on('open', async ({ file, locator, settings: s }) => {
   const blob = new File([file.bytes], `livro.${file.format}`, { type: MIME[file.format] ?? '' })
   try {
     const book = await makeBook(blob)
+    // O livro não é confiável: <script>, on* e javascript: saem de cada seção.
+    sanitizeBook(book)
     // Celular em pé: quadrinhos e livros de página fixa mostram uma página por vez.
     if (book.rendition?.layout === 'pre-paginated' && window.innerWidth < window.innerHeight) {
       book.rendition = { ...book.rendition, spread: 'none' }
@@ -53,14 +58,20 @@ on('open', async ({ file, locator, settings: s }) => {
   const r = view.renderer
   r.setAttribute('flow', 'paginated')
   r.setAttribute('margin', '28px')
-  r.setAttribute('gap', '7%')
-  r.setAttribute('max-column-count', '1')
+  // Duas páginas só em janela larga deitada (tablet, dobrável aberto). O vão
+  // entre elas fica no centro — onde está a dobra na postura livro.
+  r.setAttribute('gap', '8%')
   r.setAttribute('max-inline-size', '680px')
+  const columns = () => r.setAttribute('max-column-count', wideSpread() ? '2' : '1')
+  columns()
+  window.addEventListener('resize', columns)
   applyBookStyles()
+  keyNav(document, () => view.goRight(), () => view.goLeft())
 
   view.addEventListener('load', ({ detail: { doc } }) => {
     addFontsTo(doc)
     doc.addEventListener('click', e => onBookClick(doc, e))
+    keyNav(doc, () => view.goRight(), () => view.goLeft())
   })
   view.addEventListener('relocate', ({ detail: d }) => {
     last = d
@@ -78,7 +89,10 @@ on('open', async ({ file, locator, settings: s }) => {
     })
   })
   // EPUB sem posição salva pula capa e sumário e abre no começo do texto.
-  await view.init({ lastLocation: locator || null, showTextStart: !locator && file.format === 'epub' })
+  // "section:3" vem de um resultado da busca: abre no começo daquele capítulo
+  const section = /^section:(\d+)$/.exec(locator ?? '')
+  await view.init({ lastLocation: section ? null : locator || null, showTextStart: !locator && file.format === 'epub' })
+  if (section) await view.goTo(Number(section[1]))
   post({
     type: 'opened',
     // quadrinhos: o "sumário" são nomes de arquivo (001.png…), não ajuda
@@ -156,7 +170,7 @@ function onBookClick(doc, e) {
       const block = hit.range.startContainer.parentElement?.closest('p, li, blockquote, dd, td, h1, h2, h3, h4, h5, h6, div') ?? doc.body
       const sentence = sentenceAround(block, hit.range)
       markRange(hit.range)
-      post({ type: 'word', word: hit.word, sentence, page: view.isFixedLayout ? (last?.section?.current ?? 0) + 1 : last?.location ? last.location.current + 1 : null })
+      post({ type: 'word', word: hit.word, sentence, page: view.isFixedLayout ? (last?.section?.current ?? 0) + 1 : last?.location ? last.location.current + 1 : null, locator: last?.cfi ?? null })
       return
     }
     clearMark()
@@ -222,7 +236,8 @@ function openText(bytes, locator) {
     const block = hit.range.startContainer.parentElement?.closest('p') ?? text
     const sentence = sentenceAround(block, hit.range)
     markRange(hit.range)
-    post({ type: 'word', word: hit.word, sentence, page: textPage().page })
+    const max = text.scrollHeight - text.clientHeight
+    post({ type: 'word', word: hit.word, sentence, page: textPage().page, locator: `txt:${(max > 0 ? text.scrollTop / max : 0).toFixed(5)}` })
   })
   post({ type: 'opened', toc: [], reflowable: true, title: null, author: null })
 }
@@ -263,6 +278,60 @@ on('fontsReady', () => {
   addFontsTo(document)
   for (const { doc } of view?.renderer?.getContents?.() ?? []) addFontsTo(doc)
 })
+// Texto do livro para a busca "Em outros contextos" (uma vez por livro).
+on('extractText', async () => {
+  if (text) return extractPlainText()
+  if (!view?.book || view.isFixedLayout) return post({ type: 'textDone' })
+  const book = view.book
+  // capítulo de cada seção, pelo sumário
+  const labels = new Map()
+  for (const it of flatToc(book.toc)) {
+    try {
+      const [id] = book.splitTOCHref?.(it.id) ?? []
+      const i = book.sections.findIndex(s => s.id === id)
+      if (i >= 0 && !labels.has(i)) labels.set(i, it.label)
+    } catch {
+      // item do sumário sem seção correspondente
+    }
+  }
+  let last = null
+  for (let i = 0; i < book.sections.length; i++) {
+    const s = book.sections[i]
+    if (s.linear === 'no' || !s.createDocument) continue
+    try {
+      const doc = await s.createDocument()
+      const body = (doc.body?.textContent ?? doc.documentElement?.textContent ?? '').trim()
+      if (labels.has(i)) last = labels.get(i)
+      if (body) post({ type: 'text', chunks: [{ page: i + 1, locator: `section:${i}`, label: labels.get(i) ?? last, text: body }] })
+    } catch {
+      // seção que não abre: segue
+    }
+    await new Promise(r => setTimeout(r, 0))
+  }
+  post({ type: 'textDone' })
+})
+
+function extractPlainText() {
+  const paras = [...text.querySelectorAll('p')].map(p => p.textContent ?? '')
+  const total = paras.reduce((a, p) => a + p.length, 0) || 1
+  let at = 0
+  let page = 1
+  let buf = ''
+  const chunks = []
+  for (const p of paras) {
+    if (buf.length + p.length > 2500 && buf) {
+      chunks.push({ page, locator: `txt:${(at / total).toFixed(5)}`, label: null, text: buf })
+      at += buf.length
+      page++
+      buf = ''
+    }
+    buf += (buf ? '\n' : '') + p
+  }
+  if (buf) chunks.push({ page, locator: `txt:${(at / total).toFixed(5)}`, label: null, text: buf })
+  for (let i = 0; i < chunks.length; i += 20) post({ type: 'text', chunks: chunks.slice(i, i + 20) })
+  post({ type: 'textDone' })
+}
+
 on('next', () => {
   if (view) return view.goRight()
   if (text) text.scrollBy({ top: text.clientHeight * 0.9, behavior: 'smooth' })
@@ -276,6 +345,14 @@ on('goStart', () => {
   if (text) text.scrollTop = 0
 })
 on('goToc', ({ id }) => view?.goTo(id))
+on('goLocator', ({ locator }) => {
+  const section = /^section:(\d+)$/.exec(locator)
+  if (view) return section ? view.goTo(Number(section[1])) : view.goTo(locator)
+  if (text) {
+    const frac = parseFloat(String(locator).replace(/^txt:/, ''))
+    if (frac >= 0) text.scrollTop = frac * (text.scrollHeight - text.clientHeight)
+  }
+})
 
 void fonts
 post({ type: 'ready' })

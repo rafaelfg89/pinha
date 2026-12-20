@@ -37,9 +37,9 @@ export const SIZE_STEP = 10
 
 /** Cores do leitor (iguais às da página de leitura em reader-web/common.js). */
 export const READER_COLORS: Record<ReaderTheme, { bg: string; fg: string; muted: string; bar: string; line: string; button: string; track: string; dark: boolean }> = {
-  light: { bg: '#FBF8F2', fg: '#1B1A18', muted: '#6F6A62', bar: '#FBF8F2', line: '#E7E2DA', button: '#EFEBE4', track: '#E7E2DA', dark: false },
-  sepia: { bg: '#F4ECD8', fg: '#3E3224', muted: '#6B5A44', bar: '#F4ECD8', line: '#E2D5B8', button: '#E8DCC0', track: '#E2D5B8', dark: false },
-  dark: { bg: '#161513', fg: '#E8E2D6', muted: '#A39E95', bar: '#161513', line: '#2A2724', button: '#2A2724', track: '#3A3632', dark: true },
+  light: { bg: '#F6EEE3', fg: '#161513', muted: '#5C564E', bar: '#F6EEE3', line: '#E2D7C6', button: '#EDE3D4', track: '#E2D7C6', dark: false },
+  sepia: { bg: '#EFDFC4', fg: '#3E2A1C', muted: '#6B5440', bar: '#EFDFC4', line: '#DCC7A6', button: '#E4D0B0', track: '#DCC7A6', dark: false },
+  dark: { bg: '#14221B', fg: '#F6EEE3', muted: '#C9C0B2', bar: '#14221B', line: '#2E4438', button: '#1D3027', track: '#2E4438', dark: true },
   contrast: { bg: '#000000', fg: '#FFE14D', muted: '#FFFFFF', bar: '#000000', line: '#FFFFFF', button: '#000000', track: '#5A5A5A', dark: true },
 }
 
