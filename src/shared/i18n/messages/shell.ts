@@ -15,6 +15,7 @@ const pt = {
   'nav.streak_other': 'Você leu {count} dias seguidos. Continue assim!',
   'nav.streakToday': 'Você já leu hoje. Amanhã tem mais!',
   'nav.streakNone': 'Um capítulo por dia já faz a leitura render.',
+  'splash.loading': 'preparando sua estante…',
 
   // Moldura, avisos e importação
   'shell.drop.title': 'Solte para adicionar à biblioteca',
@@ -132,6 +133,7 @@ export const shell: Catalog<typeof pt> = {
     'nav.streak_other': 'You read {count} days in a row. Keep it up!',
     'nav.streakToday': 'You already read today. See you tomorrow!',
     'nav.streakNone': 'A chapter a day goes a long way.',
+    'splash.loading': 'getting your shelf ready…',
 
     'shell.drop.title': 'Drop to add to your library',
     'shell.drop.desc': 'The file stays where it is; Pinha Book just remembers the path.',
@@ -243,6 +245,7 @@ export const shell: Catalog<typeof pt> = {
     'nav.streak_other': 'Leíste {count} días seguidos. ¡Sigue así!',
     'nav.streakToday': 'Ya leíste hoy. ¡Mañana hay más!',
     'nav.streakNone': 'Un capítulo al día rinde mucho.',
+    'splash.loading': 'preparando tu estantería…',
 
     'shell.drop.title': 'Suelta para añadir a la biblioteca',
     'shell.drop.desc': 'El archivo se queda donde está; Pinha Book solo recuerda la ruta.',

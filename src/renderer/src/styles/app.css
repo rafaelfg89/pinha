@@ -806,8 +806,72 @@ button.cover:hover {
   gap: 8px;
 }
 .mascot {
-  width: 160px;
   height: auto;
+  display: block;
+}
+
+/* ---------- Abertura (Figma › DK4) ---------- */
+.splash {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 0;
+  text-align: center;
+}
+.splash img {
+  display: block;
+}
+/* Progresso sem valor conhecido: um trecho de brasa que corre pelo trilho. */
+.progress.indeterminate > div {
+  width: 40%;
+  animation: progress-run 1.3s ease-in-out infinite;
+}
+@keyframes progress-run {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+/* ---------- Estados do leitor (Figma › DK5–DK7) ---------- */
+.state-card {
+  width: 560px;
+  max-width: calc(100% - 48px);
+  padding: 36px 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.state-card p {
+  color: var(--text-secondary);
+}
+.state-card .path {
+  word-break: break-all;
+}
+.state-card .actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* Dicionário sem conexão (Figma › DK8) */
+.offline-note {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px 12px 12px;
+  border-radius: var(--radius-cut);
+  background: var(--surface-paper);
+}
+.offline-note img {
+  flex: none;
   display: block;
 }
 
@@ -1130,8 +1194,9 @@ input[type='range'].reader-track::-webkit-slider-thumb {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   text-align: center;
+  padding-bottom: 64px;
 }
 
 /* ---------- Popover do dicionário (Figma › DK2) ---------- */

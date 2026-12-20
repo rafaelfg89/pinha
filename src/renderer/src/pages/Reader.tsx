@@ -26,8 +26,12 @@ import { speak, stopSpeaking } from '../lib/speech'
 import { useImport } from '../lib/useImport'
 import { useI18n } from '../i18n'
 import emptyArt from '../assets/illustrations/reader-under-araucaria.webp'
-import readingArt from '../assets/illustrations/squirrel-reading.png'
-import lanternArt from '../assets/illustrations/squirrel-lantern.png'
+import openingArt from '../assets/illustrations/person-opening-book.webp'
+import lanternArt from '../assets/illustrations/person-lantern.webp'
+import ribbonArt from '../assets/illustrations/person-ribbon.webp'
+
+/** Por que o livro não abriu: cada caso tem a sua tela (Figma › DK6 e DK7). */
+type ReaderError = { kind: 'missing' } | { kind: 'notInLibrary' } | { kind: 'openFailed'; detail: string }
 
 type Pop =
   | { kind: 'word'; word: string; sentence: string | null; page: number; anchor: Anchor }
@@ -74,7 +78,7 @@ function guessLang(text: string): string {
 }
 
 export function Reader({ docId, page: initialPage, docs }: { docId?: string; page?: number; docs?: Doc[] }): React.ReactNode {
-  const { toast, openBook } = useApp()
+  const { toast, openBook, go } = useApp()
   const { importFiles } = useImport()
   const { t } = useI18n()
   const { data: settings } = useQuery('settings', () => window.folio.settings.get())
@@ -90,7 +94,9 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
   const activity = useRef({ last: Date.now(), seconds: 0, pages: 0, seen: new Set<number>() })
 
   const [doc, setDoc] = useState<Doc | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ReaderError | null>(null)
+  // Cada "Tentar de novo" abre o PDF outra vez.
+  const [attempt, setAttempt] = useState(0)
   const [loading, setLoading] = useState(true)
   const [numPages, setNumPages] = useState(0)
   const [pageNum, setPageNum] = useState(1)
@@ -148,14 +154,14 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
     ;(async () => {
       const d = await window.folio.library.get(docId)
       if (cancelled) return
-      if (!d) return setError(t('reader.error.notInLibrary'))
+      if (!d) return setError({ kind: 'notInLibrary' })
       setDoc(d)
-      if (d.missing) return setError('missing')
+      if (d.missing) return setError({ kind: 'missing' })
       let pdf: PDFDocumentProxy
       try {
         pdf = await openPdf(await window.folio.library.readFile(docId))
       } catch (e) {
-        if (!cancelled) setError(t('reader.error.openFailed', { message: (e as Error).message }))
+        if (!cancelled) setError({ kind: 'openFailed', detail: (e as Error).message })
         return
       }
       if (cancelled) return void closePdf(pdf)
@@ -275,7 +281,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
       pdfRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docId])
+  }, [docId, attempt])
 
   // ---------- Tempo de leitura ----------
   useEffect(() => {
@@ -666,40 +672,61 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
           </div>
           {(loading || error) && (
             <div className="reader-loading">
-              {error === 'missing' && doc ? (
-                <div className="card empty">
-                  <img className="mascot" src={lanternArt} alt="" width={140} height={140} />
-                  <h2 className="t-h2">{t('reader.missing.title')}</h2>
-                  <p className="t-caption" style={{ maxWidth: 420, wordBreak: 'break-all' }}>
-                    {doc.filePath}
-                  </p>
-                  <p className="t-body">{t('reader.missing.desc')}</p>
-                  <PrimaryButton
-                    wide
-                    onClick={async () => {
-                      try {
-                        const d = await window.folio.library.relocate(doc.id)
-                        if (d) {
-                          invalidate('docs')
-                          openBook(d.id)
-                        }
-                      } catch (e) {
-                        toast({ message: (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') })
+              {error?.kind === 'missing' && doc ? (
+                <ReaderState
+                  art={lanternArt}
+                  title={t('reader.missing.title')}
+                  path={doc.filePath}
+                  body={t('reader.missing.desc')}
+                  action={t('reader.missing.locate')}
+                  arrow
+                  onAction={async () => {
+                    try {
+                      const d = await window.folio.library.relocate(doc.id)
+                      if (d) {
+                        invalidate('docs')
+                        openBook(d.id)
                       }
-                    }}
-                  >
-                    {t('reader.missing.locate')}
-                  </PrimaryButton>
-                </div>
-              ) : error ? (
-                <div className="state" role="alert">
-                  <img className="mascot" src={lanternArt} alt="" width={140} height={140} />
-                  <p className="t-body">{error}</p>
-                </div>
+                    } catch (e) {
+                      toast({ message: (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') })
+                    }
+                  }}
+                  onBack={() => go({ name: 'library' })}
+                />
+              ) : error?.kind === 'notInLibrary' ? (
+                <ReaderState
+                  art={lanternArt}
+                  title={t('reader.error.notInLibrary')}
+                  body={t('reader.notInLibrary.body')}
+                  onBack={() => go({ name: 'library' })}
+                />
+              ) : error?.kind === 'openFailed' ? (
+                <ReaderState
+                  art={ribbonArt}
+                  title={t('reader.error.title')}
+                  body={t('reader.error.body')}
+                  action={t('reader.error.retry')}
+                  onAction={() => {
+                    setError(null)
+                    setAttempt((n) => n + 1)
+                  }}
+                  onBack={() => go({ name: 'library' })}
+                  detail={t('reader.error.detail', { message: error.detail })}
+                />
               ) : (
                 <div className="state" role="status">
-                  <img className="mascot" src={readingArt} alt="" width={140} height={140} />
+                  <img className="mascot" src={openingArt} alt="" width={200} height={200} />
                   <p className="t-hand c-ember">{t('reader.opening')}</p>
+                  {doc && (
+                    <p className="t-caption c-secondary">
+                      {(initialPage ?? doc.position?.page ?? 1) > 1
+                        ? t('reader.openingResume', { title: doc.title, page: initialPage ?? doc.position?.page ?? 1 })
+                        : doc.title}
+                    </p>
+                  )}
+                  <div className="progress indeterminate" style={{ width: 240 }} aria-hidden>
+                    <div />
+                  </div>
                 </div>
               )}
             </div>
@@ -750,6 +777,42 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
       {pop?.kind === 'phrase' && docId && (
         <PhrasePopover text={pop.text} docId={docId} page={pop.page} anchor={pop.anchor} onClose={closePop} />
       )}
+    </div>
+  )
+}
+
+interface StateProps {
+  art: string
+  title: string
+  body: string
+  path?: string
+  action?: string
+  arrow?: boolean
+  onAction?: () => void
+  onBack: () => void
+  detail?: string
+}
+
+/** Cartão de estado do leitor (Figma › DK6 e DK7): arte, o que aconteceu e o próximo passo. */
+function ReaderState({ art, title, body, path, action, arrow = false, onAction, onBack, detail }: StateProps): React.ReactNode {
+  const { t } = useI18n()
+  return (
+    <div className="card state-card" role="alert">
+      <img className="mascot" src={art} alt="" width={200} height={200} />
+      <h2 className="t-h2">{title}</h2>
+      {path && <p className="t-caption path">{path}</p>}
+      <p className="t-body">{body}</p>
+      <div className="actions">
+        {action && onAction && (
+          <PrimaryButton arrow={arrow} onClick={onAction}>
+            {action}
+          </PrimaryButton>
+        )}
+        <button className="btn btn-text" onClick={onBack}>
+          {t('reader.backToLibrary')}
+        </button>
+      </div>
+      {detail && <p className="t-caption">{detail}</p>}
     </div>
   )
 }

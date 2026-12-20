@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { FolderPlus } from 'lucide-react'
 import { AppProvider, useApp } from './app-context'
 import { Sidebar } from './components/Sidebar'
+import { Splash } from './components/Splash'
 import { useQuery } from './lib/store'
 import { useBackgroundProcessing } from './lib/processing'
 import { useI18n } from './i18n'
@@ -77,17 +78,21 @@ function Shell(): React.ReactNode {
           </>
         )}
       </header>
-      <div className="shell">
-        <Sidebar />
-        <main className="main">
-          {route.name === 'home' && <Home docs={docs} userName={settings?.userName ?? ''} />}
-          {route.name === 'library' && <LibraryPage docs={docs} />}
-          {route.name === 'reader' && <Reader key={`${route.docId}-${route.nonce ?? ''}`} docId={route.docId} page={route.page} docs={docs} />}
-          {route.name === 'saved' && <Saved initialTab={route.tab} initialTerm={route.term} />}
-          {route.name === 'stats' && <Stats docs={docs} />}
-          {route.name === 'settings' && <SettingsPage />}
-        </main>
-      </div>
+      {!docs || !settings ? (
+        <Splash />
+      ) : (
+        <div className="shell">
+          <Sidebar />
+          <main className="main">
+            {route.name === 'home' && <Home docs={docs} userName={settings?.userName ?? ''} />}
+            {route.name === 'library' && <LibraryPage docs={docs} />}
+            {route.name === 'reader' && <Reader key={`${route.docId}-${route.nonce ?? ''}`} docId={route.docId} page={route.page} docs={docs} />}
+            {route.name === 'saved' && <Saved initialTab={route.tab} initialTerm={route.term} />}
+            {route.name === 'stats' && <Stats docs={docs} />}
+            {route.name === 'settings' && <SettingsPage />}
+          </main>
+        </div>
+      )}
       {dragging && (
         <div className="drop-overlay">
           <div>

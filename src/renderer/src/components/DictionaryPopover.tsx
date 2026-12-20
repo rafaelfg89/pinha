@@ -7,6 +7,7 @@ import { pronounce, speak } from '../lib/speech'
 import { useApp } from '../app-context'
 import { useI18n } from '../i18n'
 import { PrimaryButton } from './PrimaryButton'
+import nappingArt from '../assets/illustrations/person-napping.webp'
 
 export interface Anchor {
   x: number
@@ -133,6 +134,8 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
 
   const examples = (entry?.meanings ?? []).flatMap((m) => m.definitions.filter((d) => d.example).map((d) => d.example!))
   const meanings = entry?.meanings ?? []
+  // Sem internet e sem nada em cache: um aviso só, no lugar da tradução e do significado (Figma › DK8).
+  const offline = entry?.status === 'offline' && !meanings.length
   const shownMeanings = showAll ? meanings : meanings.slice(0, 1)
   const otherHits = (ctx?.hits ?? []).filter((h) => !(h.documentId === docId && h.page === page))
 
@@ -214,7 +217,15 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
                 0.5×
               </button>
             </div>
-            {target && (
+            {offline ? (
+              <div className="offline-note" role="status">
+                <img src={nappingArt} alt="" width={72} height={72} />
+                <div className="col" style={{ gap: 2, flex: 1 }}>
+                  <span className="t-body-strong">{t('dict.offline.title')}</span>
+                  <span className="t-caption c-secondary">{t('dict.offline.body')}</span>
+                </div>
+              </div>
+            ) : target && (
               <div className="translation">
                 <Languages />
                 <div className="col" style={{ gap: 2, flex: 1 }}>
@@ -233,6 +244,7 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
             )}
           </div>
 
+          {!offline && (
           <div className="section">
             <span className="t-overline c-secondary">{t('dict.meaning')}</span>
             {!entry && (
@@ -240,9 +252,6 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
                 <span className="skeleton" />
                 <span className="skeleton" style={{ width: '70%' }} />
               </>
-            )}
-            {entry?.status === 'offline' && !meanings.length && (
-              <span className="t-caption c-secondary">{t('dict.meaning.offline')}</span>
             )}
             {entry?.status === 'not-found' && (
               <span className="t-caption c-secondary">{t('dict.notFound', { word })}</span>
@@ -279,6 +288,7 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
               </button>
             ) : null}
           </div>
+          )}
 
           {sentence && (
             <div className="section">
