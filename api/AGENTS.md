@@ -10,8 +10,9 @@ Expo), the future web reader, and the backoffice (`../backoffice`).
 
 ## Language
 
-**Code is written in English**: identifiers, file names, tables, columns, enum
-values, and the wire. **Portuguese stays in the comments** and in
+**Code is written in English, always — a hard rule from the product owner.**
+Variables, functions, types, files, folders, tables, columns, enum values,
+JSON fields, URL paths and CSS classes: never Portuguese. **Portuguese stays in the comments** and in
 `userMessage`, which is content. The apps localize by `code` (pt, en, es);
 `userMessage` is only the fallback.
 
@@ -80,6 +81,7 @@ npm run db:seed -- --demo
 npm run dev
 npm run typecheck
 npm test
+npm run smoke      # HTTP smoke test, 33 steps
 ```
 
 ## Before anything real

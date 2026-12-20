@@ -6,7 +6,10 @@ the API's `/v1/admin/*` routes and nothing else.
 
 ## Language
 
-Code in English; comments and on-screen copy in Portuguese.
+**Code is written in English, always — a hard rule from the product owner.**
+Components, functions, variables, types, files, CSS classes and URL paths
+(`/retention`, `/users`…) are never Portuguese. Portuguese stays only in
+comments and on-screen copy.
 
 ## Rules
 

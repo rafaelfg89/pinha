@@ -29,11 +29,11 @@ export function App() {
       <Routes>
         <Route element={<Shell admin={admin} />}>
           <Route index element={<Overview />} />
-          <Route path="retencao" element={<Retention />} />
-          <Route path="usuarios" element={<Users admin={admin} />} />
-          <Route path="saude" element={<Health />} />
-          <Route path="assinaturas" element={<Subscriptions />} />
-          <Route path="privacidade" element={<Privacy />} />
+          <Route path="retention" element={<Retention />} />
+          <Route path="users" element={<Users admin={admin} />} />
+          <Route path="health" element={<Health />} />
+          <Route path="subscriptions" element={<Subscriptions />} />
+          <Route path="privacy" element={<Privacy />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

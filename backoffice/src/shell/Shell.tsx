@@ -11,11 +11,11 @@ import './Shell.css'
 
 const NAV = [
   { to: '/', label: 'Visão geral', code: 'B01' },
-  { to: '/retencao', label: 'Retenção e funis', code: 'B02' },
-  { to: '/usuarios', label: 'Usuários', code: 'B03' },
-  { to: '/saude', label: 'Saúde do app', code: 'B04' },
-  { to: '/assinaturas', label: 'Assinaturas', code: 'B05' },
-  { to: '/privacidade', label: 'Privacidade e dados', code: 'B06' },
+  { to: '/retention', label: 'Retenção e funis', code: 'B02' },
+  { to: '/users', label: 'Usuários', code: 'B03' },
+  { to: '/health', label: 'Saúde do app', code: 'B04' },
+  { to: '/subscriptions', label: 'Assinaturas', code: 'B05' },
+  { to: '/privacy', label: 'Privacidade e dados', code: 'B06' },
 ]
 
 export function Shell(props: { admin: Admin }) {

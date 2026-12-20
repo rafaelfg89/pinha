@@ -32,6 +32,7 @@ npm run dev              # http://localhost:3340
 ```powershell
 npm run typecheck
 npm test                 # 85 testes contra o Postgres real, em série
+npm run smoke            # 33 passos por HTTP de verdade (ver "Testes")
 ```
 
 Sem as variáveis obrigatórias o processo **não sobe** — de propósito, como no
@@ -315,3 +316,13 @@ motivo do Bardofolk: um banco só), e as rotas pelo servidor montado com
 troca a raiz da Apple pela de `src/stores/fixtures/` e liga chaves locais de
 Google e Apple. Cada guarda de segurança foi quebrada de propósito uma vez para
 confirmar que o teste dela falha.
+
+`npm run smoke` ([`scripts/smoke-test.ts`](scripts/smoke-test.ts)) é o teste
+de fumaça: sobe a API numa porta real e percorre por `fetch` os fluxos de um
+cliente — entrada, rotação e reuso do refresh, assinatura, sync com conflito,
+envio em partes com retomada, MD5, DRM, cota, download assinado e o vencimento
+dele, analytics com campo fora da lista, backoffice com e sem administrador, e
+exclusão de conta. Roda com `NODE_ENV=test`, porque não existe porta de
+entrada de teste para contas do app: só nesse modo a API aceita ID tokens de
+chaves locais e recibos da cadeia de teste. Imprime uma tabela com pedido,
+esperado e resultado, e sai com 1 se algum passo falhar.

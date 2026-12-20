@@ -8,11 +8,11 @@ Bardofolk.
 | Rota | Tela | Quem |
 |---|---|---|
 | `/` | B01 · Visão geral — leitores ativos, retomadas certas, palavras por leitor, assinantes, funil de ativação, formatos, recursos | analista |
-| `/retencao` | B02 · Retenção e funis — coortes semanais, funil da assinatura, retenção × dicionário | analista |
-| `/usuarios` | B03 · Usuários — lista por pseudônimo; detalhe, exportar e excluir | analista vê a lista; **só admin abre** |
-| `/saude` | B04 · Saúde do app — falhas por código, sync, versões em uso, eventos recusados | analista |
-| `/assinaturas` | B05 · Assinaturas — por loja e plano, receita estimada, cancelamentos | analista |
-| `/privacidade` | B06 · Privacidade e dados — lista fechada, retenção, pedidos LGPD, auditoria | analista |
+| `/retention` | B02 · Retenção e funis — coortes semanais, funil da assinatura, retenção × dicionário | analista |
+| `/users` | B03 · Usuários — lista por pseudônimo; detalhe, exportar e excluir | analista vê a lista; **só admin abre** |
+| `/health` | B04 · Saúde do app — falhas por código, sync, versões em uso, eventos recusados | analista |
+| `/subscriptions` | B05 · Assinaturas — por loja e plano, receita estimada, cancelamentos | analista |
+| `/privacy` | B06 · Privacidade e dados — lista fechada, retenção, pedidos LGPD, auditoria | analista |
 
 ## Subir
 
