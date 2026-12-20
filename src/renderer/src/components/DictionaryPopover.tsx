@@ -10,10 +10,11 @@ import {
   X
 } from 'lucide-react'
 import type { ContextResult, DictEntry, VocabItem } from '@shared/types'
-import { invalidate } from '../lib/store'
-import { posPt } from '../lib/format'
+import { invalidate, useQuery } from '../lib/store'
+import { posLabel } from '../lib/format'
 import { pronounce, speak } from '../lib/speech'
 import { useApp } from '../app-context'
+import { useI18n } from '../i18n'
 
 export interface Anchor {
   x: number
@@ -23,6 +24,23 @@ export interface Anchor {
 }
 
 const WIDTH = 400
+
+type Target = 'pt-BR' | 'es'
+
+/**
+ * Idioma para o qual o dicionário traduz (o mesmo cálculo do main), ou null.
+ * 'auto' segue o idioma do app; com o app em inglês não há tradução.
+ */
+function useTranslationTarget(): Target | null {
+  const { locale } = useI18n()
+  const { data: settings } = useQuery('settings', () => window.folio.settings.get())
+  const pref = settings?.translateTo ?? 'auto'
+  if (pref === 'none') return null
+  if (pref === 'pt-BR' || pref === 'es') return pref
+  return locale === 'en' ? null : locale
+}
+
+const TARGET_LABEL: Record<Target, string> = { 'pt-BR': 'dict.translation.toPt', es: 'dict.translation.toEs' }
 
 function usePlacement(anchor: Anchor): [React.RefObject<HTMLDivElement | null>, { left: number; top: number }] {
   const ref = useRef<HTMLDivElement>(null)
@@ -96,6 +114,8 @@ interface WordProps {
 
 export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose, onWord, onNavigate }: WordProps): React.ReactNode {
   const { toast, go } = useApp()
+  const { t } = useI18n()
+  const target = useTranslationTarget()
   const [ref, pos] = usePlacement(anchor)
   const [entry, setEntry] = useState<DictEntry | null>(null)
   const [ctx, setCtx] = useState<ContextResult | null>(null)
@@ -129,19 +149,19 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
     setSaved(v)
     invalidate('vocab', 'stats')
     toast({
-      message: `“${v.term}” salva com a página ${page}`,
-      action: { label: 'Ver em Salvos', onClick: () => go({ name: 'saved', tab: 'words', term: v.term }) }
+      message: t('dict.savedToast', { term: v.term, page }),
+      action: { label: t('dict.viewSaved'), onClick: () => go({ name: 'saved', tab: 'words', term: v.term }) }
     })
   }
 
   const copy = (): void => {
     const lines = [entry?.headword ?? word, entry?.phonetic, entry?.translations.join(', ')].filter(Boolean)
     void navigator.clipboard.writeText(lines.join(' — '))
-    toast({ message: 'Copiado' })
+    toast({ message: t('dict.copied') })
   }
 
   const translateSentence = async (): Promise<void> => {
-    if (!sentence) return
+    if (!sentence || !target) return
     setSentenceTr('loading')
     setSentenceTr(await window.folio.dictionary.translate(sentence))
   }
@@ -154,22 +174,22 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
         className="popover"
         style={{ left: pos.left, top: pos.top }}
         role="dialog"
-        aria-label={`Dicionário: ${word}`}
+        aria-label={t('dict.ariaLabel', { word })}
       >
         <div className="scroll">
           <div className="head">
             <div className="row" style={{ gap: 8 }}>
               <span className="word">{entry?.headword ?? word}</span>
-              {meanings[0] && <span className="tag">{posPt(meanings[0].partOfSpeech)}</span>}
-              {saved && <span className="tag tag-accent">Salva</span>}
+              {meanings[0] && <span className="tag">{posLabel(meanings[0].partOfSpeech)}</span>}
+              {saved && <span className="tag tag-accent">{t('dict.savedTag')}</span>}
               <div className="spacer" />
-              <button className="icon-btn" aria-label="Fechar" onClick={onClose}>
+              <button className="icon-btn" aria-label={t('dict.close')} onClick={onClose}>
                 <X />
               </button>
             </div>
             {entry && entry.headword !== entry.term && (
               <span className="t-body-s c-secondary" style={{ marginTop: -8 }}>
-                forma de “{entry.headword}” · você selecionou “{word}”
+                {t('dict.formOf', { headword: entry.headword, word })}
               </span>
             )}
             <div className="row" style={{ gap: 8 }}>
@@ -178,35 +198,51 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
               ) : !entry ? (
                 <span className="skeleton" style={{ width: 70 }} />
               ) : null}
-              <button className="audio-btn dark" onClick={() => pronounce(entry, word, 'us')}>
+              <button
+                className="audio-btn dark"
+                title={t('dict.pronounceUS')}
+                aria-label={t('dict.pronounceUS')}
+                onClick={() => pronounce(entry, word, 'us')}
+              >
                 <Volume2 /> US
               </button>
-              <button className="audio-btn" onClick={() => pronounce(entry, word, 'uk')}>
+              <button
+                className="audio-btn"
+                title={t('dict.pronounceUK')}
+                aria-label={t('dict.pronounceUK')}
+                onClick={() => pronounce(entry, word, 'uk')}
+              >
                 <Volume2 /> UK
               </button>
-              <button className="audio-btn" title="Ouvir devagar" onClick={() => pronounce(entry, word, 'us', 0.5)}>
+              <button
+                className="audio-btn"
+                title={t('dict.listenSlow')}
+                aria-label={t('dict.listenSlow')}
+                onClick={() => pronounce(entry, word, 'us', 0.5)}>
                 0.5×
               </button>
             </div>
-            <div className="translation">
-              <Languages />
-              <div className="col" style={{ gap: 2, flex: 1 }}>
-                <span className="t-label-s c-ink">Tradução · PT-BR</span>
-                {!entry ? (
-                  <span className="skeleton" style={{ width: 180, marginTop: 4 }} />
-                ) : entry.translations.length ? (
-                  <span className="t-heading-s">{entry.translations.join(', ')}</span>
-                ) : (
-                  <span className="t-body-s c-secondary">
-                    {entry.status === 'offline' ? 'Sem conexão para traduzir agora.' : 'Sem tradução disponível.'}
-                  </span>
-                )}
+            {target && (
+              <div className="translation">
+                <Languages />
+                <div className="col" style={{ gap: 2, flex: 1 }}>
+                  <span className="t-label-s c-ink">{t(TARGET_LABEL[target])}</span>
+                  {!entry ? (
+                    <span className="skeleton" style={{ width: 180, marginTop: 4 }} />
+                  ) : entry.translations.length ? (
+                    <span className="t-heading-s">{entry.translations.join(', ')}</span>
+                  ) : (
+                    <span className="t-body-s c-secondary">
+                      {entry.status === 'offline' ? t('dict.translation.offline') : t('dict.translation.none')}
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           <div className="section">
-            <span className="t-label-s c-tertiary">Significado</span>
+            <span className="t-label-s c-tertiary">{t('dict.meaning')}</span>
             {!entry && (
               <>
                 <span className="skeleton" />
@@ -214,17 +250,14 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
               </>
             )}
             {entry?.status === 'offline' && !meanings.length && (
-              <span className="t-body-s c-secondary">
-                Sem conexão. Quando a internet voltar o significado aparece aqui — a pronúncia continua funcionando com a voz
-                do Windows.
-              </span>
+              <span className="t-body-s c-secondary">{t('dict.meaning.offline')}</span>
             )}
             {entry?.status === 'not-found' && (
-              <span className="t-body-s c-secondary">Não encontramos “{word}” no dicionário em inglês.</span>
+              <span className="t-body-s c-secondary">{t('dict.notFound', { word })}</span>
             )}
             {shownMeanings.map((m) => (
               <div key={m.partOfSpeech} className="col" style={{ gap: 10 }}>
-                {showAll && <span className="tag" style={{ alignSelf: 'flex-start' }}>{posPt(m.partOfSpeech)}</span>}
+                {showAll && <span className="tag" style={{ alignSelf: 'flex-start' }}>{posLabel(m.partOfSpeech)}</span>}
                 {m.definitions.slice(0, showAll ? 5 : 2).map((d, i) => (
                   <div className="def" key={i}>
                     <span className="n">{i + 1}</span>
@@ -236,9 +269,9 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
                 ))}
                 {m.synonyms.length > 0 && (
                   <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                    <span className="t-body-s c-tertiary">Sinônimos</span>
+                    <span className="t-body-s c-tertiary">{t('dict.synonyms')}</span>
                     {m.synonyms.slice(0, 5).map((s) => (
-                      <button key={s} className="tag" onClick={() => onWord(s)} title={`Consultar “${s}”`}>
+                      <button key={s} className="tag" onClick={() => onWord(s)} title={t('dict.lookUp', { word: s })}>
                         {s}
                       </button>
                     ))}
@@ -248,23 +281,25 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
             ))}
             {meanings.length > 1 || (meanings[0]?.definitions.length ?? 0) > 2 ? (
               <button className="link" style={{ alignSelf: 'flex-start' }} onClick={() => setShowAll((v) => !v)}>
-                {showAll ? 'Mostrar menos' : `Ver verbete completo (${meanings.map((m) => posPt(m.partOfSpeech)).join(', ')})`}
+                {showAll
+                  ? t('dict.showLess')
+                  : t('dict.showAll', { pos: meanings.map((m) => posLabel(m.partOfSpeech)).join(', ') })}
               </button>
             ) : null}
           </div>
 
           {sentence && (
             <div className="section">
-              <span className="t-label-s c-tertiary">Na frase · pág. {page}</span>
+              <span className="t-label-s c-tertiary">{t('dict.inSentence', { page })}</span>
               <span className="t-example">“{highlightWord(sentence, word)}”</span>
-              {sentenceTr === null ? (
+              {!target ? null : sentenceTr === null ? (
                 <button className="link row" style={{ gap: 6, alignSelf: 'flex-start' }} onClick={() => void translateSentence()}>
-                  <Languages size={14} /> Traduzir a frase
+                  <Languages size={14} /> {t('dict.translateSentence')}
                 </button>
               ) : sentenceTr === 'loading' ? (
                 <span className="skeleton" style={{ width: '80%' }} />
               ) : (
-                <span className="t-body-s c-secondary">{sentenceTr ?? 'Não foi possível traduzir agora.'}</span>
+                <span className="t-body-s c-secondary">{sentenceTr ?? t('dict.translateFailed')}</span>
               )}
             </div>
           )}
@@ -272,14 +307,14 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
           <div className="section">
             <div className="row" style={{ gap: 8 }}>
               <span className="t-label-s c-tertiary" style={{ flex: 1 }}>
-                Em outros contextos
+                {t('dict.otherContexts')}
               </span>
               <div className="segmented sm">
                 <button className={tab === 'books' ? 'on' : ''} onClick={() => setTab('books')}>
-                  Seus livros · {ctx ? Math.max(0, ctx.total - (ctx.hits.length - otherHits.length)) : '…'}
+                  {t('dict.tab.books', { n: ctx ? Math.max(0, ctx.total - (ctx.hits.length - otherHits.length)) : '…' })}
                 </button>
                 <button className={tab === 'examples' ? 'on' : ''} onClick={() => setTab('examples')}>
-                  Exemplos · {examples.length}
+                  {t('dict.tab.examples', { n: examples.length })}
                 </button>
               </div>
             </div>
@@ -292,7 +327,7 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
                         <Marked text={h.snippet} />
                       </span>
                       <span className="t-body-s c-secondary">
-                        {h.title} · pág. {h.page}
+                        {t('dict.hitSource', { title: h.title, page: h.page })}
                       </span>
                     </div>
                     <ArrowUpRight />
@@ -300,7 +335,7 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
                 ))
               ) : (
                 <span className="t-body-s c-secondary">
-                  {ctx ? 'Essa palavra ainda não aparece em outros trechos dos seus livros indexados.' : 'Procurando nos seus livros…'}
+                  {ctx ? t('dict.noOtherHits') : t('dict.searchingBooks')}
                 </span>
               ))}
             {tab === 'examples' &&
@@ -310,13 +345,13 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
                     <span className="t-example" style={{ flex: 1 }}>
                       “{ex}”
                     </span>
-                    <button className="icon-btn sm" aria-label="Ouvir exemplo" onClick={() => speak(ex)}>
+                    <button className="icon-btn sm" aria-label={t('dict.listenExample')} onClick={() => speak(ex)}>
                       <Volume2 />
                     </button>
                   </div>
                 ))
               ) : (
-                <span className="t-body-s c-secondary">O dicionário não trouxe exemplos para essa palavra.</span>
+                <span className="t-body-s c-secondary">{t('dict.noExamples')}</span>
               ))}
           </div>
         </div>
@@ -324,18 +359,22 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
         <div className="foot">
           {saved ? (
             <button className="btn btn-secondary" onClick={() => go({ name: 'saved', tab: 'words', term: saved.term })}>
-              <BookmarkCheck color="var(--accent-ink)" /> Ver em Salvos
+              <BookmarkCheck color="var(--accent-ink)" /> {t('dict.viewSaved')}
             </button>
           ) : (
             <button className="btn btn-primary" onClick={() => void save()}>
-              <Bookmark /> Salvar palavra
+              <Bookmark /> {t('dict.saveWord')}
             </button>
           )}
           <button className="btn btn-secondary" onClick={copy}>
-            <Copy /> Copiar
+            <Copy /> {t('dict.copy')}
           </button>
           <div className="spacer" />
-          {entry?.fromCache && <span className="t-body-s c-tertiary">offline ✓</span>}
+          {entry?.fromCache && (
+            <span className="t-body-s c-secondary" style={{ whiteSpace: 'nowrap' }} title={t('dict.offlineReadyHint')}>
+              {t('dict.offlineReady')}
+            </span>
+          )}
         </div>
       </div>
     </>
@@ -352,68 +391,74 @@ interface PhraseProps {
 
 export function PhrasePopover({ text, docId, page, anchor, onClose }: PhraseProps): React.ReactNode {
   const { toast } = useApp()
+  const { t } = useI18n()
+  const target = useTranslationTarget()
   const [ref, pos] = usePlacement(anchor)
   const [tr, setTr] = useState<string | null | 'loading'>('loading')
   useEsc(onClose)
 
   useEffect(() => {
+    if (!target) return
     let alive = true
-    window.folio.dictionary.translate(text).then((t) => alive && setTr(t))
+    setTr('loading')
+    window.folio.dictionary.translate(text).then((r) => alive && setTr(r))
     return () => {
       alive = false
     }
-  }, [text])
+  }, [text, target])
 
   const saveQuote = async (): Promise<void> => {
     await window.folio.highlights.add(docId, page, text)
     invalidate('highlights')
-    toast({ message: `Trecho salvo · pág. ${page}` })
+    toast({ message: t('dict.phrase.saved', { page }) })
     onClose()
   }
 
   return (
     <>
       <div className="popover-backdrop" onMouseDown={onClose} />
-      <div ref={ref} className="popover" style={{ left: pos.left, top: pos.top }} role="dialog" aria-label="Trecho selecionado">
+      <div ref={ref} className="popover" style={{ left: pos.left, top: pos.top }} role="dialog" aria-label={t('dict.phrase.ariaLabel')}>
         <div className="scroll">
           <div className="head">
             <div className="row">
               <span className="t-label-s c-tertiary" style={{ flex: 1 }}>
-                Trecho · pág. {page}
+                {t('dict.phrase.title', { page })}
               </span>
-              <button className="icon-btn" aria-label="Fechar" onClick={onClose}>
+              <button className="icon-btn" aria-label={t('dict.close')} onClick={onClose}>
                 <X />
               </button>
             </div>
             <span className="t-example" style={{ maxHeight: 160, overflow: 'auto' }}>
               “{text}”
             </span>
-            <div className="translation">
-              <Languages />
-              <div className="col" style={{ gap: 4, flex: 1 }}>
-                <span className="t-label-s c-ink">Tradução · PT-BR</span>
-                {tr === 'loading' ? (
-                  <span className="skeleton" style={{ width: '90%' }} />
-                ) : (
-                  <span className="t-body-m">{tr ?? 'Não foi possível traduzir agora (sem conexão?).'}</span>
-                )}
+            {target && (
+              <div className="translation">
+                <Languages />
+                <div className="col" style={{ gap: 4, flex: 1 }}>
+                  <span className="t-label-s c-ink">{t(TARGET_LABEL[target])}</span>
+                  {tr === 'loading' ? (
+                    <span className="skeleton" style={{ width: '90%' }} />
+                  ) : (
+                    <span className="t-body-m">{tr ?? t('dict.phrase.translateFailed')}</span>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
         <div className="foot">
           <button className="btn btn-primary" onClick={() => void saveQuote()}>
-            <Highlighter /> Salvar trecho
+            <Highlighter /> {t('dict.phrase.save')}
           </button>
           <button className="btn btn-secondary" onClick={() => speak(text)}>
-            <Volume2 /> Ouvir
+            <Volume2 /> {t('dict.listen')}
           </button>
           <button
             className="icon-btn"
-            aria-label="Copiar"
+            aria-label={t('dict.copy')}
             onClick={() => {
               void navigator.clipboard.writeText(text)
-              toast({ message: 'Copiado' })
+              toast({ message: t('dict.copied') })
             }}
           >
             <Copy />

@@ -27,6 +27,7 @@ import { invalidate, useQuery } from '../lib/store'
 import { relativeTime } from '../lib/format'
 import { speak, stopSpeaking } from '../lib/speech'
 import { useImport } from '../lib/useImport'
+import { useI18n } from '../i18n'
 
 type Pop =
   | { kind: 'word'; word: string; sentence: string | null; page: number; anchor: Anchor }
@@ -75,6 +76,7 @@ function guessLang(text: string): string {
 export function Reader({ docId, page: initialPage, docs }: { docId?: string; page?: number; docs?: Doc[] }): React.ReactNode {
   const { toast, openBook, go } = useApp()
   const { importFiles } = useImport()
+  const { t } = useI18n()
   const { data: settings } = useQuery('settings', () => window.folio.settings.get())
 
   const containerRef = useRef<HTMLDivElement>(null)
@@ -145,14 +147,14 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
     ;(async () => {
       const d = await window.folio.library.get(docId)
       if (cancelled) return
-      if (!d) return setError('Esse livro não está mais na biblioteca.')
+      if (!d) return setError(t('reader.error.notInLibrary'))
       setDoc(d)
       if (d.missing) return setError('missing')
       let pdf: PDFDocumentProxy
       try {
         pdf = await openPdf(await window.folio.library.readFile(docId))
       } catch (e) {
-        if (!cancelled) setError('Não foi possível abrir este PDF. ' + (e as Error).message)
+        if (!cancelled) setError(t('reader.error.openFailed', { message: (e as Error).message }))
         return
       }
       if (cancelled) return void closePdf(pdf)
@@ -190,10 +192,10 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
           })
           if (pos.page > 1) {
             toast({
-              message: `Retomado na pág. ${pos.page} — onde você parou ${relativeTime(pos.updatedAt)}`,
+              message: t('reader.resumed', { page: pos.page, when: relativeTime(pos.updatedAt) }),
               duration: 9000,
               action: {
-                label: 'Voltar ao início',
+                label: t('reader.backToStart'),
                 icon: <RotateCcw />,
                 onClick: () => {
                   viewer.currentPageNumber = 1
@@ -372,7 +374,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
     const on = await window.folio.bookmarks.toggle(docId, pageNum)
     loadBookmarks()
     invalidate('bookmarks')
-    toast({ message: on ? `Página ${pageNum} salva` : `Página ${pageNum} removida dos salvos` })
+    toast({ message: t(on ? 'reader.bookmark.added' : 'reader.bookmark.removed', { page: pageNum }) })
   }
 
   const toggleSpeak = async (): Promise<void> => {
@@ -386,7 +388,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
     const page = await pdf.getPage(pageNum)
     const tc = await page.getTextContent()
     const text = tc.items.map((i) => ('str' in i ? i.str + (i.hasEOL ? ' ' : '') : '')).join('').trim()
-    if (!text) return toast({ message: 'Esta página não tem texto para ler (talvez seja uma imagem).' })
+    if (!text) return toast({ message: t('reader.speak.noText') })
     speak(text, guessLang(text), 1)
     setSpeaking(true)
     const poll = setInterval(() => {
@@ -458,18 +460,21 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
         <div className="card empty" style={{ flex: 1 }}>
           <BookOpen size={36} color="var(--accent-ink)" />
           <h1 className="t-display-l" style={{ margin: 0, color: 'var(--text-primary)' }}>
-            Nenhum livro aberto
+            {t('reader.empty.title')}
           </h1>
           {fallbackDoc ? (
             <>
-              <p className="t-body-m">Seu último livro foi “{fallbackDoc.title}”.</p>
+              <p className="t-body-m">{t('reader.empty.lastBook', { title: fallbackDoc.title })}</p>
               <button className="btn btn-primary" onClick={() => openBook(fallbackDoc.id)}>
-                <BookOpen /> Continuar {fallbackDoc.position ? `da pág. ${fallbackDoc.position.page}` : ''}
+                <BookOpen />{' '}
+                {fallbackDoc.position
+                  ? t('reader.empty.continueFrom', { page: fallbackDoc.position.page })
+                  : t('reader.empty.continue')}
               </button>
             </>
           ) : (
             <button className="btn btn-primary" onClick={() => void importFiles()}>
-              <FolderPlus /> Abrir PDF
+              <FolderPlus /> {t('reader.empty.openPdf')}
             </button>
           )}
         </div>
@@ -484,13 +489,13 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
       <div className="reader-toolbar">
         <button
           className={`icon-btn ${sideOpen ? 'active' : ''}`}
-          aria-label="Painel lateral"
+          aria-label={t('reader.toolbar.sidePanel')}
           aria-pressed={sideOpen}
           onClick={() => setSideOpen((v) => !v)}
         >
           <PanelLeft />
         </button>
-        <button className="icon-btn" aria-label="Voltar para a biblioteca" onClick={() => go({ name: 'library' })}>
+        <button className="icon-btn" aria-label={t('reader.toolbar.back')} onClick={() => go({ name: 'library' })}>
           <ChevronLeft />
         </button>
         <div className="reader-title">
@@ -499,26 +504,26 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
         </div>
         <div className="spacer" />
         <div className="pill">
-          <button className="icon-btn" aria-label="Diminuir zoom (Ctrl −)" onClick={() => zoom(-1)}>
+          <button className="icon-btn" aria-label={t('reader.toolbar.zoomOut')} onClick={() => zoom(-1)}>
             <ZoomOut />
           </button>
           <button
             className="t-label-m"
             style={{ minWidth: 44 }}
-            title="Ajustar à largura (Ctrl 0)"
+            title={t('reader.toolbar.fitWidth')}
             onClick={() => viewerRef.current && (viewerRef.current.currentScaleValue = 'page-width')}
           >
             {Math.round(scale * 100)}%
           </button>
-          <button className="icon-btn" aria-label="Aumentar zoom (Ctrl +)" onClick={() => zoom(1)}>
+          <button className="icon-btn" aria-label={t('reader.toolbar.zoomIn')} onClick={() => zoom(1)}>
             <ZoomIn />
           </button>
         </div>
-        <label className="page-input" title="Ir para a página">
+        <label className="page-input" title={t('reader.toolbar.goToPage')}>
           <input
             value={pageDraft}
             inputMode="numeric"
-            aria-label="Página atual"
+            aria-label={t('reader.toolbar.currentPage')}
             onChange={(e) => setPageDraft(e.target.value.replace(/\D/g, ''))}
             onKeyDown={(e) => {
               if (e.key === 'Enter') goToPage(Number(pageDraft) || pageNum)
@@ -530,7 +535,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
         <div className="spacer" />
         <button
           className={`icon-btn ${findOpen ? 'active' : ''}`}
-          aria-label="Buscar no livro (Ctrl F)"
+          aria-label={t('reader.toolbar.search')}
           onClick={() => {
             setFindOpen(true)
             setTimeout(() => findInput.current?.select(), 0)
@@ -540,7 +545,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
         </button>
         <button
           className={`icon-btn ${sideOpen && sideTab === 'outline' ? 'active' : ''}`}
-          aria-label="Sumário"
+          aria-label={t('reader.contents')}
           onClick={() => {
             setSideOpen(true)
             setSideTab('outline')
@@ -548,21 +553,21 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
         >
           <List />
         </button>
-        <button className="icon-btn" aria-label={darkNow ? 'Tema claro' : 'Tema escuro'} onClick={() => void toggleTheme()}>
+        <button className="icon-btn" aria-label={darkNow ? t('reader.toolbar.lightTheme') : t('reader.toolbar.darkTheme')} onClick={() => void toggleTheme()}>
           {darkNow ? <Sun /> : <Moon />}
         </button>
         <div className="vdiv" />
         <button
           className={`icon-btn ${speaking ? 'active' : ''}`}
-          aria-label={speaking ? 'Parar leitura em voz alta' : 'Ouvir esta página'}
-          title={speaking ? 'Parar' : 'Ouvir esta página (vozes do Windows)'}
+          aria-label={speaking ? t('reader.toolbar.stopReading') : t('reader.toolbar.listenPage')}
+          title={speaking ? t('reader.toolbar.stop') : t('reader.toolbar.listenPageHint')}
           onClick={() => void toggleSpeak()}
         >
           {speaking ? <CircleStop /> : <Headphones />}
         </button>
         <button
           className={`icon-btn ${isBookmarked ? 'active' : ''}`}
-          aria-label={isBookmarked ? 'Remover página dos salvos' : 'Salvar esta página'}
+          aria-label={isBookmarked ? t('reader.toolbar.unbookmark') : t('reader.toolbar.bookmark')}
           aria-pressed={isBookmarked}
           onClick={() => void toggleBookmark()}
         >
@@ -574,10 +579,10 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
         <aside className="reader-side" style={{ display: sideOpen ? undefined : 'none' }}>
           <div className="segmented sm" style={{ alignSelf: 'stretch', justifyContent: 'stretch' }}>
             <button style={{ flex: 1, justifyContent: 'center' }} className={sideTab === 'outline' ? 'on' : ''} onClick={() => setSideTab('outline')}>
-              Sumário
+              {t('reader.contents')}
             </button>
             <button style={{ flex: 1, justifyContent: 'center' }} className={sideTab === 'bookmarks' ? 'on' : ''} onClick={() => setSideTab('bookmarks')}>
-              Marcadores · {bookmarks.length}
+              {t('reader.side.bookmarks', { n: bookmarks.length })}
             </button>
           </div>
           <div className="list">
@@ -600,7 +605,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
                 ))
               ) : (
                 <p className="t-body-s c-secondary" style={{ padding: '0 6px' }}>
-                  Este PDF não tem sumário. Use as páginas salvas ou a busca (Ctrl F).
+                  {t('reader.side.noOutline')}
                 </p>
               ))}
             {sideTab === 'bookmarks' &&
@@ -610,13 +615,13 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
                   .map((b) => (
                     <button key={b.id} className={`outline-item ${b.page === pageNum ? 'current' : ''}`} onClick={() => goToPage(b.page)}>
                       <Bookmark size={14} />
-                      <span className="label">Página {b.page}</span>
+                      <span className="label">{t('reader.side.bookmarkPage', { page: b.page })}</span>
                       <span className="pg">{relativeTime(b.createdAt)}</span>
                     </button>
                   ))
               ) : (
                 <p className="t-body-s c-secondary" style={{ padding: '0 6px' }}>
-                  Nenhuma página salva neste livro. Use o marcador na barra de cima.
+                  {t('reader.side.noBookmarks')}
                 </p>
               ))}
           </div>
@@ -624,9 +629,9 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
           {doc && (
             <div className="quote" style={{ flexDirection: 'column', gap: 6 }}>
               <span className="t-body-s c-secondary">
-                {doc.position ? `Posição salva automaticamente · pág. ${pageNum}` : 'Sua posição é salva automaticamente.'}
+                {doc.position ? t('reader.side.positionSaved', { page: pageNum }) : t('reader.side.positionAuto')}
               </span>
-              <span className="t-body-s c-tertiary">Duplo clique numa palavra para ver significado e pronúncia.</span>
+              <span className="t-body-s c-tertiary">{t('reader.side.tip')}</span>
             </div>
           )}
         </aside>
@@ -637,7 +642,8 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
               <Search size={16} color="var(--text-tertiary)" />
               <input
                 ref={findInput}
-                placeholder="Buscar neste livro"
+                placeholder={t('reader.find.placeholder')}
+                aria-label={t('reader.find.placeholder')}
                 value={findQuery}
                 onChange={(e) => {
                   setFindQuery(e.target.value)
@@ -651,13 +657,13 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
               <span className="t-body-s c-tertiary" style={{ minWidth: 56, textAlign: 'right' }}>
                 {findQuery && findCount ? `${findCount.current}/${findCount.total}` : ''}
               </span>
-              <button className="icon-btn sm" aria-label="Anterior" onClick={() => dispatchFind('again', true)}>
+              <button className="icon-btn sm" aria-label={t('reader.find.prev')} onClick={() => dispatchFind('again', true)}>
                 <ChevronLeft />
               </button>
-              <button className="icon-btn sm" aria-label="Próximo" onClick={() => dispatchFind('again', false)}>
+              <button className="icon-btn sm" aria-label={t('reader.find.next')} onClick={() => dispatchFind('again', false)}>
                 <ChevronRight />
               </button>
-              <button className="icon-btn sm" aria-label="Fechar busca" onClick={closeFind}>
+              <button className="icon-btn sm" aria-label={t('reader.find.close')} onClick={closeFind}>
                 <X />
               </button>
             </div>
@@ -671,12 +677,12 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
                 <div className="card empty">
                   <BookCover doc={doc} width={110} />
                   <p className="t-heading-m" style={{ color: 'var(--text-primary)', margin: 0 }}>
-                    Não encontramos o arquivo
+                    {t('reader.missing.title')}
                   </p>
                   <p className="t-body-s" style={{ margin: 0, maxWidth: 380 }}>
                     {doc.filePath}
                     <br />
-                    Se você moveu ou renomeou o PDF, localize-o: seu progresso continua salvo.
+                    {t('reader.missing.desc')}
                   </p>
                   <button
                     className="btn btn-primary"
@@ -692,13 +698,13 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
                       }
                     }}
                   >
-                    Localizar arquivo
+                    {t('reader.missing.locate')}
                   </button>
                 </div>
               ) : error ? (
                 <p className="t-body-m">{error}</p>
               ) : (
-                <p className="t-body-m">Abrindo…</p>
+                <p className="t-body-m">{t('reader.opening')}</p>
               )}
             </div>
           )}
@@ -706,7 +712,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
       </div>
 
       <div className="reader-bottom">
-        <button className="icon-btn" aria-label="Página anterior" onClick={() => viewerRef.current?.previousPage()}>
+        <button className="icon-btn" aria-label={t('reader.bottom.prev')} onClick={() => viewerRef.current?.previousPage()}>
           <ChevronLeft />
         </button>
         <span className="t-label-m" style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -718,7 +724,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
           min={1}
           max={Math.max(1, numPages)}
           value={pageNum}
-          aria-label="Progresso no livro"
+          aria-label={t('reader.bottom.progress')}
           style={{ '--pct': `${numPages > 1 ? ((pageNum - 1) / (numPages - 1)) * 100 : 0}%` } as React.CSSProperties}
           onChange={(e) => {
             setPageNum(Number(e.target.value))
@@ -726,9 +732,9 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
           }}
         />
         <span className="t-label-m c-secondary">
-          pág. {pageNum} de {numPages || '…'} · {pct}%
+          {t('reader.bottom.status', { page: pageNum, total: numPages || '…', pct })}
         </span>
-        <button className="icon-btn" aria-label="Próxima página" onClick={() => viewerRef.current?.nextPage()}>
+        <button className="icon-btn" aria-label={t('reader.bottom.next')} onClick={() => viewerRef.current?.nextPage()}>
           <ChevronRight />
         </button>
       </div>

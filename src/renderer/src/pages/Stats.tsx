@@ -3,12 +3,18 @@ import type { Doc } from '@shared/types'
 import { useApp } from '../app-context'
 import { Progress } from '../components/BookCover'
 import { useQuery } from '../lib/store'
-import { docState, duration, progressOf } from '../lib/format'
+import { docState, duration, plural, progressOf } from '../lib/format'
+import { getIntlLocale, useI18n } from '../i18n'
 
-const DAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
+/** Nome do dia da semana no idioma do app ("Seg", "Mon", "Lun"), a partir de "YYYY-MM-DD". */
+function weekday(day: string, style: 'short' | 'long'): string {
+  const s = new Date(day + 'T12:00:00').toLocaleDateString(getIntlLocale(), { weekday: style }).replace(/\.$/, '')
+  return s.charAt(0).toLocaleUpperCase(getIntlLocale()) + s.slice(1)
+}
 
 export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
   const { openBook } = useApp()
+  const { t } = useI18n()
   const { data: s } = useQuery('stats', () => window.folio.stats.summary())
   if (!s) return <div className="screen" />
 
@@ -20,30 +26,43 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
   const vocabTotal = s.vocab.new + s.vocab.learning + s.vocab.known
   const monday = new Date(s.week[0].day + 'T12:00:00')
   const sunday = new Date(s.week[6].day + 'T12:00:00')
-  const fmt = (d: Date): string => d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })
+  const fmt = (d: Date): string => d.toLocaleDateString(getIntlLocale(), { day: 'numeric', month: 'long' })
 
   const kpis = [
     {
       icon: <Clock />,
-      label: 'Tempo de leitura',
+      label: t('stats.kpi.time'),
       value: duration(s.weekSeconds),
-      sub: delta == null ? 'primeira semana registrada' : `${delta >= 0 ? '+' : ''}${delta}% vs. semana passada`,
+      sub: delta == null ? t('stats.kpi.timeFirstWeek') : t('stats.kpi.timeDelta', { delta: `${delta >= 0 ? '+' : ''}${delta}` }),
       good: delta != null && delta >= 0
     },
-    { icon: <BookOpen />, label: 'Páginas lidas', value: String(s.weekPages), sub: `≈ ${Math.round(s.weekPages / Math.max(1, todayIdx + 1))} por dia` },
-    { icon: <Flame />, label: 'Sequência', value: `${s.streak} ${s.streak === 1 ? 'dia' : 'dias'}`, sub: `Seu recorde: ${s.bestStreak} dias` },
-    { icon: <Languages />, label: 'Palavras novas', value: String(s.wordsThisWeek), sub: `${s.vocab.known} já dominadas no total` }
+    {
+      icon: <BookOpen />,
+      label: t('stats.kpi.pages'),
+      value: String(s.weekPages),
+      sub: t('stats.kpi.pagesPerDay', { count: Math.round(s.weekPages / Math.max(1, todayIdx + 1)) })
+    },
+    {
+      icon: <Flame />,
+      label: t('stats.kpi.streak'),
+      value: plural(s.streak, 'stats.kpi.streakDays'),
+      sub: plural(s.bestStreak, 'stats.kpi.best')
+    },
+    {
+      icon: <Languages />,
+      label: t('stats.kpi.words'),
+      value: String(s.wordsThisWeek),
+      sub: t('stats.kpi.wordsKnown', { count: s.vocab.known })
+    }
   ]
 
   return (
     <div className="screen">
       <div className="col" style={{ gap: 4 }}>
         <h1 className="t-display-xl" style={{ margin: 0 }}>
-          Estatísticas
+          {t('stats.title')}
         </h1>
-        <span className="t-body-m c-secondary">
-          Semana de {fmt(monday)} a {fmt(sunday)}
-        </span>
+        <span className="t-body-m c-secondary">{t('stats.weekRange', { from: fmt(monday), to: fmt(sunday) })}</span>
       </div>
 
       <div className="kpis">
@@ -63,16 +82,17 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
         <section className="card" style={{ padding: '24px 28px' }}>
           <div className="row" style={{ marginBottom: 16 }}>
             <span className="t-heading-m" style={{ flex: 1 }}>
-              Minutos por dia
+              {t('stats.chart.title')}
             </span>
             <span className="legend">
-              <i style={{ background: 'var(--accent-primary)' }} /> Hoje
+              <i style={{ background: 'var(--accent-primary)' }} /> {t('stats.chart.today')}
             </span>
             <span className="legend">
-              <i style={{ background: 'var(--bg-inverse)' }} /> Dias anteriores
+              <i style={{ background: 'var(--bg-inverse)' }} /> {t('stats.chart.previous')}
             </span>
             <span className="legend">
-              <i style={{ height: 2, width: 14, background: 'var(--text-tertiary)' }} /> Meta: {s.dailyGoalMinutes} min
+              <i style={{ height: 2, width: 14, background: 'var(--text-tertiary)' }} />{' '}
+              {t('stats.chart.goal', { minutes: s.dailyGoalMinutes })}
             </span>
           </div>
           <div className="chart">
@@ -87,10 +107,10 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
                   <div
                     className={`b ${i === todayIdx ? 'today' : ''} ${!d.seconds ? 'zero' : ''}`}
                     style={{ height: Math.max(4, h) }}
-                    title={`${DAYS[i]}: ${duration(d.seconds)} · ${d.pages} págs`}
+                    title={t('stats.chart.barTitle', { day: weekday(d.day, 'long'), time: duration(d.seconds), count: d.pages })}
                   />
                   <span className={`t-label-m ${i === todayIdx ? '' : 'c-tertiary'}`} style={{ position: 'absolute', bottom: 0 }}>
-                    {DAYS[i]}
+                    {weekday(d.day, 'short')}
                   </span>
                 </div>
               )
@@ -101,12 +121,16 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
         <section className="card" style={{ padding: '24px 28px' }}>
           <div className="row" style={{ marginBottom: 16 }}>
             <span className="t-heading-m" style={{ flex: 1 }}>
-              Meta de {new Date().getFullYear()}
+              {t('stats.year.title', { year: new Date().getFullYear() })}
             </span>
             <Target size={18} color="var(--accent-ink)" />
           </div>
           <div className="row" style={{ alignItems: 'flex-end', gap: 20 }}>
-            <div className="big-goal">
+            <div
+              className="big-goal"
+              role="img"
+              aria-label={t('stats.year.label', { done: s.finishedThisYear, goal: s.yearlyGoal })}
+            >
               {Array.from({ length: Math.min(30, s.yearlyGoal) }, (_, i) => (
                 <span key={i} className={i < s.finishedThisYear ? 'on' : ''} />
               ))}
@@ -114,9 +138,9 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
             <div className="col" style={{ gap: 6 }}>
               <div className="row" style={{ gap: 8, alignItems: 'baseline' }}>
                 <span className="t-display-l">{s.finishedThisYear}</span>
-                <span className="t-body-m c-secondary">de {s.yearlyGoal} livros</span>
+                <span className="t-body-m c-secondary">{t('stats.year.books', { goal: s.yearlyGoal })}</span>
               </div>
-              <span className="t-body-s c-secondary">Ajuste a meta em Ajustes.</span>
+              <span className="t-body-s c-secondary">{t('stats.year.hint')}</span>
             </div>
           </div>
         </section>
@@ -125,7 +149,7 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
       <div className="home-grid">
         <section className="card" style={{ padding: '24px 28px' }}>
           <div className="t-heading-m" style={{ marginBottom: 16 }}>
-            Livros em andamento
+            {t('stats.reading.title')}
           </div>
           <div className="col" style={{ gap: 12 }}>
             {reading.length ? (
@@ -142,20 +166,20 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
                     </span>
                     <span className="spacer" />
                     <span className="t-body-s c-tertiary">
-                      {d.position?.page}/{d.pageCount} · {sec ? `${duration(sec)} esta semana` : 'sem leitura esta semana'}
+                      {d.position?.page}/{d.pageCount} · {sec ? t('stats.reading.thisWeek', { time: duration(sec) }) : t('stats.reading.noneThisWeek')}
                     </span>
                   </button>
                 )
               })
             ) : (
-              <span className="t-body-s c-secondary">Nenhum livro em andamento.</span>
+              <span className="t-body-s c-secondary">{t('stats.reading.empty')}</span>
             )}
           </div>
         </section>
 
         <section className="card" style={{ padding: '24px 28px' }}>
           <div className="t-heading-m" style={{ marginBottom: 16 }}>
-            Vocabulário
+            {t('stats.vocab.title')}
           </div>
           {vocabTotal ? (
             <div className="col" style={{ gap: 14 }}>
@@ -166,18 +190,18 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
               </div>
               <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
                 <span className="legend">
-                  <i style={{ background: 'var(--accent-primary)' }} /> Novas {s.vocab.new}
+                  <i style={{ background: 'var(--accent-primary)' }} /> {t('stats.vocab.new', { count: s.vocab.new })}
                 </span>
                 <span className="legend">
-                  <i style={{ background: 'var(--accent-ink)' }} /> Aprendendo {s.vocab.learning}
+                  <i style={{ background: 'var(--accent-ink)' }} /> {t('stats.vocab.learning', { count: s.vocab.learning })}
                 </span>
                 <span className="legend">
-                  <i style={{ background: 'var(--status-success)' }} /> Dominadas {s.vocab.known}
+                  <i style={{ background: 'var(--status-success)' }} /> {t('stats.vocab.known', { count: s.vocab.known })}
                 </span>
               </div>
             </div>
           ) : (
-            <span className="t-body-s c-secondary">As palavras que você salvar aparecem aqui.</span>
+            <span className="t-body-s c-secondary">{t('stats.vocab.empty')}</span>
           )}
         </section>
       </div>

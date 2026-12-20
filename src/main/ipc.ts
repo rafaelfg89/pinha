@@ -4,6 +4,7 @@ import * as reading from './services/reading'
 import * as dict from './services/dictionary'
 import * as vocab from './services/vocabulary'
 import * as settings from './services/settings'
+import { t } from './i18n'
 import type { DocMetaUpdate, PageText, ReadingPosition, SaveWordInput, Settings, VocabStatus } from '@shared/types'
 
 const str = (v: unknown, name = 'valor'): string => {
@@ -28,9 +29,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
     if (!list.length) {
       const win = getWindow()
       const r = await dialog.showOpenDialog(win!, {
-        title: 'Abrir PDF',
+        title: t('dialog.openPdf.title'),
         properties: ['openFile', 'multiSelections'],
-        filters: [{ name: 'PDF', extensions: ['pdf'] }]
+        filters: [{ name: t('dialog.openPdf.filter'), extensions: ['pdf'] }]
       })
       if (r.canceled) return []
       list = r.filePaths
@@ -39,7 +40,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
   })
   handle('library:importFolder', async () => {
     const r = await dialog.showOpenDialog(getWindow()!, {
-      title: 'Importar todos os PDFs de uma pasta',
+      title: t('dialog.importFolder.title'),
       properties: ['openDirectory']
     })
     if (r.canceled || !r.filePaths[0]) return []
@@ -52,12 +53,12 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
     if (!doc) return false
     const r = await dialog.showMessageBox(getWindow()!, {
       type: 'question',
-      buttons: ['Remover da biblioteca', 'Cancelar'],
+      buttons: [t('dialog.remove.confirm'), t('dialog.cancel')],
       defaultId: 1,
       cancelId: 1,
-      title: 'Remover livro',
-      message: `Remover “${doc.title}” da biblioteca?`,
-      detail: 'O arquivo PDF continua no seu computador. Palavras salvas são mantidas.'
+      title: t('dialog.remove.title'),
+      message: t('dialog.remove.message', { title: doc.title }),
+      detail: t('dialog.remove.detail')
     })
     if (r.response !== 0) return false
     lib.removeDocument(doc.id)
@@ -65,9 +66,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
   })
   handle('library:relocate', async (id) => {
     const r = await dialog.showOpenDialog(getWindow()!, {
-      title: 'Localizar o arquivo PDF',
+      title: t('dialog.relocate.title'),
       properties: ['openFile'],
-      filters: [{ name: 'PDF', extensions: ['pdf'] }]
+      filters: [{ name: t('dialog.openPdf.filter'), extensions: ['pdf'] }]
     })
     if (r.canceled || !r.filePaths[0]) return null
     return lib.relocateDocument(str(id), r.filePaths[0])

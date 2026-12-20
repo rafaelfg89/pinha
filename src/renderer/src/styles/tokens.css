@@ -12,9 +12,20 @@
   --accent-primary: #f4b23e;
   --accent-soft: #fdf1d8;
   --accent-ink: #8a5a00;
+  --text-on-accent: #1b1a18;
+  /* Marca (recorte de papel): verde araucária = seleção; terracota = progresso; âmbar = ação. */
+  --brand-terracotta: #c8612b;
+  --brand-terracotta-soft: #f6dccb;
+  --brand-sage: #a9c4a6;
+  --brand-sage-soft: #e6efe3;
+  --brand-araucaria: #2f6b3a;
+  --brand-pinhao: #8e3f1a;
+  --brand-butter: #f7d58a;
+  --brand-line: #5a2a14;
+  --shadow-paper: 0 2px 0 rgba(90, 42, 20, 0.1), 0 8px 18px -4px rgba(90, 42, 20, 0.08);
   --highlight-yellow: #fce58a;
-  --status-success: #3f9a6b;
-  --status-danger: #e0533d;
+  --status-success: #2f7b54;
+  --status-danger: #c03a25;
   --reader-bg: #efebe4;
   --page-filter: none;
 
@@ -59,6 +70,14 @@
     --highlight-yellow: #6b5a17;
     --status-success: #5dbb8a;
     --status-danger: #f07a66;
+    --brand-terracotta: #e08a5c;
+    --brand-terracotta-soft: #4a2a1c;
+    --brand-sage: #6f8f6c;
+    --brand-sage-soft: #26302a;
+    --brand-araucaria: #8dbe93;
+    --brand-pinhao: #e7a27f;
+    --brand-butter: #5c4a1e;
+    --brand-line: #e9c7b4;
     --reader-bg: #0f0e0d;
     /* Páginas do PDF em tons escuros sem destruir imagens demais. */
     --page-filter: invert(0.88) hue-rotate(180deg) contrast(0.92);

@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "Pinha Book",
+    "slug": "pinha-book",
+    "version": "0.1.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.studioaraucaria.pinhabook",
+      "infoPlist": {
+        "CFBundleLocalizations": [
+          "pt-BR",
+          "en",
+          "es"
+        ],
+        "CFBundleDevelopmentRegion": "pt-BR"
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#FBF8F2",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.studioaraucaria.pinhabook"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-font",
+      "expo-localization",
+      "expo-sqlite",
+      "expo-asset"
+    ],
+    "scheme": "pinhabook",
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

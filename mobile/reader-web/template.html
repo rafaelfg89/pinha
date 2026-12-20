@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Sem rede: nada do livro (nem scripts de um EPUB) consegue enviar dados para fora. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' blob: data:; img-src blob: data:; font-src blob: data:; media-src blob: data:; worker-src blob:; frame-src blob: about:; child-src blob:; connect-src blob: data:">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Pinha Book</title>
+<style>
+/*__CSS__*/
+:root { --reader-bg: #FBF8F2; --reader-fg: #1B1A18; --reader-mark: rgba(247, 213, 138, 0.75); }
+html, body { margin: 0; padding: 0; height: 100%; background: var(--reader-bg); color: var(--reader-fg); overflow: hidden;
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+foliate-view { display: block; position: fixed; inset: 0; }
+#viewerContainer { position: absolute; inset: 0; overflow: auto; background: var(--reader-bg); -webkit-overflow-scrolling: touch; }
+#viewerContainer .pdfViewer .page { margin: 12px auto; border: 0; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+body.invert #viewerContainer .canvasWrapper { filter: invert(0.92) hue-rotate(180deg); }
+.textLayer mark.pinha-word { background: var(--reader-mark); color: transparent; border-radius: 2px; }
+#txt { position: fixed; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+#txt article { max-width: 680px; margin: 0 auto; padding: 20px 22px 96px; }
+#txt p { margin: 0 0 1em; -webkit-hyphens: auto; hyphens: auto; }
+#txt mark.pinha-word { background: var(--reader-mark); color: inherit; border-radius: 3px; }
+</style>
+</head>
+<body>
+<!--__BODY__-->
+<script>
+/*__JS__*/
+</script>
+</body>
+</html>

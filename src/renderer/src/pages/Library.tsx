@@ -6,12 +6,14 @@ import { BookCover, Progress } from '../components/BookCover'
 import { invalidate, useQuery } from '../lib/store'
 import { useImport } from '../lib/useImport'
 import { docState, progressOf, relativeTime } from '../lib/format'
+import { getIntlLocale, useI18n } from '../i18n'
 
 type Filter = 'all' | 'reading' | 'new' | 'done' | 'words'
 type Sort = 'recent' | 'title' | 'added'
 
 export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
   const { openBook, processing, toast } = useApp()
+  const { t } = useI18n()
   const { importFiles, importFolder } = useImport()
   const { data: vocab } = useQuery('vocab', () => window.folio.vocab.list())
   const [filter, setFilter] = useState<Filter>('all')
@@ -38,7 +40,7 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
     .filter((d) => !q || `${d.title} ${d.author ?? ''}`.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) =>
       sort === 'title'
-        ? a.title.localeCompare(b.title, 'pt-BR')
+        ? a.title.localeCompare(b.title, getIntlLocale())
         : sort === 'added'
           ? b.addedAt - a.addedAt
           : (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0) || b.addedAt - a.addedAt
@@ -61,16 +63,16 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
   const remove = async (d: Doc): Promise<void> => {
     if (await window.folio.library.remove(d.id)) {
       invalidate('docs', 'stats')
-      toast({ message: `“${d.title}” saiu da biblioteca` })
+      toast({ message: t('library.removed', { title: d.title }) })
     }
   }
 
   const FILTERS: [Filter, string][] = [
-    ['all', `Todos · ${counts.all}`],
-    ['reading', `Lendo · ${counts.reading}`],
-    ['new', `Não iniciados · ${counts.new}`],
-    ['done', `Concluídos · ${counts.done}`],
-    ['words', 'Com palavras salvas']
+    ['all', t('library.filter.all', { count: counts.all })],
+    ['reading', t('library.filter.reading', { count: counts.reading })],
+    ['new', t('library.filter.new', { count: counts.new })],
+    ['done', t('library.filter.done', { count: counts.done })],
+    ['words', t('library.filter.words')]
   ]
 
   return (
@@ -78,28 +80,33 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
       <div className="row" style={{ alignItems: 'flex-end', gap: 12 }}>
         <div className="col" style={{ gap: 4 }}>
           <h1 className="t-display-xl" style={{ margin: 0 }}>
-            Biblioteca
+            {t('nav.library')}
           </h1>
           <span className="t-body-m c-secondary">
-            {counts.all} livros · {counts.reading} em leitura · {counts.done} concluídos
+            {t('library.summary', { count: counts.all, reading: counts.reading, done: counts.done })}
           </span>
         </div>
         <div className="spacer" />
         {processing.title && (
           <span className="processing" title={processing.title}>
             <LoaderCircle size={14} className="spin" />
-            Preparando capas e índice ({processing.done + 1}/{processing.total})
+            {t('library.processing', { done: processing.done + 1, total: processing.total })}
           </span>
         )}
         <label className="search-field" style={{ width: 300 }}>
           <Search />
-          <input placeholder="Buscar na biblioteca" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input
+            placeholder={t('library.search')}
+            aria-label={t('library.search')}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
         </label>
         <button className="btn btn-secondary" onClick={() => void importFolder()}>
-          <FolderOpen /> Importar pasta
+          <FolderOpen /> {t('shell.importFolder')}
         </button>
         <button className="btn btn-primary" onClick={() => void importFiles()}>
-          <FolderPlus /> Abrir PDF
+          <FolderPlus /> {t('shell.openPdf')}
         </button>
       </div>
 
@@ -111,15 +118,15 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
         ))}
         <div className="spacer" />
         <label className="row t-label-m c-secondary" style={{ gap: 6 }}>
-          Ordenar:
+          {t('library.sort')}
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as Sort)}
             style={{ border: 0, background: 'transparent', color: 'var(--text-secondary)', outline: 0 }}
           >
-            <option value="recent">Abertos recentemente</option>
-            <option value="added">Adicionados recentemente</option>
-            <option value="title">Título (A–Z)</option>
+            <option value="recent">{t('library.sort.recent')}</option>
+            <option value="added">{t('library.sort.added')}</option>
+            <option value="title">{t('library.sort.title')}</option>
           </select>
           <ChevronDown size={14} style={{ display: 'none' }} />
         </label>
@@ -127,7 +134,7 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
 
       {filter === 'all' && !q && readingNow.length > 0 && (
         <>
-          <span className="t-label-s c-tertiary">Lendo agora</span>
+          <span className="t-label-s c-tertiary">{t('library.readingNow')}</span>
           <div className="reading-now">
             {readingNow.map((d) => (
               <button key={d.id} className="reading-card" onClick={() => void open(d)}>
@@ -138,17 +145,17 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
                       {d.title}
                     </div>
                     <div className="t-body-s c-secondary">
-                      {d.author ?? 'Autor desconhecido'} · {relativeTime(d.position?.updatedAt)}
+                      {d.author ?? t('shell.unknownAuthor')} · {relativeTime(d.position?.updatedAt)}
                     </div>
                   </div>
                   <div className="row" style={{ gap: 10 }}>
                     <Progress value={progressOf(d)} width={120} />
                     <span className="t-body-s c-tertiary">
-                      pág. {d.position?.page} de {d.pageCount ?? '?'}
+                      {t('shell.pageOf', { page: d.position?.page ?? 1, total: d.pageCount ?? '?' })}
                     </span>
                   </div>
                   <span className="row link" style={{ gap: 6 }}>
-                    Continuar <ArrowRight size={16} />
+                    {t('library.continue')} <ArrowRight size={16} />
                   </span>
                 </div>
               </button>
@@ -157,7 +164,7 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
         </>
       )}
 
-      <span className="t-label-s c-tertiary">{filter === 'all' && !q ? 'Todos os livros' : 'Resultado'}</span>
+      <span className="t-label-s c-tertiary">{filter === 'all' && !q ? t('library.allBooks') : t('library.results')}</span>
       {shown.length ? (
         <div className="lib-grid">
           {shown.map((d) => {
@@ -167,8 +174,8 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
                 <BookCover doc={d} width={128} height={186} onClick={() => void open(d)} />
                 <button
                   className="icon-btn sm menu"
-                  aria-label={`Opções de ${d.title}`}
-                  title="Remover da biblioteca"
+                  aria-label={t('library.options', { title: d.title })}
+                  title={t('library.remove')}
                   onClick={() => void remove(d)}
                 >
                   <Ellipsis />
@@ -179,13 +186,17 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
                 <span className="row" style={{ gap: 8 }}>
                   {d.missing ? (
                     <button className="row link t-body-s" style={{ gap: 4 }} onClick={() => void open(d)}>
-                      <MapPin size={12} /> Localizar arquivo
+                      <MapPin size={12} /> {t('library.locate')}
                     </button>
                   ) : (
                     <>
                       {st === 'reading' && <Progress value={progressOf(d)} width={56} height={4} />}
                       <span className={`t-body-s ${st === 'done' ? 'c-success' : 'c-tertiary'}`}>
-                        {st === 'done' ? 'Concluído' : st === 'new' ? 'Não iniciado' : `${Math.round(progressOf(d) * 100)}%`}
+                        {st === 'done'
+                          ? t('library.statusDone')
+                          : st === 'new'
+                            ? t('library.statusNew')
+                            : `${Math.round(progressOf(d) * 100)}%`}
                       </span>
                     </>
                   )}
@@ -195,15 +206,15 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
           })}
         </div>
       ) : (
-        <p className="t-body-m c-secondary">Nenhum livro aqui.</p>
+        <p className="t-body-m c-secondary">{t('library.empty')}</p>
       )}
 
       <div className="spacer" />
       <div className="dropzone">
         <FolderPlus size={20} />
-        <span className="t-body-m">Arraste PDFs para cá ou</span>
+        <span className="t-body-m">{t('library.dropzone')}</span>
         <button className="link" onClick={() => void importFolder()}>
-          importe uma pasta inteira
+          {t('library.dropzoneLink')}
         </button>
       </div>
     </div>

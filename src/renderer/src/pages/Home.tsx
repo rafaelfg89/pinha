@@ -7,9 +7,11 @@ import { useQuery } from '../lib/store'
 import { useImport } from '../lib/useImport'
 import { docState, duration, greeting, progressOf, relativeTime } from '../lib/format'
 import { pronounce } from '../lib/speech'
+import { getIntlLocale, useI18n } from '../i18n'
 
 export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: string }): React.ReactNode {
   const { openBook, go } = useApp()
+  const { t, locale } = useI18n()
   const { importFiles, importFolder } = useImport()
   const { data: vocab } = useQuery('vocab', () => window.folio.vocab.list())
   const { data: stats } = useQuery('stats', () => window.folio.stats.summary())
@@ -30,46 +32,60 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
   const name = userName.trim().split(' ')[0]
   const todayIdx = (new Date().getDay() + 6) % 7
   const maxSec = Math.max(1, ...(stats?.week.map((d) => d.seconds) ?? [1]))
-  const days = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D']
+  // Iniciais dos dias (segunda a domingo) no idioma do app; 1/1/2024 foi uma segunda-feira.
+  const days = useMemo(() => {
+    const short = new Intl.DateTimeFormat(getIntlLocale(), { weekday: 'narrow' })
+    const long = new Intl.DateTimeFormat(getIntlLocale(), { weekday: 'long' })
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(2024, 0, 1 + i)
+      return { short: short.format(d), long: long.format(d) }
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale])
+  const hello = name ? t('home.greetingName', { greeting: greeting(), name }) : greeting()
+  const year = new Date().getFullYear()
 
   return (
     <div className="screen">
       <div className="home-top">
         <label className="search-field">
           <Search />
-          <input placeholder="Buscar livros na biblioteca" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input
+            placeholder={t('home.search')}
+            aria-label={t('home.search')}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
         </label>
         <div className="spacer" />
         <span className="t-body-s c-secondary">
-          Minha biblioteca &nbsp;/&nbsp; {new Date().getFullYear()}
+          {t('home.myLibrary')} &nbsp;/&nbsp; {year}
         </span>
         <button className="btn btn-secondary" onClick={() => void importFolder()}>
-          <FolderOpen /> Importar pasta
+          <FolderOpen /> {t('shell.importFolder')}
         </button>
         <button className="btn btn-primary" onClick={() => void importFiles()}>
-          <FolderPlus /> Abrir PDF
+          <FolderPlus /> {t('shell.openPdf')}
         </button>
       </div>
 
       {!list.length ? (
         <div className="card empty" style={{ flex: 1 }}>
           <h1 className="t-display-xl" style={{ color: 'var(--text-primary)', margin: 0 }}>
-            {greeting()}
-            {name ? `, ${name}` : ''}
+            {hello}
           </h1>
           <p className="t-body-m" style={{ maxWidth: 520 }}>
-            Abra seus PDFs aqui. O Pinha Book lembra exatamente onde você parou em cada livro, e com um duplo clique
-            numa palavra mostra pronúncia, significado e tradução.
+            {t('home.empty.intro')}
           </p>
           <div className="row">
             <button className="btn btn-primary" onClick={() => void importFiles()}>
-              <FolderPlus /> Abrir PDF
+              <FolderPlus /> {t('shell.openPdf')}
             </button>
             <button className="btn btn-secondary" onClick={() => void importFolder()}>
-              <FolderOpen /> Importar uma pasta
+              <FolderOpen /> {t('home.empty.importFolder')}
             </button>
           </div>
-          <p className="t-body-s c-tertiary">Ou arraste arquivos PDF para esta janela.</p>
+          <p className="t-body-s c-tertiary">{t('home.empty.drag')}</p>
         </div>
       ) : (
         <>
@@ -77,31 +93,37 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
             <section className="card hero">
               <div className="col" style={{ gap: 6 }}>
                 <h1 className="t-display-xl" style={{ margin: 0 }}>
-                  {greeting()}
-                  {name ? `, ${name}` : ''}
+                  {hello}
                 </h1>
                 <p className="t-body-m c-secondary" style={{ margin: 0 }}>
                   {current?.position && current.position.page > 1
-                    ? `Você parou na página ${current.position.page} de ${current.title} ${relativeTime(current.position.updatedAt)}. Bora continuar?`
-                    : 'Escolha um livro para começar. O Pinha Book guarda sua posição automaticamente.'}
+                    ? t('home.resume', {
+                        page: current.position.page,
+                        title: current.title,
+                        when: relativeTime(current.position.updatedAt)
+                      })
+                    : t('home.pickBook')}
                 </p>
               </div>
               {current && (
                 <div className="hero-book">
                   <BookCover doc={current} width={150} height={218} onClick={() => openBook(current.id)} />
                   <div className="hero-info">
-                    <span className="t-label-s c-ink">{current.position ? 'Continuar lendo' : 'Começar a ler'}</span>
+                    <span className="t-label-s c-ink">{current.position ? t('home.continueReading') : t('home.startReading')}</span>
                     <div>
                       <div className="t-display-l">{current.title}</div>
                       <div className="t-body-s c-secondary">
-                        {current.author ?? 'Autor desconhecido'}
-                        {current.pageCount ? ` · ${current.pageCount} páginas` : ''}
+                        {current.author ?? t('shell.unknownAuthor')}
+                        {current.pageCount ? ` · ${t('home.pages', { count: current.pageCount })}` : ''}
                       </div>
                     </div>
                     <div className="row" style={{ marginTop: 'auto' }}>
                       <Progress value={progressOf(current)} width={300} />
                       <span className="t-label-m c-secondary">
-                        {current.position ? `pág. ${current.position.page} de ${current.pageCount ?? '?'}` : 'não iniciado'} ·{' '}
+                        {current.position
+                          ? t('shell.pageOf', { page: current.position.page, total: current.pageCount ?? '?' })
+                          : t('home.notStarted')}{' '}
+                        ·{' '}
                         {Math.round(progressOf(current) * 100)}%
                       </span>
                     </div>
@@ -109,15 +131,15 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
                       <button className="btn btn-primary" onClick={() => openBook(current.id)}>
                         <BookOpen />
                         {current.position && current.position.page > 1
-                          ? `Continuar da pág. ${current.position.page}`
-                          : 'Começar a leitura'}
+                          ? t('home.continueFrom', { page: current.position.page })
+                          : t('home.beginReading')}
                       </button>
-                      <button className="btn btn-secondary" onClick={() => openBook(current.id)} title="Abre o livro; use o botão Ouvir na barra do leitor">
-                        <Headphones /> Ouvir
+                      <button className="btn btn-secondary" onClick={() => openBook(current.id)} title={t('home.listenHint')}>
+                        <Headphones /> {t('home.listen')}
                       </button>
                       {current.position && current.position.page > 1 && (
                         <button className="btn btn-ghost" onClick={() => openBook(current.id, 1)}>
-                          <RotateCcw /> Voltar ao início
+                          <RotateCcw /> {t('home.backToStart')}
                         </button>
                       )}
                     </div>
@@ -129,9 +151,9 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
             <div className="col" style={{ gap: 24 }}>
               <section className="card">
                 <div className="card-header">
-                  <span className="t-label-s">Próximos na estante</span>
+                  <span className="t-label-s">{t('home.upNext')}</span>
                   <div className="spacer" />
-                  <button className="icon-btn sm" aria-label="Ver biblioteca" onClick={() => go({ name: 'library' })}>
+                  <button className="icon-btn sm" aria-label={t('home.viewLibrary')} onClick={() => go({ name: 'library' })}>
                     <ArrowUpRight />
                   </button>
                 </div>
@@ -155,23 +177,25 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
                           {nextSel.title}
                         </div>
                         <div className="t-body-s c-secondary">
-                          {nextSel.author ?? 'Autor desconhecido'}
-                          {nextSel.pageCount ? ` · ${nextSel.pageCount} págs` : ''} ·{' '}
-                          {docState(nextSel) === 'new' ? 'não iniciado' : `${Math.round(progressOf(nextSel) * 100)}% lido`}
+                          {nextSel.author ?? t('shell.unknownAuthor')}
+                          {nextSel.pageCount ? ` · ${t('home.pagesShort', { count: nextSel.pageCount })}` : ''} ·{' '}
+                          {docState(nextSel) === 'new'
+                            ? t('home.notStarted')
+                            : t('home.percentRead', { pct: Math.round(progressOf(nextSel) * 100) })}
                         </div>
                       </div>
                     )}
                   </>
                 ) : (
-                  <p className="t-body-s c-secondary">Adicione mais livros para montar sua estante.</p>
+                  <p className="t-body-s c-secondary">{t('home.shelfEmpty')}</p>
                 )}
               </section>
 
               <section className="card">
                 <div className="card-header">
-                  <span className="t-label-s">Leitura da semana</span>
+                  <span className="t-label-s">{t('home.week')}</span>
                   <div className="spacer" />
-                  <button className="icon-btn sm" aria-label="Ver estatísticas" onClick={() => go({ name: 'stats' })}>
+                  <button className="icon-btn sm" aria-label={t('home.viewStats')} onClick={() => go({ name: 'stats' })}>
                     <ArrowUpRight />
                   </button>
                 </div>
@@ -181,7 +205,7 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
                       const s = stats?.week[i]?.seconds ?? 0
                       const future = i > todayIdx
                       return (
-                        <div key={i} className={`day ${i === todayIdx ? 'today' : ''}`} title={duration(s)}>
+                        <div key={i} className={`day ${i === todayIdx ? 'today' : ''}`} title={`${d.long}: ${duration(s)}`}>
                           {i === todayIdx && s > 0 && <span className="t-label-m c-ink">{duration(s)}</span>}
                           <div
                             className="bar"
@@ -190,7 +214,7 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
                               background: future || !s ? 'var(--border-default)' : i === todayIdx ? 'var(--accent-primary)' : undefined
                             }}
                           />
-                          {d}
+                          {d.short}
                         </div>
                       )
                     })}
@@ -198,7 +222,10 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
                   <div className="spacer" />
                   <div className="col" style={{ alignItems: 'flex-end', gap: 8 }}>
                     <span className="t-body-s c-secondary">
-                      {stats ? Math.round((stats.finishedThisYear / stats.yearlyGoal) * 100) : 0}% da meta {new Date().getFullYear()}
+                      {t('home.goalPercent', {
+                        pct: stats ? Math.round((stats.finishedThisYear / stats.yearlyGoal) * 100) : 0,
+                        year
+                      })}
                     </span>
                     <div className="goal-grid">
                       {Array.from({ length: Math.min(25, stats?.yearlyGoal ?? 12) }, (_, i) => (
@@ -206,7 +233,7 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
                       ))}
                     </div>
                     <span className="t-label-m">
-                      {stats?.finishedThisYear ?? 0} de {stats?.yearlyGoal ?? 12} livros
+                      {t('home.goalBooks', { done: stats?.finishedThisYear ?? 0, count: stats?.yearlyGoal ?? 12 })}
                     </span>
                   </div>
                 </div>
@@ -217,10 +244,10 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
           <div className="home-grid">
             <section className="card">
               <div className="card-header">
-                <span className="t-label-s">{query ? `Resultados para “${query}”` : 'Biblioteca'}</span>
+                <span className="t-label-s">{query ? t('home.resultsFor', { query }) : t('nav.library')}</span>
                 <div className="spacer" />
                 <button className="link" onClick={() => go({ name: 'library' })}>
-                  Ver todos ({list.length})
+                  {t('home.viewAll', { count: list.length })}
                 </button>
               </div>
               <div className="book-strip">
@@ -233,7 +260,7 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
                       <span className="row" style={{ gap: 8 }}>
                         {st === 'reading' && <Progress value={progressOf(d)} width={56} height={4} />}
                         <span className={`t-body-s ${st === 'done' ? 'c-success' : 'c-tertiary'}`}>
-                          {st === 'done' ? 'Lido' : st === 'new' ? 'Novo' : `${Math.round(progressOf(d) * 100)}%`}
+                          {st === 'done' ? t('home.statusDone') : st === 'new' ? t('home.statusNew') : `${Math.round(progressOf(d) * 100)}%`}
                         </span>
                       </span>
                     </button>
@@ -244,10 +271,10 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
 
             <section className="card">
               <div className="card-header">
-                <span className="t-label-s">Palavras salvas</span>
+                <span className="t-label-s">{t('home.savedWords')}</span>
                 <div className="spacer" />
                 <button className="link" onClick={() => go({ name: 'saved', tab: 'words' })}>
-                  Ver todas ({vocab?.length ?? 0})
+                  {t('home.viewAllWords', { count: vocab?.length ?? 0 })}
                 </button>
               </div>
               <div className="col" style={{ gap: 10 }}>
@@ -261,10 +288,10 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
                         </div>
                         <span className="t-body-s c-secondary meaning">{v.translation ?? v.entry?.meanings[0]?.definitions[0]?.definition}</span>
                       </div>
-                      {v.occurrences[0]?.page && <span className="t-body-s c-tertiary">p. {v.occurrences[0].page}</span>}
+                      {v.occurrences[0]?.page && <span className="t-body-s c-tertiary">{t('home.pageShort', { page: v.occurrences[0].page })}</span>}
                       <button
                         className="play"
-                        aria-label={`Ouvir ${v.term}`}
+                        aria-label={t('home.listenWord', { word: v.term })}
                         onClick={(e) => {
                           e.stopPropagation()
                           pronounce(v.entry, v.term, 'us')
@@ -276,8 +303,7 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
                   ))
                 ) : (
                   <p className="t-body-s c-secondary" style={{ margin: 0 }}>
-                    Dê um duplo clique em qualquer palavra durante a leitura para ver pronúncia e significado — e salve as
-                    que quiser lembrar.
+                    {t('home.wordsEmpty')}
                   </p>
                 )}
               </div>

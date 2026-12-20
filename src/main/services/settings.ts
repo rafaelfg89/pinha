@@ -5,7 +5,9 @@ const DEFAULTS: Settings = {
   userName: '',
   theme: 'system',
   yearlyGoal: 12,
-  dailyGoalMinutes: 30
+  dailyGoalMinutes: 30,
+  language: 'system',
+  translateTo: 'auto'
 }
 
 export function getRaw(key: string): string | null {
@@ -44,6 +46,9 @@ function sanitize(p: Partial<Settings>): Partial<Settings> {
   if (Number.isFinite(p.yearlyGoal)) out.yearlyGoal = Math.min(365, Math.max(1, Math.round(p.yearlyGoal!)))
   if (Number.isFinite(p.dailyGoalMinutes))
     out.dailyGoalMinutes = Math.min(600, Math.max(5, Math.round(p.dailyGoalMinutes!)))
+  if (p.language === 'system' || p.language === 'pt-BR' || p.language === 'en' || p.language === 'es') out.language = p.language
+  if (p.translateTo === 'auto' || p.translateTo === 'pt-BR' || p.translateTo === 'es' || p.translateTo === 'none')
+    out.translateTo = p.translateTo
   return out
 }
 

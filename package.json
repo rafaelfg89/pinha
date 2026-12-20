@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "dist": "npm run build && electron-builder --win nsis",
     "dist:store": "npm run build && electron-builder --win appx",
-    "test:e2e": "electron-vite build && node scripts/e2e-smoke.mjs"
+    "test:e2e": "electron-vite build && node scripts/e2e-smoke.mjs",
+    "store:assets": "electron scripts/gen-store-assets.mjs"
   },
   "build": {
     "appId": "com.studioaraucaria.pinha",
@@ -50,7 +51,23 @@
         "description": "Documento PDF",
         "role": "Viewer"
       }
-    ]
+    ],
+    "appx": {
+      "identityName": "StudioAraucaria.PinhaBook",
+      "publisher": "CN=00000000-0000-0000-0000-000000000000",
+      "publisherDisplayName": "Studio Araucaria",
+      "applicationId": "PinhaBook",
+      "displayName": "Pinha Book",
+      "backgroundColor": "#FBF8F2",
+      "languages": [
+        "pt-BR",
+        "en-US",
+        "es-ES"
+      ],
+      "artifactName": "Pinha-Book-${version}-store.${ext}",
+      "minVersion": "10.0.17763.0",
+      "maxVersionTested": "10.0.26100.0"
+    }
   },
   "devDependencies": {
     "@fontsource-variable/fraunces": "^5.3.2",
