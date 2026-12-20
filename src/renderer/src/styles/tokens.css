@@ -1,34 +1,61 @@
-/* Tokens do Figma "Folio / Cores" e "Folio / Dimensões" (projeto Pinha Book) (modos Light/Dark). */
+/*
+ * Tokens da UI v2 (Figma "Pinha v2 · Cores", modos Light/Dark, e estilos de texto "v2/*").
+ * Regras de contraste:
+ *   - brasa (--ember) só em títulos manuscritos grandes (≥ 24 px), ícones e sobre tinta;
+ *   - texto laranja pequeno usa --ember-text;
+ *   - --text-decorative não serve para texto que precisa ser lido.
+ * O tema escuro inverte a tinta: o que é preto no claro fica creme no escuro.
+ */
 :root {
-  --bg-canvas: #f6f3ee;
-  --bg-surface: #ffffff;
-  --bg-subtle: #efebe4;
-  --bg-inverse: #1b1a18;
-  --text-primary: #1b1a18;
-  --text-secondary: #6f6a62;
-  --text-tertiary: #a39e95;
-  --text-inverse: #ffffff;
-  --border-default: #e7e2da;
-  --accent-primary: #f4b23e;
-  --accent-soft: #fdf1d8;
-  --accent-ink: #8a5a00;
-  --text-on-accent: #1b1a18;
-  /* Marca (recorte de papel): verde araucária = seleção; terracota = progresso; âmbar = ação. */
-  --brand-terracotta: #c8612b;
-  --brand-terracotta-soft: #f6dccb;
-  --brand-sage: #a9c4a6;
-  --brand-sage-soft: #e6efe3;
-  --brand-araucaria: #2f6b3a;
-  --brand-pinhao: #8e3f1a;
-  --brand-butter: #f7d58a;
-  --brand-line: #5a2a14;
-  --shadow-paper: 0 2px 0 rgba(90, 42, 20, 0.1), 0 8px 18px -4px rgba(90, 42, 20, 0.08);
-  --highlight-yellow: #fce58a;
+  /* Superfícies */
+  --surface-paper: #f6eee3;
+  --surface-paper-2: #ede3d4;
+  --surface-card: #fffcf6;
+  --surface-ink: #161513;
+  --surface-forest: #223d31;
+
+  /* Texto */
+  --text-primary: #161513;
+  --text-secondary: #5c564e;
+  --text-decorative: #8a8378;
+  --text-on-ink: #f6eee3;
+  --text-on-forest: #f6eee3;
+
+  /* Linhas */
+  --line-soft: #e2d7c6;
+  --line-strong: #161513;
+
+  /* Brasa (acento) */
+  --ember: #e25a10;
+  --ember-text: #b04a10;
+  --ember-soft: #fbe1d0;
+  /* Seta do botão principal: brasa sobre tinta. */
+  --ember-on-ink: #e25a10;
+
+  /* Papéis coloridos (capas geradas, barras, ilustrações) */
+  --paper-blush: #f4b3b6;
+  --paper-sage: #9aae8e;
+  --paper-butter: #f3c969;
+  --paper-pinecone: #7a3b1e;
+  --text-on-paper: #161513;
+
+  /* Estado */
   --status-success: #2f7b54;
   --status-danger: #c03a25;
-  --reader-bg: #efebe4;
+  --highlight: #f9d98a;
+  --focus-ring: #b04a10;
+
+  /* Leitor */
+  --reader-bg: var(--surface-paper);
   --page-filter: none;
 
+  /* Sombras */
+  --shadow-float: 0 1px 1.5px rgba(22, 21, 19, 0.08), 0 6px 9px rgba(22, 21, 19, 0.16);
+  --shadow-popover: 0 12px 32px rgba(22, 21, 19, 0.18);
+  --shadow-paper: 0 2px 0 rgba(90, 42, 20, 0.1), 0 8px 18px -4px rgba(90, 42, 20, 0.08);
+  --shadow-page: 0 2px 12px rgba(22, 21, 19, 0.08);
+
+  /* Espaços e cantos */
   --space-4: 4px;
   --space-8: 8px;
   --space-12: 12px;
@@ -37,69 +64,91 @@
   --space-24: 24px;
   --space-32: 32px;
   --space-40: 40px;
-  --space-56: 56px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
+  --radius-cut: 4px; /* "cantos de recorte": botões, cartões, campos */
+  --radius-popover: 12px;
+  --radius-float: 20px; /* navegação flutuante */
   --radius-full: 999px;
 
+  /* Fontes */
   --font-display: 'Fraunces Variable', Georgia, serif;
-  --font-ui: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-ui: 'Shantell Sans Variable', 'Segoe UI', system-ui, sans-serif;
   --font-reading: 'Literata Variable', Georgia, serif;
+  --font-system: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
 
-  --shadow-card: 0 4px 24px rgba(26, 20, 13, 0.06);
-  --shadow-popover: 0 16px 48px rgba(26, 20, 13, 0.14), 0 2px 6px rgba(26, 20, 13, 0.06);
   --titlebar-h: 36px;
+  --sidebar-w: 232px;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg-canvas: #141311;
-    --bg-surface: #1e1c1a;
-    --bg-subtle: #2a2724;
-    --bg-inverse: #f2efea;
-    --text-primary: #f2efea;
-    --text-secondary: #a8a29a;
-    --text-tertiary: #6f6a62;
-    --text-inverse: #1b1a18;
-    --border-default: #34312d;
-    --accent-soft: #3a2f1a;
-    --accent-ink: #f6c870;
-    --highlight-yellow: #6b5a17;
-    --status-success: #5dbb8a;
+    --surface-paper: #14221b;
+    --surface-paper-2: #1d3027;
+    --surface-card: #22382d;
+    --surface-ink: #f6eee3;
+    --surface-forest: #0f1c16;
+
+    --text-primary: #f6eee3;
+    --text-secondary: #c9c0b2;
+    --text-decorative: #9a978c;
+    --text-on-ink: #161513;
+    --text-on-forest: #f6eee3;
+
+    --line-soft: #2e4438;
+    --line-strong: #f6eee3;
+
+    --ember: #f2823f;
+    --ember-text: #f2a06b;
+    --ember-soft: #4a2614;
+    /* A tinta é creme no escuro: a seta usa a brasa de texto do claro para manter 3:1. */
+    --ember-on-ink: #b04a10;
+
+    --status-success: #6cc497;
     --status-danger: #f07a66;
-    --brand-terracotta: #e08a5c;
-    --brand-terracotta-soft: #4a2a1c;
-    --brand-sage: #6f8f6c;
-    --brand-sage-soft: #26302a;
-    --brand-araucaria: #8dbe93;
-    --brand-pinhao: #e7a27f;
-    --brand-butter: #5c4a1e;
-    --brand-line: #e9c7b4;
-    --reader-bg: #0f0e0d;
+    --highlight: #6b5a17;
+    --focus-ring: #f2a06b;
+
     /* Páginas do PDF em tons escuros sem destruir imagens demais. */
     --page-filter: invert(0.88) hue-rotate(180deg) contrast(0.92);
-    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.3);
-    --shadow-popover: 0 16px 48px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+    --shadow-float: 0 1px 1.5px rgba(0, 0, 0, 0.25), 0 6px 9px rgba(0, 0, 0, 0.35);
+    --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.5);
+    --shadow-paper: 0 2px 0 rgba(0, 0, 0, 0.25), 0 8px 18px -4px rgba(0, 0, 0, 0.35);
+    --shadow-page: 0 2px 12px rgba(0, 0, 0, 0.35);
     color-scheme: dark;
   }
 }
 
-/* Estilos de texto (Figma → Text styles) */
-.t-display-xl { font: 600 40px/48px var(--font-display); letter-spacing: -0.01em; }
-.t-display-l { font: 600 28px/36px var(--font-display); letter-spacing: -0.005em; }
-.t-heading-m { font: 600 20px/28px var(--font-display); }
-.t-heading-s { font: 600 16px/24px var(--font-ui); }
-.t-body-m { font: 400 14px/22px var(--font-ui); }
-.t-body-s { font: 400 13px/20px var(--font-ui); }
-.t-label-m { font: 500 13px/16px var(--font-ui); }
-.t-label-s { font: 600 11px/14px var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; }
+/* ---------- Estilos de texto (Figma › v2/*) ---------- */
+.t-display,
+.t-h1,
+.t-h2,
+.t-h3 {
+  font-family: var(--font-display);
+  font-variation-settings: 'SOFT' 0, 'WONK' 1;
+  margin: 0;
+}
+.t-display { font-weight: 900; font-size: 44px; line-height: 46px; letter-spacing: -0.02em; }
+.t-h1 { font-weight: 900; font-size: 32px; line-height: 36px; letter-spacing: -0.01em; }
+.t-h2 { font-weight: 700; font-size: 24px; line-height: 30px; }
+.t-h3 { font-weight: 600; font-size: 18px; line-height: 24px; }
+.t-body { font: 400 16px/24px var(--font-ui); }
+.t-body-strong { font: 600 16px/24px var(--font-ui); }
+.t-label { font: 500 14px/20px var(--font-ui); }
+.t-caption { font: 400 13px/18px var(--font-ui); }
+.t-button { font: 700 16px/20px var(--font-ui); }
+/* Acento manuscrito: Shantell Sans no eixo Informal (INFM) no máximo. */
+.t-hand {
+  font: 600 18px/24px var(--font-ui);
+  font-variation-settings: 'INFM' 100;
+}
+.t-hand-l {
+  font: 600 24px/30px var(--font-ui);
+  font-variation-settings: 'INFM' 100;
+}
+.t-overline { font: 400 13px/18px var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; }
 .t-reading { font: 400 17px/30px var(--font-reading); }
-.t-example { font: italic 400 14px/22px var(--font-reading); }
+.t-example { font: italic 400 15px/24px var(--font-reading); }
 
 .c-secondary { color: var(--text-secondary); }
-.c-tertiary { color: var(--text-tertiary); }
-.c-ink { color: var(--accent-ink); }
+.c-ember { color: var(--ember-text); }
 .c-success { color: var(--status-success); }

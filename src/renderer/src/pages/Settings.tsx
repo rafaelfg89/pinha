@@ -45,16 +45,17 @@ export function SettingsPage(): React.ReactNode {
 
   return (
     <div className="screen">
-      <h1 className="t-display-xl" style={{ margin: 0 }}>
-        {t('settings.title')}
-      </h1>
+      <div className="titles col" style={{ gap: 6 }}>
+        <h1 className="t-h1">{t('settings.title')}</h1>
+        <p className="t-hand c-ember">{t('settings.subtitle')}</p>
+      </div>
       <div className="settings">
         <div className="field">
           <div className="grow col">
-            <span className="t-heading-s" id="lbl-language">
+            <span className="t-body-strong" id="lbl-language">
               {t('settings.language.title')}
             </span>
-            <span className="t-body-s c-secondary">{t('settings.language.desc')}</span>
+            <span className="t-caption c-secondary">{t('settings.language.desc')}</span>
           </div>
           <div className="segmented" role="radiogroup" aria-labelledby="lbl-language">
             {LANGS.map(([v, l, lang]) => (
@@ -73,10 +74,10 @@ export function SettingsPage(): React.ReactNode {
         </div>
         <div className="field">
           <div className="grow col">
-            <span className="t-heading-s" id="lbl-translate">
+            <span className="t-body-strong" id="lbl-translate">
               {t('settings.translateTo.title')}
             </span>
-            <span className="t-body-s c-secondary">{t('settings.translateTo.desc')}</span>
+            <span className="t-caption c-secondary">{t('settings.translateTo.desc')}</span>
           </div>
           <select
             aria-labelledby="lbl-translate"
@@ -92,8 +93,8 @@ export function SettingsPage(): React.ReactNode {
         </div>
         <div className="field">
           <div className="grow col">
-            <span className="t-heading-s">{t('settings.name.title')}</span>
-            <span className="t-body-s c-secondary">{t('settings.name.desc')}</span>
+            <span className="t-body-strong">{t('settings.name.title')}</span>
+            <span className="t-caption c-secondary">{t('settings.name.desc')}</span>
           </div>
           <input
             type="text"
@@ -106,12 +107,12 @@ export function SettingsPage(): React.ReactNode {
         </div>
         <div className="field">
           <div className="grow col">
-            <span className="t-heading-s">{t('settings.theme.title')}</span>
-            <span className="t-body-s c-secondary">{t('settings.theme.desc')}</span>
+            <span className="t-body-strong">{t('settings.theme.title')}</span>
+            <span className="t-caption c-secondary">{t('settings.theme.desc')}</span>
           </div>
           <div className="segmented">
             {THEMES.map(([v, l, ic]) => (
-              <button key={v} className={form.theme === v ? 'on' : ''} onClick={() => void save({ theme: v })}>
+              <button key={v} className={form.theme === v ? 'on' : ''} aria-pressed={form.theme === v} onClick={() => void save({ theme: v })}>
                 {ic} {l}
               </button>
             ))}
@@ -119,8 +120,8 @@ export function SettingsPage(): React.ReactNode {
         </div>
         <div className="field">
           <div className="grow col">
-            <span className="t-heading-s">{t('settings.dailyGoal.title')}</span>
-            <span className="t-body-s c-secondary">{t('settings.dailyGoal.desc')}</span>
+            <span className="t-body-strong">{t('settings.dailyGoal.title')}</span>
+            <span className="t-caption c-secondary">{t('settings.dailyGoal.desc')}</span>
           </div>
           <input
             type="number"
@@ -131,11 +132,11 @@ export function SettingsPage(): React.ReactNode {
             onChange={(e) => setForm({ ...form, dailyGoalMinutes: Number(e.target.value) })}
             onBlur={() => void save({ dailyGoalMinutes: form.dailyGoalMinutes })}
           />
-          <span className="t-body-s c-secondary">{t('settings.dailyGoal.unit')}</span>
+          <span className="t-caption c-secondary">{t('settings.dailyGoal.unit')}</span>
         </div>
         <div className="field">
           <div className="grow col">
-            <span className="t-heading-s">{t('settings.yearlyGoal.title')}</span>
+            <span className="t-body-strong">{t('settings.yearlyGoal.title')}</span>
           </div>
           <input
             type="number"
@@ -146,24 +147,24 @@ export function SettingsPage(): React.ReactNode {
             onChange={(e) => setForm({ ...form, yearlyGoal: Number(e.target.value) })}
             onBlur={() => void save({ yearlyGoal: form.yearlyGoal })}
           />
-          <span className="t-body-s c-secondary">{t('settings.yearlyGoal.unit')}</span>
+          <span className="t-caption c-secondary">{t('settings.yearlyGoal.unit')}</span>
         </div>
         <div className="field">
           <div className="grow col">
-            <span className="t-heading-s">{t('settings.folder.title')}</span>
-            <span className="t-body-s c-secondary">{t('settings.folder.desc')}</span>
+            <span className="t-body-strong">{t('settings.folder.title')}</span>
+            <span className="t-caption c-secondary">{t('settings.folder.desc')}</span>
           </div>
-          <button className="btn btn-secondary" onClick={() => void importFolder()}>
+          <button className="btn btn-secondary btn-sm" onClick={() => void importFolder()}>
             <FolderOpen /> {t('settings.folder.button')}
           </button>
         </div>
         <div className="field">
           <div className="grow col">
-            <span className="t-heading-s">{t('settings.dictionary.title')}</span>
-            <span className="t-body-s c-secondary">{t('settings.dictionary.desc')}</span>
+            <span className="t-body-strong">{t('settings.dictionary.title')}</span>
+            <span className="t-caption c-secondary">{t('settings.dictionary.desc')}</span>
           </div>
           <button
-            className="btn btn-ghost"
+            className="btn btn-secondary btn-sm"
             onClick={async () => {
               await window.folio.dictionary.clearCache()
               toast({ message: t('settings.dictionary.cleared') })
@@ -174,10 +175,10 @@ export function SettingsPage(): React.ReactNode {
         </div>
         <div className="field">
           <div className="grow col">
-            <span className="t-heading-s">{t('settings.data.title')}</span>
-            <span className="t-body-s c-secondary">{t('settings.data.desc')}</span>
+            <span className="t-body-strong">{t('settings.data.title')}</span>
+            <span className="t-caption c-secondary">{t('settings.data.desc')}</span>
           </div>
-          <button className="btn btn-ghost" onClick={() => void window.folio.settings.openDataFolder()}>
+          <button className="btn btn-secondary btn-sm" onClick={() => void window.folio.settings.openDataFolder()}>
             <FolderOpen /> {t('settings.data.open')}
           </button>
         </div>

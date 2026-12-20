@@ -64,8 +64,8 @@ async function openExternalPdf(path: string): Promise<void> {
 }
 
 const COLORS = {
-  light: { bg: '#F6F3EE', fg: '#1B1A18' },
-  dark: { bg: '#141311', fg: '#F2EFEA' }
+  light: { bg: '#F6EEE3', fg: '#161513' },
+  dark: { bg: '#14221B', fg: '#F6EEE3' }
 }
 
 function applyTheme(): void {

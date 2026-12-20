@@ -5,6 +5,7 @@ import { Progress } from '../components/BookCover'
 import { useQuery } from '../lib/store'
 import { docState, duration, plural, progressOf } from '../lib/format'
 import { getIntlLocale, useI18n } from '../i18n'
+import forestArt from '../assets/illustrations/forest-books.webp'
 
 /** Nome do dia da semana no idioma do app ("Seg", "Mon", "Lun"), a partir de "YYYY-MM-DD". */
 function weekday(day: string, style: 'short' | 'long'): string {
@@ -30,26 +31,26 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
 
   const kpis = [
     {
-      icon: <Clock />,
+      icon: <Clock strokeWidth={2} />,
       label: t('stats.kpi.time'),
       value: duration(s.weekSeconds),
       sub: delta == null ? t('stats.kpi.timeFirstWeek') : t('stats.kpi.timeDelta', { delta: `${delta >= 0 ? '+' : ''}${delta}` }),
       good: delta != null && delta >= 0
     },
     {
-      icon: <BookOpen />,
+      icon: <BookOpen strokeWidth={2} />,
       label: t('stats.kpi.pages'),
       value: String(s.weekPages),
       sub: t('stats.kpi.pagesPerDay', { count: Math.round(s.weekPages / Math.max(1, todayIdx + 1)) })
     },
     {
-      icon: <Flame />,
+      icon: <Flame strokeWidth={2} />,
       label: t('stats.kpi.streak'),
       value: plural(s.streak, 'stats.kpi.streakDays'),
       sub: plural(s.bestStreak, 'stats.kpi.best')
     },
     {
-      icon: <Languages />,
+      icon: <Languages strokeWidth={2} />,
       label: t('stats.kpi.words'),
       value: String(s.wordsThisWeek),
       sub: t('stats.kpi.wordsKnown', { count: s.vocab.known })
@@ -58,41 +59,42 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
 
   return (
     <div className="screen">
-      <div className="col" style={{ gap: 4 }}>
-        <h1 className="t-display-xl" style={{ margin: 0 }}>
-          {t('stats.title')}
-        </h1>
-        <span className="t-body-m c-secondary">{t('stats.weekRange', { from: fmt(monday), to: fmt(sunday) })}</span>
+      <div className="screen-head">
+        <div className="titles">
+          <h1 className="t-h1">{t('stats.title')}</h1>
+          <span className="t-hand c-ember">{t('stats.weekRange', { from: fmt(monday), to: fmt(sunday) })}</span>
+        </div>
       </div>
 
       <div className="kpis">
         {kpis.map((k) => (
           <div key={k.label} className="card kpi">
             <div className="row" style={{ gap: 8 }}>
-              <span className="ic">{k.icon}</span>
-              <span className="t-label-m c-secondary">{k.label}</span>
+              <span className="ic" aria-hidden>
+                {k.icon}
+              </span>
+              <span className="t-label c-secondary">{k.label}</span>
             </div>
-            <span className="t-display-l">{k.value}</span>
-            <span className={`t-body-s ${k.good ? 'c-success' : 'c-secondary'}`}>{k.sub}</span>
+            <span className="t-h1">{k.value}</span>
+            <span className={`t-caption ${k.good ? 'c-success' : 'c-secondary'}`}>{k.sub}</span>
           </div>
         ))}
       </div>
 
-      <div className="home-grid">
-        <section className="card" style={{ padding: '24px 28px' }}>
-          <div className="row" style={{ marginBottom: 16 }}>
-            <span className="t-heading-m" style={{ flex: 1 }}>
+      <div className="two-col">
+        <section className="card-forest">
+          <div className="row" style={{ marginBottom: 16, flexWrap: 'wrap' }}>
+            <h2 className="t-h2" style={{ flex: 1 }}>
               {t('stats.chart.title')}
+            </h2>
+            <span className="legend">
+              <i style={{ background: 'var(--ember)' }} /> {t('stats.chart.today')}
             </span>
             <span className="legend">
-              <i style={{ background: 'var(--accent-primary)' }} /> {t('stats.chart.today')}
+              <i style={{ background: 'var(--paper-sage)' }} /> {t('stats.chart.previous')}
             </span>
             <span className="legend">
-              <i style={{ background: 'var(--bg-inverse)' }} /> {t('stats.chart.previous')}
-            </span>
-            <span className="legend">
-              <i style={{ height: 2, width: 14, background: 'var(--text-tertiary)' }} />{' '}
-              {t('stats.chart.goal', { minutes: s.dailyGoalMinutes })}
+              <i style={{ height: 2, width: 14, background: 'currentColor' }} /> {t('stats.chart.goal', { minutes: s.dailyGoalMinutes })}
             </span>
           </div>
           <div className="chart">
@@ -101,15 +103,13 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
               const h = (d.seconds / max) * 192
               return (
                 <div key={d.day} className="col">
-                  {d.seconds > 0 && (
-                    <span className={`t-label-m ${i === todayIdx ? 'c-ink' : 'c-secondary'}`}>{Math.round(d.seconds / 60)}</span>
-                  )}
+                  {d.seconds > 0 && <span className="t-label">{Math.round(d.seconds / 60)}</span>}
                   <div
-                    className={`b ${i === todayIdx ? 'today' : ''} ${!d.seconds ? 'zero' : ''}`}
+                    className={`b ${i === todayIdx ? 'today' : ''} ${!d.seconds && i !== todayIdx ? 'zero' : ''}`}
                     style={{ height: Math.max(4, h) }}
                     title={t('stats.chart.barTitle', { day: weekday(d.day, 'long'), time: duration(d.seconds), count: d.pages })}
                   />
-                  <span className={`t-label-m ${i === todayIdx ? '' : 'c-tertiary'}`} style={{ position: 'absolute', bottom: 0 }}>
+                  <span className="t-label" style={{ position: 'absolute', bottom: 0, fontWeight: i === todayIdx ? 700 : 500 }}>
                     {weekday(d.day, 'short')}
                   </span>
                 </div>
@@ -118,82 +118,76 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
           </div>
         </section>
 
-        <section className="card" style={{ padding: '24px 28px' }}>
+        <section className="card">
           <div className="row" style={{ marginBottom: 16 }}>
-            <span className="t-heading-m" style={{ flex: 1 }}>
+            <h2 className="t-h2" style={{ flex: 1 }}>
               {t('stats.year.title', { year: new Date().getFullYear() })}
-            </span>
-            <Target size={18} color="var(--accent-ink)" />
+            </h2>
+            <Target size={22} color="var(--ember)" aria-hidden />
           </div>
-          <div className="row" style={{ alignItems: 'flex-end', gap: 20 }}>
-            <div
-              className="big-goal"
-              role="img"
-              aria-label={t('stats.year.label', { done: s.finishedThisYear, goal: s.yearlyGoal })}
-            >
+          <div className="row" style={{ alignItems: 'flex-end', gap: 20, flexWrap: 'wrap' }}>
+            <div className="big-goal" role="img" aria-label={t('stats.year.label', { done: s.finishedThisYear, goal: s.yearlyGoal })}>
               {Array.from({ length: Math.min(30, s.yearlyGoal) }, (_, i) => (
                 <span key={i} className={i < s.finishedThisYear ? 'on' : ''} />
               ))}
             </div>
             <div className="col" style={{ gap: 6 }}>
               <div className="row" style={{ gap: 8, alignItems: 'baseline' }}>
-                <span className="t-display-l">{s.finishedThisYear}</span>
-                <span className="t-body-m c-secondary">{t('stats.year.books', { goal: s.yearlyGoal })}</span>
+                <span className="t-display">{s.finishedThisYear}</span>
+                <span className="t-body c-secondary">{t('stats.year.books', { goal: s.yearlyGoal })}</span>
               </div>
-              <span className="t-body-s c-secondary">{t('stats.year.hint')}</span>
+              <span className="t-caption c-secondary">{t('stats.year.hint')}</span>
             </div>
           </div>
         </section>
       </div>
 
-      <div className="home-grid">
-        <section className="card" style={{ padding: '24px 28px' }}>
-          <div className="t-heading-m" style={{ marginBottom: 16 }}>
+      <div className="two-col">
+        <section className="card">
+          <h2 className="t-h2" style={{ marginBottom: 12 }}>
             {t('stats.reading.title')}
-          </div>
-          <div className="col" style={{ gap: 12 }}>
+          </h2>
+          <div className="col" style={{ gap: 4 }}>
             {reading.length ? (
               reading.map((d) => {
                 const sec = s.perBook.find((b) => b.documentId === d.id)?.seconds ?? 0
                 return (
-                  <button key={d.id} className="row" style={{ gap: 16, textAlign: 'left' }} onClick={() => openBook(d.id)}>
-                    <span className="t-label-m" style={{ width: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {d.title}
+                  <button key={d.id} className="book-row" onClick={() => openBook(d.id)}>
+                    <span className="col" style={{ minWidth: 0 }}>
+                      <span className="t-label ellipsis">{d.title}</span>
+                      <span className="t-caption c-secondary ellipsis">
+                        {t('shell.pageOf', { page: d.position?.page ?? 1, total: d.pageCount ?? '?' })} ·{' '}
+                        {sec ? t('stats.reading.thisWeek', { time: duration(sec) }) : t('stats.reading.noneThisWeek')}
+                      </span>
                     </span>
-                    <Progress value={progressOf(d)} width={200} />
-                    <span className="t-label-m c-ink" style={{ width: 40 }}>
-                      {Math.round(progressOf(d) * 100)}%
-                    </span>
-                    <span className="spacer" />
-                    <span className="t-body-s c-tertiary">
-                      {d.position?.page}/{d.pageCount} · {sec ? t('stats.reading.thisWeek', { time: duration(sec) }) : t('stats.reading.noneThisWeek')}
-                    </span>
+                    <Progress value={progressOf(d)} width="100%" />
+                    <span className="t-label c-ember">{Math.round(progressOf(d) * 100)}%</span>
                   </button>
                 )
               })
             ) : (
-              <span className="t-body-s c-secondary">{t('stats.reading.empty')}</span>
+              <span className="t-body c-secondary">{t('stats.reading.empty')}</span>
             )}
           </div>
         </section>
 
-        <section className="card" style={{ padding: '24px 28px' }}>
-          <div className="t-heading-m" style={{ marginBottom: 16 }}>
+        <section className="card">
+          <h2 className="t-h2" style={{ marginBottom: 16 }}>
             {t('stats.vocab.title')}
-          </div>
+          </h2>
           {vocabTotal ? (
             <div className="col" style={{ gap: 14 }}>
-              <div className="stack">
-                <div style={{ flex: s.vocab.new || 0.0001, background: 'var(--accent-primary)' }} />
-                <div style={{ flex: s.vocab.learning || 0.0001, background: 'var(--accent-ink)' }} />
+              <div className="stack" aria-hidden>
+                <div style={{ flex: s.vocab.new || 0.0001, background: 'var(--paper-butter)' }} />
+                <div style={{ flex: s.vocab.learning || 0.0001, background: 'var(--ember)' }} />
                 <div style={{ flex: s.vocab.known || 0.0001, background: 'var(--status-success)' }} />
               </div>
-              <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
+              <div className="row" style={{ gap: 14, flexWrap: 'wrap' }}>
                 <span className="legend">
-                  <i style={{ background: 'var(--accent-primary)' }} /> {t('stats.vocab.new', { count: s.vocab.new })}
+                  <i style={{ background: 'var(--paper-butter)' }} /> {t('stats.vocab.new', { count: s.vocab.new })}
                 </span>
                 <span className="legend">
-                  <i style={{ background: 'var(--accent-ink)' }} /> {t('stats.vocab.learning', { count: s.vocab.learning })}
+                  <i style={{ background: 'var(--ember)' }} /> {t('stats.vocab.learning', { count: s.vocab.learning })}
                 </span>
                 <span className="legend">
                   <i style={{ background: 'var(--status-success)' }} /> {t('stats.vocab.known', { count: s.vocab.known })}
@@ -201,7 +195,10 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
               </div>
             </div>
           ) : (
-            <span className="t-body-s c-secondary">{t('stats.vocab.empty')}</span>
+            <div className="row" style={{ alignItems: 'center', gap: 16 }}>
+              <img className="art" src={forestArt} alt="" width={96} height={96} />
+              <span className="t-body c-secondary">{t('stats.vocab.empty')}</span>
+            </div>
           )}
         </section>
       </div>

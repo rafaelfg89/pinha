@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Check, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useI18n } from './i18n'
 
 export type SavedTab = 'words' | 'pages' | 'quotes'
@@ -87,10 +87,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
       <div className="toast-wrap" aria-live="polite">
         {toasts.map((t) => (
           <div className="toast" key={t.id} role="status">
-            <span className="ok">
-              <Check strokeWidth={2.5} />
-            </span>
-            <span>{t.message}</span>
+            <span className="message">{t.message}</span>
             {t.action && (
               <button
                 className="action"

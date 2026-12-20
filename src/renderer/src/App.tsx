@@ -70,13 +70,15 @@ function Shell(): React.ReactNode {
         <span>Pinha Book</span>
         {currentDoc && (
           <>
-            <span className="dot">—</span>
+            <span className="sep" aria-hidden>
+              —
+            </span>
             <span>{currentDoc.title}</span>
           </>
         )}
       </header>
       <div className="shell">
-        <Sidebar userName={settings?.userName ?? ''} />
+        <Sidebar />
         <main className="main">
           {route.name === 'home' && <Home docs={docs} userName={settings?.userName ?? ''} />}
           {route.name === 'library' && <LibraryPage docs={docs} />}
@@ -89,9 +91,9 @@ function Shell(): React.ReactNode {
       {dragging && (
         <div className="drop-overlay">
           <div>
-            <FolderPlus size={32} color="var(--accent-ink)" />
-            <p className="t-heading-m">{t('shell.drop.title')}</p>
-            <p className="t-body-s c-secondary">{t('shell.drop.desc')}</p>
+            <FolderPlus size={32} color="var(--ember)" />
+            <p className="t-h2">{t('shell.drop.title')}</p>
+            <p className="t-body c-secondary">{t('shell.drop.desc')}</p>
           </div>
         </div>
       )}

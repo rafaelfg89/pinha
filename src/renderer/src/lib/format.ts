@@ -51,24 +51,29 @@ const POS = ['noun', 'verb', 'adjective', 'adverb', 'pronoun', 'preposition', 'c
 /** Classe gramatical no idioma do app. */
 export const posLabel = (p: string): string => (POS.includes(p) ? t('pos.' + p) : p)
 
-/** Gradiente estável por livro, para capas geradas. */
-const PALETTE = [
-  ['#2D4F49', '#1B302C'],
-  ['#C47A68', '#9E5848'],
-  ['#24456E', '#152B47'],
-  ['#2B2826', '#141210'],
-  ['#C9973B', '#A57421'],
-  ['#7A2F33', '#561E22'],
-  ['#2F6E8C', '#1D4D66'],
-  ['#5B6B3A', '#3E4A26'],
-  ['#4A2335', '#2E1421'],
-  ['#5A4A7A', '#3C3055']
+/**
+ * Papel da capa gerada (Figma › v2/Capa): cor da paleta escolhida pelo id do livro, sempre a mesma.
+ * As cores são fixas nos dois temas, porque a capa é um objeto de papel.
+ */
+export interface CoverPaper {
+  background: string
+  ink: string
+  bordered?: boolean
+}
+const COVER_PAPERS: CoverPaper[] = [
+  { background: '#161513', ink: '#E25A10' }, // tinta
+  { background: '#9AAE8E', ink: '#161513' }, // sálvia
+  { background: '#F4B3B6', ink: '#161513' }, // rosa
+  { background: '#FFFCF6', ink: '#161513', bordered: true }, // creme
+  { background: '#E25A10', ink: '#161513' }, // brasa
+  { background: '#223D31', ink: '#F6EEE3' }, // floresta
+  { background: '#F3C969', ink: '#161513' }, // manteiga
+  { background: '#7A3B1E', ink: '#F6EEE3' } // pinhão
 ]
-export function coverGradient(seed: string): string {
+export function coverPaper(seed: string): CoverPaper {
   let h = 0
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0
-  const [a, b] = PALETTE[h % PALETTE.length]
-  return `linear-gradient(160deg, ${a}, ${b})`
+  return COVER_PAPERS[h % COVER_PAPERS.length]
 }
 
 /** Número + palavra no plural certo do idioma. A chave precisa ter as formas _one e _other. */

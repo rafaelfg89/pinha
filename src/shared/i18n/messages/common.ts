@@ -37,6 +37,7 @@ const pt = {
 
   // Ajustes
   'settings.title': 'Ajustes',
+  'settings.subtitle': 'deixe o Pinha Book do seu jeito',
   'settings.name.title': 'Seu nome',
   'settings.name.desc': 'Usado na saudação da tela inicial.',
   'settings.name.placeholder': 'Como quer ser chamado?',
@@ -100,6 +101,7 @@ export const common: Catalog<typeof pt> = {
     'pos.numeral': 'numeral',
     'pos.exclamation': 'exclamation',
     'settings.title': 'Settings',
+    'settings.subtitle': 'make Pinha Book your own',
     'settings.name.title': 'Your name',
     'settings.name.desc': 'Used in the greeting on the home screen.',
     'settings.name.placeholder': 'What should we call you?',
@@ -160,6 +162,7 @@ export const common: Catalog<typeof pt> = {
     'pos.numeral': 'numeral',
     'pos.exclamation': 'exclamación',
     'settings.title': 'Ajustes',
+    'settings.subtitle': 'deja Pinha Book a tu manera',
     'settings.name.title': 'Tu nombre',
     'settings.name.desc': 'Se usa en el saludo de la pantalla de inicio.',
     'settings.name.placeholder': '¿Cómo quieres que te llamemos?',

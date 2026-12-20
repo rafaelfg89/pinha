@@ -12,7 +12,7 @@ const outDir = join(root, 'build', 'appx')
 const listingDir = join(root, 'docs', 'loja', 'imagens')
 
 // Cor do fundo do ícone (creme). Também vai para appx.backgroundColor no package.json.
-export const BACKGROUND = '#FBF8F2'
+export const BACKGROUND = '#F6EEE3'
 
 const tile = 'data:image/png;base64,' + readFileSync(join(root, 'build', 'icon.png')).toString('base64')
 const art = 'data:image/svg+xml;base64,' + readFileSync(join(root, 'brand', 'pinha-book-logo.svg')).toString('base64')

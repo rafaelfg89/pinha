@@ -134,7 +134,7 @@ if (rect) {
   const popText = await win.textContent('.popover')
   check('popover com IPA/significado', /\/.+\//.test(popText) || popText.includes('Significado'), '')
   check('tradução PT', !/Sem tradução|Sem conexão/.test(popText), '')
-  await win.click('.popover .btn-primary:has-text("Salvar palavra")')
+  await win.click('.popover .btn-primary:has-text("Guardar palavra")')
   await win.waitForTimeout(600)
   const vocab = await win.evaluate(() => window.folio.vocab.list())
   check('palavra salva com página', vocab.length === 1 && vocab[0].occurrences[0]?.page > 0, vocab[0]?.term)

@@ -58,7 +58,7 @@
       "publisherDisplayName": "Studio Araucaria",
       "applicationId": "PinhaBook",
       "displayName": "Pinha Book",
-      "backgroundColor": "#FBF8F2",
+      "backgroundColor": "#F6EEE3",
       "languages": [
         "pt-BR",
         "en-US",
@@ -67,12 +67,18 @@
       "artifactName": "Pinha-Book-${version}-store.${ext}",
       "minVersion": "10.0.17763.0",
       "maxVersionTested": "10.0.26100.0"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "build/licenses",
+        "to": "licenses"
+      }
+    ]
   },
   "devDependencies": {
     "@fontsource-variable/fraunces": "^5.3.2",
-    "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/literata": "^5.3.1",
+    "@fontsource-variable/shantell-sans": "^5.3.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
