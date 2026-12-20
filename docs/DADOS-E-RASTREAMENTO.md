@@ -1,6 +1,6 @@
 # Analytics próprio — sem terceiros
 
-_Decisão de 20/12/2026: nada de PostHog, Segment, RevenueCat ou SDKs de analytics. Tudo roda no servidor do Pinha Book, com um backoffice próprio. Telas no Figma, página **08 · Backoffice**._
+_Decisão de 20/12/2026: nada de PostHog, Segment, RevenueCat ou SDKs de analytics. Tudo roda no servidor do Pinha Book, com um backoffice próprio. Telas no Figma, página **08 · Backoffice**. Implementado em [`api/`](../api/README.md) e [`backoffice/`](../backoffice/README.md)._
 
 ## 1. Princípio
 
@@ -23,10 +23,14 @@ Título, autor, nome de arquivo, texto do livro, palavras consultadas ou salvas,
 - **Opt-in** na primeira abertura (tela M02 no Figma), com "Permitir" e "Agora não" com o mesmo peso.
 - Pode ser mudado em Ajustes › Privacidade. Desligar apaga a fila local e envia um último evento `analytics_consent_set{granted:false}`, sem identificador.
 - Sem consentimento: nenhum evento é enviado. Erros graves também não.
+- **Apagar meus dados de uso:** quem não tem conta pede pelo app (`POST /v1/events/forget` com o próprio `anon_id`); quem tem conta, pela exclusão ou exportação da conta.
+- **Eventos do servidor** (`sync_completed`) só saem se a conta tiver registrado consentimento (`POST /v1/me/analytics-consent`). Sem registro, a resposta é não.
 
 ## 4. Lista fechada de eventos
 
-Arquivo único compartilhado entre app e servidor (`shared/analytics-events.ts`). Mudou a lista, muda a versão do esquema.
+Arquivo único: [`api/src/analytics/events.ts`](../api/src/analytics/events.ts), dado puro (sem biblioteca) para os apps copiarem e validarem antes de enfileirar. Mudou a lista, sobe `EVENT_SCHEMA_VERSION` e este documento muda junto.
+
+**Não existe campo de texto livre em evento nenhum.** Todo valor é uma lista fechada, um número com faixa ou sim/não. O servidor descarta propriedade fora da lista e recusa valor fora do formato; o recusado vira só uma contagem por motivo (`analytics_rejection`), nunca o conteúdo.
 
 | Evento | Propriedades permitidas |
 |---|---|
@@ -44,41 +48,34 @@ Arquivo único compartilhado entre app e servidor (`shared/analytics-events.ts`)
 | `signup_completed` / `login_completed` / `logout` | `method` |
 | `paywall_viewed` | `trigger` |
 | `checkout_started` | `period`, `store` |
-| `sync_completed` | `changes`, `conflicts`, `duration_ms` (servidor) |
-| `*_failed` | `error_code` |
+| `sync_completed` | `changes`, `conflicts`, `duration_ms` (só o servidor emite) |
+| `book_open_failed`, `import_failed`, `sync_failed`, `upload_failed`, `login_failed`, `purchase_failed`, `lookup_failed` | `error_code` (lista fechada: `drm_protected`, `unsupported_format`, `corrupt_file`, `too_large`, `network`, `timeout`, `server_error`, `quota_exceeded`, `not_found`, `permission_denied`, `auth_cancelled`, `auth_failed`, `payment_cancelled`, `payment_failed`, `conflict`, `unknown`) |
+
+As faixas (`pages_bucket`, `size_bucket`, `progress_bucket`), as telas de `screen_viewed` e os valores de cada propriedade estão no arquivo, e aparecem na tela B06.
 
 **Campos de todo evento:**
 - `event_id` (UUIDv7)
 - `anon_id`: UUID aleatório por instalação
-- `user_id`: só com login
+- `user_id`: só com login — preenchido pelo servidor a partir da sessão, nunca pelo corpo do lote
 - `platform`, `app_version`, `ts`
 
 ## 5. Modelo de dados (Postgres)
 
-```sql
-create table events (
-  event_id     uuid primary key,          -- gerado no app (idempotente: reenvio não duplica)
-  ts           timestamptz not null,      -- hora no aparelho
-  received_at  timestamptz not null default now(),
-  anon_id      uuid not null,
-  user_id      uuid,                       -- preenchido após login
-  platform     text not null,              -- windows | android | ios
-  app_version  text not null,
-  name         text not null,
-  props        jsonb not null default '{}'
-) partition by range (ts);                   -- uma partição por mês
+O schema completo está em [`api/src/db/schema.ts`](../api/src/db/schema.ts). Para o analytics:
 
-create table daily_metrics (                 -- agregados que ficam depois da retenção
-  day date, platform text, metric text, value numeric,
-  primary key (day, platform, metric)
-);
+| Tabela | O que guarda |
+|---|---|
+| `events` | `event_id` (gerado no app; reenvio não duplica), `ts` (hora do aparelho), `received_at`, `anon_id`, `user_id`, `platform`, `app_version`, `name`, `props`, `schema_version`. **Particionada por mês**; chave `(event_id, ts)` |
+| `daily_metrics` | `(day, platform, metric) → value`: o que fica depois da retenção, sem ninguém dentro |
+| `identities` | `anon_id → user_id`, ligada no login, só com consentimento |
+| `analytics_consent` | o histórico de consentimento de quem tem conta |
+| `analytics_rejection` | `(day, reason, event_name) → count`: eventos recusados, sem o conteúdo |
+| `admin_audit` | `at`, administrador, `action`, alvo (pseudônimo), IP, detalhe sem dado pessoal |
+| `privacy_request` | pedidos de exportação e exclusão atendidos (app, backoffice ou retenção), pelo pseudônimo |
 
-create table identities (anon_id uuid primary key, user_id uuid not null, linked_at timestamptz not null);
-create table admin_audit (id uuid primary key, at timestamptz not null, admin text not null, action text not null, target text);
-```
-
-- **Retenção:** eventos brutos por **12 meses**. Um job diário calcula `daily_metrics` e apaga as partições antigas.
-- **Exclusão:** apaga `events`, `identities` e a conta do usuário. Fica registrada em `admin_audit`.
+- **Retenção:** eventos brutos por **12 meses**. O laço de hora em hora recalcula `daily_metrics` dos últimos três dias (evento chega atrasado da fila offline) e apaga a partição do mês inteiro depois de 12 meses — antes, garante o agregado dela.
+- **Relógio:** evento mais de 10 minutos no futuro ou mais de 8 dias no passado é recusado (a fila do app guarda 7 dias).
+- **Exclusão:** apaga `events` (da conta e das instalações ligadas), `identities` e a conta. Fica registrada em `privacy_request`; se foi pelo backoffice, também em `admin_audit`, com o motivo.
 
 ## 6. Envio no app
 
@@ -94,16 +91,16 @@ Seis telas, já no Figma, na página **08 · Backoffice**:
 |---|---|
 | **Visão geral** | leitores ativos, retomadas certas, palavras por leitor, assinantes, funil de ativação, formatos abertos, recursos mais usados |
 | **Retenção e funis** | coortes semanais, funil da assinatura, retenção de quem usa o dicionário |
-| **Usuários** | lista por pseudônimo, linha do tempo de eventos, exportar e excluir. Sem e-mail e sem conteúdo de leitura |
+| **Usuários** | lista por pseudônimo (`L-XXXXXX`), linha do tempo de eventos, exportar e excluir. Sem e-mail e sem conteúdo de leitura. Abrir, exportar e excluir: só administrador, e sempre auditado |
 | **Saúde do app** | falhas ao abrir livro, erros de sync, versões em uso |
 | **Assinaturas** | assinantes por loja, receita recorrente, motivos de cancelamento |
 | **Privacidade e dados** | lista fechada, pedidos LGPD, registro de auditoria |
 
-**Stack sugerida (simples, a mesma do desktop):**
-- React + Vite para a interface, servida pela própria API (Node + Fastify).
-- Consultas SQL diretas nas views.
-- Login de administrador com e-mail e chave de acesso (passkey).
-- Toda ação sensível (abrir o detalhe de um usuário, exportar, excluir) vai para `admin_audit`.
+**Como ficou (as mesmas ferramentas do Bardofolk):**
+- React 19 + Vite, site estático próprio (`backoffice/`), lendo só `/v1/admin/*` da API (Fastify).
+- Consultas SQL diretas (`api/src/modules/metrics.ts`).
+- Login de administrador **com Google e lista fechada** (`admin_account`), sessão de 8 horas sem renovação. Papéis: `admin` (abre, exporta, exclui) e `analista` (só números agregados). A passkey ficou para depois: cabe no mesmo ponto sem mexer nas telas.
+- Toda ação sensível (entrar, abrir o detalhe de um usuário, exportar, excluir, mudar a equipe) vai para `admin_audit`.
 
 ## 8. Onde roda (decisão pendente)
 

@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
+    "target": "es2023",
+    "lib": ["ES2023"],
+    /* `vite/client` junto porque os testes alcançam módulos do app, que leem
+       `import.meta.env` — sem ele o Node não conhece essa propriedade. */
+    "types": ["node", "vite/client"],
+    "skipLibCheck": true,
+
+    /* Bundler mode */
+    "module": "nodenext",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+
+    /* Linting */
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  /*
+    Os testes entram aqui, e não no `tsconfig.app.json`: rodam no Node, com
+    `node --test`, e precisam dos tipos de `node:test`. Postos do lado do
+    app, esses tipos vazariam para o código do navegador — e aí `process` e
+    `Buffer` passariam a existir em arquivos que o navegador não tem.
+  */
+  "include": ["vite.config.ts", "src/**/*.test.ts"]
+}
