@@ -2,9 +2,10 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { ChevronLeft, ChevronRight, List, Minus, Plus, RotateCcw, Type as TypeIcon } from 'lucide-react-native'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native'
+import { AccessibilityInfo, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Button } from '@/components/Button'
+import { useDialog } from '@/components/Dialog'
 import { IconButton } from '@/components/IconButton'
 import { StateView } from '@/components/StateView'
 import { useToast } from '@/components/Toast'
@@ -118,6 +119,22 @@ export default function ReaderScreen() {
     [t],
   )
 
+  const dialog = useDialog()
+  // Um link dentro do livro. O livro não é confiável: mostra para onde vai e só abre se a pessoa quiser.
+  const openLink = useCallback(
+    async (href: string) => {
+      const host = new URL(href).hostname
+      const open = await dialog.confirm({
+        title: t('reader.link.title'),
+        message: t('reader.link.text', { host }),
+        confirm: t('reader.link.open'),
+        cancel: t('reader.link.stay'),
+      })
+      if (open) await Linking.openURL(href).catch(() => undefined)
+    },
+    [dialog, t],
+  )
+
   const onEvent = useCallback(
     (e: ReaderEvent) => {
       switch (e.type) {
@@ -176,9 +193,12 @@ export default function ReaderScreen() {
           if (e.fatal) setStatus('error')
           else console.warn('[leitor]', e.message)
           break
+        case 'link':
+          void openLink(e.href)
+          break
       }
     },
-    [startPos, session, flushSave, book, resumedText, at],
+    [startPos, session, flushSave, book, resumedText, at, openLink],
   )
 
   useEffect(() => {

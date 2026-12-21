@@ -136,7 +136,13 @@ export async function rotateSession(
 
     const pair = await openSession(tx, {
       accountId: session.accountId,
-      deviceId: input.deviceId ?? session.deviceId,
+      /*
+        O aparelho é o da sessão, nunca o que vem no pedido. Se a troca
+        aceitasse outro deviceId, quem roubou o token passaria a outro
+        "aparelho", e a revogação por reuso, que corta por aparelho, deixaria
+        o ladrão de fora e derrubaria só o dono.
+      */
+      deviceId: session.deviceId,
       platform: input.platform ?? session.platform ?? undefined,
       appVersion: input.appVersion ?? session.appVersion ?? undefined,
     })

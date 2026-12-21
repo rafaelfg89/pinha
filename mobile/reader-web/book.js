@@ -73,6 +73,11 @@ on('open', async ({ file, locator, settings: s }) => {
     doc.addEventListener('click', e => onBookClick(doc, e))
     keyNav(doc, () => view.goRight(), () => view.goLeft())
   })
+  // Link para fora do livro: o leitor não sai do lugar; o app pergunta se abre no navegador.
+  view.addEventListener('external-link', e => {
+    e.preventDefault()
+    post({ type: 'link', href: String(e.detail.href) })
+  })
   view.addEventListener('relocate', ({ detail: d }) => {
     last = d
     const fixed = view.isFixedLayout

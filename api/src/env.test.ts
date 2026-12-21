@@ -99,6 +99,22 @@ describe('env: travas da partida', () => {
     assert.equal(boot({ NODE_ENV: 'development', ASAAS_API_KEY: '$aact_hmlg_exemplo', ASAAS_ENVIRONMENT: 'sandbox' }).code, 0)
   })
 
+  it('em produção, só o Asaas de produção (com o Sandbox, cartão de teste liberaria a Pinha Cloud)', () => {
+    const live = { ...PRODUCTION, ASAAS_WEBHOOK_TOKEN: 'w'.repeat(32), ACCOUNT_URL: 'https://site.example.com/conta' }
+    const cases: Record<string, string>[] = [
+      { ASAAS_API_KEY: '$aact_hmlg_exemplo', ASAAS_ENVIRONMENT: 'sandbox' },
+      { ASAAS_API_KEY: '$aact_hmlg_exemplo' },
+      { ASAAS_API_KEY: 'chave-sem-prefixo-123', ASAAS_ENVIRONMENT: 'production' },
+    ]
+    for (const vars of cases) {
+      const r = boot({ ...live, ...vars })
+      assert.notEqual(r.code, 0, JSON.stringify(vars))
+      assert.match(r.stderr, /ASAAS_ENVIRONMENT/)
+    }
+    const ok = boot({ ...live, ASAAS_API_KEY: '$aact_prod_exemplo', ASAAS_ENVIRONMENT: 'production' })
+    assert.equal(ok.code, 0, ok.stderr)
+  })
+
   it('não sobe com a entrada de dev do site nem com o Asaas de mentira numa API publicada', () => {
     const publicApi = { NODE_ENV: 'development', PUBLIC_API_URL: 'https://api.example.com' }
     assert.match(boot({ ...publicApi, WEB_DEV_LOGIN: 'true' }).stderr, /WEB_DEV_LOGIN/)

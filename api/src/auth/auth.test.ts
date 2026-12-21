@@ -140,6 +140,21 @@ describe('sessão', () => {
     assert.ok(live.every((s) => s.revokedAt !== null), 'nenhuma sessão do aparelho sobrou')
   })
 
+  it('trocar o deviceId no refresh não tira o ladrão da revogação por reuso', async () => {
+    const first = await signIn(db, await verifyGoogle(await googleToken({ sub: `g-thief-${mark}` })), { device: device('own') })
+    trackAccount(first.account.id)
+
+    // Quem roubou o token troca dizendo ser outro aparelho...
+    const stolen = await rotateSession(db, { refreshToken: first.refreshToken, deviceId: 'thief-device-0001' })
+    // ...e o dono, sem saber, usa o token velho: reuso.
+    await rejects(rotateSession(db, { refreshToken: first.refreshToken }), 'REFRESH_TOKEN_REUSED')
+    await rejects(rotateSession(db, { refreshToken: stolen.refreshToken }), 'REFRESH_TOKEN_REVOKED')
+
+    const rows = await db.select().from(deviceSession).where(eq(deviceSession.accountId, first.account.id))
+    assert.ok(rows.every((s) => s.revokedAt !== null), 'a sessão do ladrão também caiu')
+    assert.ok(rows.every((s) => s.deviceId === rows[0]!.deviceId), 'o refresh não muda o aparelho da sessão')
+  })
+
   it('só o hash do refresh vai para o banco', async () => {
     const result = await signIn(db, await verifyGoogle(await googleToken({ sub: `g-hash-${mark}` })), { device: device('h') })
     trackAccount(result.account.id)
