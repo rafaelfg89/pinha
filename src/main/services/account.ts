@@ -24,6 +24,8 @@ interface ServerAccount {
   email: string | null
   providers: SignInProvider[]
   createdAt: string
+  /** Versão dos termos que a conta já aceitou, em qualquer aparelho. */
+  termsVersion?: string | null
   cloud?: { mode: 'full' | 'read_only' | 'none' }
 }
 interface TokenPair {
@@ -55,7 +57,7 @@ export function accountState(): AccountState {
 
 const changed = (): void => notify(accountState())
 
-type Acceptances = Record<string, { version: string; acceptedAt: number }>
+type Acceptances = Record<string, { version: string; acceptedAt: number; synced?: boolean }>
 
 function readAcceptances(): Acceptances {
   try {
@@ -63,6 +65,24 @@ function readAcceptances(): Acceptances {
   } catch {
     return {}
   }
+}
+
+function saveAcceptance(accountId: string, acceptance: Acceptances[string]): void {
+  setRaw(TERMS_KEY, JSON.stringify({ ...readAcceptances(), [accountId]: acceptance }))
+}
+
+/** Aceito em outro aparelho vale aqui também. */
+function adoptServerTerms(a: ServerAccount): void {
+  if (a.termsVersion && a.termsVersion >= TERMS_VERSION) saveAcceptance(a.id, { version: TERMS_VERSION, acceptedAt: Date.now(), synced: true })
+}
+
+/** Leva o aceite ao servidor, se ainda não foi (o app pode ter ficado sem internet no meio). */
+export async function syncTerms(token: string): Promise<void> {
+  const id = account?.id
+  const acceptance = id ? readAcceptances()[id] : undefined
+  if (!id || !acceptance || acceptance.synced) return
+  await request('POST', '/v1/me/terms', { token, body: { version: acceptance.version } })
+  saveAcceptance(id, { ...acceptance, synced: true })
 }
 
 function toInfo(a: ServerAccount): AccountInfo {
@@ -116,6 +136,7 @@ async function refreshAccount(): Promise<void> {
   try {
     const me = await request<ServerAccount>('GET', '/v1/me', { token })
     if (!account || me?.id !== account.id) return
+    adoptServerTerms(me)
     account = toInfo(me)
     setRaw(ACCOUNT_KEY, JSON.stringify(account))
     changed()
@@ -202,6 +223,7 @@ export async function signIn(provider: SignInProvider): Promise<SignInResult> {
       return { ok: false, reason: 'cancelled' }
     }
     storeTokens(session)
+    adoptServerTerms(session.account)
     account = toInfo(session.account)
     createdNow = session.newAccount
     setRaw(ACCOUNT_KEY, JSON.stringify(account))
@@ -311,7 +333,7 @@ function browserPage(ok: boolean): string {
 
 export function acceptTerms(): AccountState {
   if (account) {
-    setRaw(TERMS_KEY, JSON.stringify({ ...readAcceptances(), [account.id]: { version: TERMS_VERSION, acceptedAt: Date.now() } }))
+    saveAcceptance(account.id, { version: TERMS_VERSION, acceptedAt: Date.now() })
     createdNow = false
     changed()
   }

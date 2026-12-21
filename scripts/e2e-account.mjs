@@ -31,6 +31,8 @@ const server = {
   refresh: null,
   account: null,
   down: false,
+  /** Recusa o próximo lote de eventos como malformado (422, como a API). */
+  refuseBatch: false,
   /** A próxima entrada cria a conta? */
   nextIsNew: true
 }
@@ -48,7 +50,7 @@ const api = createServer(async (req, res) => {
   if (route === 'POST /v1/auth/google/desktop') {
     const pkce = createHash('sha256').update(body.codeVerifier).digest('base64url')
     if (body.code !== 'good-code' || pkce !== server.challenge) return send(401, { error: { code: 'INVALID_TOKEN' } })
-    server.account ??= { id: randomUUID(), email: 'leitora@example.com', providers: ['google'], createdAt: '2026-12-01T12:00:00.000Z', cloud: { mode: 'none' } }
+    server.account ??= { id: randomUUID(), email: 'leitora@example.com', providers: ['google'], createdAt: '2026-12-01T12:00:00.000Z', termsVersion: null, cloud: { mode: 'none' } }
     return send(200, { data: { ...pair(), account: server.account, newAccount: server.nextIsNew } })
   }
   if (route === 'POST /v1/auth/refresh') {
@@ -57,6 +59,10 @@ const api = createServer(async (req, res) => {
   }
   if (route === 'POST /v1/auth/logout') return res.writeHead(204).end()
   if (route === 'POST /v1/me/analytics-consent') return res.writeHead(204).end()
+  if (route === 'POST /v1/me/terms') {
+    server.account.termsVersion = body.version
+    return res.writeHead(204).end()
+  }
   if (route === 'GET /v1/me') return send(200, { data: server.account })
   if (route === 'GET /v1/me/export') return send(200, { data: { account: server.account, usageEvents: server.events } })
   if (route === 'DELETE /v1/me') {
@@ -64,6 +70,10 @@ const api = createServer(async (req, res) => {
     return send(200, { data: { deleted: true, appleRevoked: false } })
   }
   if (route === 'POST /v1/events') {
+    if (server.refuseBatch) {
+      server.refuseBatch = false
+      return send(422, { error: { code: 'VALIDATION_ERROR' } })
+    }
     server.events.push(...body.events)
     return send(200, { data: { accepted: body.events.length, duplicates: 0, rejected: 0 } })
   }
@@ -215,6 +225,7 @@ const profile = server.events.find((e) => e.name === 'reading_profile_updated')
 check('envia média e quantidade de livros', profile?.props.books_total === 1 && 'avg_minutes_active_day' in profile.props, JSON.stringify(profile?.props))
 const consent = called('POST /v1/me/analytics-consent').at(-1)
 check('o aceite fica registrado na conta', consent?.body.granted === true)
+check('o aceite dos termos chega ao servidor, com a versão', called('POST /v1/me/terms').length === 1 && server.account.termsVersion === '2026-12-21')
 const batch = called('POST /v1/events').at(-1)
 check('lote no formato da API', batch.body.platform === 'windows' && /^[0-9a-f-]{36}$/.test(batch.body.anonId) && !!batch.token)
 check('só eventos da lista fechada', server.events.every((e) => ['book_reading_updated', 'reading_profile_updated', 'app_opened', 'screen_viewed', 'login_completed', 'signup_completed'].includes(e.name)), [...new Set(server.events.map((e) => e.name))].join(', '))
@@ -236,6 +247,14 @@ await win.click('.settings-nav button:has-text("Metas")')
 await win.fill('.set-row input[type="number"] >> nth=0', '45')
 await win.keyboard.press('Enter')
 check('meta salva pela nova página', await until(async () => (await win.evaluate(() => window.folio.settings.get())).dailyGoalMinutes === 45))
+
+// ---------- Lote recusado ----------
+await win.evaluate(() => window.folio.sharing.screenViewed('stats'))
+server.refuseBatch = true
+await win.evaluate(() => window.folio.settings.set({ shareUsage: false }))
+await win.evaluate(() => window.folio.settings.set({ shareUsage: true, shareHabits: false }))
+await win.evaluate(() => window.folio.settings.set({ shareHabits: true }))
+check('lote malformado sai da fila em vez de travar os próximos', await until(() => !server.refuseBatch && queue().length === 0))
 
 // ---------- Desligar ----------
 await win.click('.settings-nav button:has-text("Privacidade")')
@@ -291,7 +310,14 @@ await win.waitForSelector('.profile-card .btn-primary')
 check('sair apaga a sessão do computador', !rawSetting('account_refresh') && !rawSetting('anon_id'))
 await shot('settings-signed-out')
 
-// Já aceitou nesta conta: entrar de novo não pergunta outra vez. Recusar numa conta nova apaga a conta.
+// Já aceitou nesta conta (o servidor sabe): entrar de novo não pergunta outra vez, nem num perfil sem registro local.
+await app.close()
+const forget = new DatabaseSync(join(userData, 'pinha.db'))
+forget.prepare("DELETE FROM settings WHERE key = 'terms_acceptance'").run()
+forget.close()
+await launch()
+await openSettings('Conta')
+// Recusar numa conta nova apaga a conta.
 server.nextIsNew = false
 await win.click('.profile-card .btn-primary')
 await signInWithGoogle()

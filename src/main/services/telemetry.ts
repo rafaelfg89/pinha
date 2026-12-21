@@ -4,7 +4,7 @@ import { cleanEvent, EVENT_SCHEMA_VERSION, EVENTS, looksLikeBook, type SharingGr
 import type { Settings } from '@shared/types'
 import { getDb, localDay, uuidv7 } from '../db'
 import { t } from '../i18n'
-import { accessToken, accountState } from './account'
+import { accessToken, accountState, syncTerms } from './account'
 import { ApiError, request } from './api'
 import { listDocuments } from './library'
 import { listPaperBooks } from './paper'
@@ -196,6 +196,7 @@ async function send(): Promise<void> {
 
     const token = await accessToken()
     if (!token || !accepted()) return
+    await syncTerms(token)
     await syncConsent(token)
     let sent = MAX_BATCH
     while (sent === MAX_BATCH) sent = await sendBatch(token)
@@ -223,7 +224,7 @@ async function sendBatch(token: string): Promise<number> {
     })
   } catch (err) {
     // Lote recusado por formato nunca vai passar: sai da fila. Rede, limite e erro do servidor esperam.
-    if (!(err instanceof ApiError) || err.status !== 400) throw err
+    if (!(err instanceof ApiError) || ![400, 413, 422].includes(err.status)) throw err
   }
   const remove = getDb().prepare('DELETE FROM event_queue WHERE id = ?')
   for (const r of rows) remove.run(r.id)
