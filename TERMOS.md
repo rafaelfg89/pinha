@@ -44,7 +44,7 @@ Quando estes termos mudarem de forma importante, o app mostra a nova versão e p
 
 ## Lei e contato
 
-Valem as leis do Brasil. Dúvidas: abra uma issue em <https://github.com/rafaelfg89/pinha/issues>.
+Valem as leis do Brasil. Dúvidas: escreva para [contato@studioaraucaria.com](mailto:contato@studioaraucaria.com).
 
 ---
 
@@ -94,7 +94,7 @@ When these terms change in an important way, the app shows the new version and a
 
 ## Law and contact
 
-The laws of Brazil apply. Questions: open an issue at <https://github.com/rafaelfg89/pinha/issues>.
+The laws of Brazil apply. Questions: write to [contato@studioaraucaria.com](mailto:contato@studioaraucaria.com).
 
 ---
 
@@ -144,4 +144,4 @@ Cuando estos términos cambien de forma importante, la app muestra la nueva vers
 
 ## Ley y contacto
 
-Valen las leyes de Brasil. Dudas: abre una issue en <https://github.com/rafaelfg89/pinha/issues>.
+Valen las leyes de Brasil. Dudas: escribe a [contato@studioaraucaria.com](mailto:contato@studioaraucaria.com).

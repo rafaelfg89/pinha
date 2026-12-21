@@ -21,7 +21,7 @@ const mailto = (subject, body) => `mailto:${CONTACT}?subject=${encodeURIComponen
 const inline = s =>
   escape(s)
     .replace(/&lt;(https?:[^&]+)&gt;/g, '<a href="$1">$1</a>')
-    .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2">$1</a>')
+    .replace(/\[([^\]]+)\]\(((?:https?|mailto):[^)]+)\)/g, '<a href="$2">$1</a>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|\s)_([^_]+)_(?=\s|$)/g, '$1<em>$2</em>')
 

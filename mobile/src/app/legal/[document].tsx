@@ -64,7 +64,7 @@ function Block({ text }: { text: string }) {
   return <Inline text={text} />
 }
 
-const INLINE = /\*\*(.+?)\*\*|\[(.+?)\]\((https:\/\/[^)]+)\)|<(https:\/\/[^>]+)>/g
+const INLINE = /\*\*(.+?)\*\*|\[(.+?)\]\(((?:https:\/\/|mailto:)[^)]+)\)|<(https:\/\/[^>]+)>/g
 
 function Inline({ text }: { text: string }) {
   const { c } = useTheme()

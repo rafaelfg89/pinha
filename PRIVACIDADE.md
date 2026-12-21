@@ -83,7 +83,7 @@ O Pinha Book não é dirigido a crianças. A conta segue a idade mínima das con
 
 ## Contato
 
-Dúvidas ou pedidos sobre privacidade: abra uma issue em <https://github.com/rafaelfg89/pinha/issues>. As issues são públicas, então não coloque dados pessoais nelas.
+Dúvidas ou pedidos sobre privacidade: escreva para [contato@studioaraucaria.com](mailto:contato@studioaraucaria.com).
 
 ---
 
@@ -172,7 +172,7 @@ Pinha Book is not directed at children. Accounts follow the minimum age of Googl
 
 ## Contact
 
-Privacy questions or requests: open an issue at <https://github.com/rafaelfg89/pinha/issues>. Issues are public, so do not include personal data in them.
+Privacy questions or requests: write to [contato@studioaraucaria.com](mailto:contato@studioaraucaria.com).
 
 ---
 
@@ -261,4 +261,4 @@ Pinha Book no está dirigido a niños. La cuenta sigue la edad mínima de las cu
 
 ## Contacto
 
-Dudas o solicitudes sobre privacidad: abre una issue en <https://github.com/rafaelfg89/pinha/issues>. Las issues son públicas, así que no incluyas datos personales en ellas.
+Dudas o solicitudes sobre privacidad: escribe a [contato@studioaraucaria.com](mailto:contato@studioaraucaria.com).
