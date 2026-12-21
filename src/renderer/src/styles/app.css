@@ -179,6 +179,53 @@ select {
   min-width: 0;
 }
 
+/* Biblioteca: título, busca e ações na mesma linha. A busca encolhe primeiro; numa janela
+   estreita o grupo inteiro desce junto, sem separar os botões. */
+.lib-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+}
+.lib-actions {
+  flex: 1 1 620px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.lib-actions .search-field {
+  flex: 1 1 120px;
+  min-width: 0;
+  max-width: 340px;
+  height: 56px;
+}
+.lib-actions .btn {
+  flex: none;
+}
+.lib-actions .lib-import {
+  flex: none;
+  width: 56px;
+  height: 56px;
+}
+/* Quando os dois grupos de filtro quebram de linha, a divisória ficaria solta no fim da primeira. */
+@media (max-width: 1160px) {
+  .screen .vdiv {
+    display: none;
+  }
+}
+.lib-summary {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
+.lib-summary .link {
+  font: inherit;
+}
+
 /* ---------- Primitivos ---------- */
 .row {
   display: flex;

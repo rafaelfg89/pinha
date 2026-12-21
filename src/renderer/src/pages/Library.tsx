@@ -8,7 +8,7 @@ import { PaperBookForm } from '../components/PaperBookForm'
 import { ActiveSessionCard, PaperCover, PaperTag } from '../components/paper'
 import { invalidate, useQuery } from '../lib/store'
 import { useImport } from '../lib/useImport'
-import { docState, ipcErrorMessage, progressOf, relativeTime } from '../lib/format'
+import { docState, ipcErrorMessage, plural, progressOf, relativeTime } from '../lib/format'
 import { getIntlLocale, useI18n } from '../i18n'
 import { paperProgress } from './PaperBook'
 import emptyArt from '../assets/illustrations/reader-under-araucaria.webp'
@@ -36,8 +36,8 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
   const dialog = useDialog()
   const { data: vocab } = useQuery('vocab', () => window.folio.vocab.list())
   const { data: paperBooks } = useQuery('paper', () => window.folio.paper.list())
-  const [filter, setFilter] = useState<Filter>('all')
-  const [kind, setKind] = useState<Kind>('all')
+  const [filterChoice, setFilter] = useState<Filter>('all')
+  const [kindChoice, setKindChoice] = useState<Kind>('all')
   const [sort, setSort] = useState<Sort>('recent')
   const [q, setQ] = useState('')
   const [adding, setAdding] = useState(false)
@@ -52,10 +52,15 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
     () => [...(docs ?? []).map((doc): Item => ({ kind: 'digital', doc })), ...(paperBooks ?? []).map((book): Item => ({ kind: 'paper', book }))],
     [docs, paperBooks]
   )
-  const kindCounts = {
-    all: all.length,
-    digital: (docs ?? []).length,
-    paper: (paperBooks ?? []).length
+  const kindCounts = { digital: (docs ?? []).length, paper: (paperBooks ?? []).length }
+  // Digitais / Papel só aparecem quando há dos dois; sem os chips, nenhum filtro escondido fica valendo.
+  const mixed = kindCounts.digital > 0 && kindCounts.paper > 0
+  const kind: Kind = mixed ? kindChoice : 'all'
+  const canFilterWords = kindCounts.digital > 0 && kind !== 'paper'
+  const filter: Filter = filterChoice === 'words' && !canFilterWords ? 'all' : filterChoice
+  const totals = {
+    reading: all.filter((i) => stateOf(i) === 'reading').length,
+    done: all.filter((i) => stateOf(i) === 'done').length
   }
   const ofKind = all.filter((i) => kind === 'all' || i.kind === kind)
   const counts = {
@@ -109,7 +114,7 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
     ['reading', t('library.filter.reading', { count: counts.reading })],
     ['new', t('library.filter.new', { count: counts.new })],
     ['done', t('library.filter.done', { count: counts.done })],
-    ...(kind !== 'paper' ? ([['words', t('library.filter.words')]] as [Filter, string][]) : [])
+    ...(canFilterWords ? ([['words', t('library.filter.words')]] as [Filter, string][]) : [])
   ]
 
   const month = (ts: number | null): string => (ts ? new Date(ts).toLocaleDateString(getIntlLocale(), { month: 'short' }).replace('.', '') : '')
@@ -127,42 +132,50 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
 
   return (
     <div className="screen">
-      <div className="screen-head">
-        <div className="titles">
-          <h1 className="t-h1">{t('nav.library')}</h1>
-          <span className="t-body c-secondary">
-            {t('library.summary', { count: all.length, reading: all.filter((i) => stateOf(i) === 'reading').length, done: all.filter((i) => stateOf(i) === 'done').length })}
-            {kindCounts.paper > 0 && ` · ${t('library.paperCount', { count: kindCounts.paper })}`}
-            {all.some((i) => stateOf(i) === 'done') && (
-              <>
-                {' · '}
-                <button className="link" onClick={() => go({ name: 'finished' })}>
-                  {t('library.finishedLink')}
-                </button>
-              </>
-            )}
-          </span>
+      <div className="lib-head">
+        <h1 className="t-h1">{t('nav.library')}</h1>
+        <div className="lib-actions">
+          <label className="search-field">
+            <Search />
+            <input placeholder={t('library.search')} aria-label={t('library.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+          <button className="btn btn-secondary" onClick={() => setAdding(true)}>
+            <BookOpen /> {t('paper.addButton')}
+          </button>
+          <button className="icon-btn outline lib-import" aria-label={t('shell.importFolder')} title={t('shell.importFolder')} onClick={() => void importFolder()}>
+            <FolderOpen />
+          </button>
+          <button className="btn btn-primary" onClick={() => void importFiles()}>
+            <Plus /> {t('shell.openPdf')}
+          </button>
         </div>
-        <div className="spacer" />
-        {processing.title && (
-          <span className="processing" title={processing.title} role="status">
-            <LoaderCircle size={16} className="spin" aria-hidden />
-            {t('library.processing', { done: processing.done + 1, total: processing.total })}
-          </span>
+        {all.length > 0 && (
+          <div className="lib-summary t-body c-secondary">
+            <span>
+              {[
+                plural(all.length, 'library.count.books'),
+                totals.reading > 0 ? plural(totals.reading, 'library.count.reading') : null,
+                kindCounts.paper > 0 ? plural(kindCounts.paper, 'library.count.paper') : null
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              {totals.done > 0 && (
+                <>
+                  {' · '}
+                  <button className="link" title={t('library.finishedLink')} onClick={() => go({ name: 'finished' })}>
+                    {plural(totals.done, 'library.count.done')}
+                  </button>
+                </>
+              )}
+            </span>
+            {processing.title && (
+              <span className="processing" title={processing.title} role="status">
+                <LoaderCircle size={16} className="spin" aria-hidden />
+                {t('library.processing', { done: processing.done + 1, total: processing.total })}
+              </span>
+            )}
+          </div>
         )}
-        <label className="search-field" style={{ width: 300 }}>
-          <Search />
-          <input placeholder={t('library.search')} aria-label={t('library.search')} value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
-        <button className="btn btn-secondary" onClick={() => setAdding(true)}>
-          <BookOpen /> {t('paper.addButton')}
-        </button>
-        <button className="icon-btn outline" style={{ width: 56, height: 56 }} aria-label={t('shell.importFolder')} title={t('shell.importFolder')} onClick={() => void importFolder()}>
-          <FolderOpen />
-        </button>
-        <button className="btn btn-primary" onClick={() => void importFiles()}>
-          <Plus /> {t('shell.openPdf')}
-        </button>
       </div>
 
       <ActiveSessionCard />
@@ -176,14 +189,18 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
       ) : (
         <>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <div className="row" style={{ gap: 8 }} role="group" aria-label={t('library.kindLabel')}>
-              {(['all', 'digital', 'paper'] as const).map((k) => (
-                <button key={k} className={`chip ${kind === k ? 'on' : ''}`} aria-pressed={kind === k} onClick={() => setKind(k)}>
-                  {t(`library.kind.${k}`, { count: kindCounts[k] })}
-                </button>
-              ))}
-            </div>
-            <span className="vdiv" aria-hidden />
+            {mixed && (
+              <>
+                <div className="row" style={{ gap: 8 }} role="group" aria-label={t('library.kindLabel')}>
+                  {(['digital', 'paper'] as const).map((k) => (
+                    <button key={k} className={`chip ${kind === k ? 'on' : ''}`} aria-pressed={kind === k} onClick={() => setKindChoice(kind === k ? 'all' : k)}>
+                      {t(`library.kind.${k}`, { count: kindCounts[k] })}
+                    </button>
+                  ))}
+                </div>
+                <span className="vdiv" aria-hidden />
+              </>
+            )}
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }} role="group" aria-label={t('library.filterLabel')}>
               {FILTERS.map(([f, label]) => (
                 <button key={f} className={`chip ${filter === f ? 'on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>

@@ -42,7 +42,10 @@ export function PaperBookForm({ book, onClose, onSaved }: { book?: PaperBook; on
       if (!raw) return
       setPhoto(await downscaleImage(raw))
     } catch (e) {
-      const message = e instanceof Error && e.message === 'image' ? t('paper.photo.failedBody') : ipcErrorMessage(e)
+      // HEIC, arquivo corrompido ou sem permissão: o detalhe técnico não ajuda quem está lendo.
+      // Só o "grande demais" tem um texto próprio, que já vem traduzido.
+      const tooLarge = t('paper.photo.tooLarge')
+      const message = ipcErrorMessage(e) === tooLarge ? tooLarge : t('paper.photo.failedBody')
       await dialog.info({ title: t('paper.photo.failedTitle'), message })
     }
   }
@@ -67,6 +70,8 @@ export function PaperBookForm({ book, onClose, onSaved }: { book?: PaperBook; on
         : await window.folio.paper.add({ title, author: author || null, pageCount, coverColor: color, status, coverImage: photo ?? null })
       invalidate('paper', 'stats')
       if (saved) onSaved(saved)
+    } catch {
+      await dialog.info({ title: t('paper.saveFailedTitle'), message: t('paper.saveFailedBody') })
     } finally {
       setBusy(false)
     }

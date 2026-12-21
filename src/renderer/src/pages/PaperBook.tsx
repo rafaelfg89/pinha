@@ -132,7 +132,7 @@ export function PaperBookPage({ id }: { id: string }): React.ReactNode {
   }
 
   const numbers: [string, string][] = [
-    [book.readSeconds ? duration(book.readSeconds) : '0', t('paper.stat.time')],
+    [duration(book.readSeconds), t('paper.stat.time')],
     [String(book.sessions), t('paper.stat.sessions', { count: book.sessions })],
     [pph ? String(pph) : '–', t('paper.stat.pph')]
   ]

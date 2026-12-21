@@ -16,7 +16,8 @@
     "dist:store": "npm run build && electron-builder --win appx",
     "test:e2e": "electron-vite build && node scripts/e2e-smoke.mjs",
     "store:assets": "electron scripts/gen-store-assets.mjs",
-    "test:timer": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-timer.mjs"
+    "test:timer": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-timer.mjs",
+    "test:e2e:paper": "electron-vite build && node scripts/e2e-paper.mjs"
   },
   "build": {
     "appId": "com.studioaraucaria.pinha",

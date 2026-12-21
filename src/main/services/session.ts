@@ -4,7 +4,7 @@ import { getDb } from '../db'
 import { t } from '../i18n'
 import { getRaw } from './settings'
 import { addNote, getPaperBook, saveSession, setPaperStatus } from './paper'
-import { FREE_PLAN, snapshot, upcomingBoundaries, type Boundary, type TimerPlan } from '@shared/timer'
+import { FREE_PLAN, planSeconds, snapshot, upcomingBoundaries, type Boundary, type TimerPlan } from '@shared/timer'
 import type { ActiveSession, FinishSessionInput, SessionBoundaryEvent } from '@shared/types'
 
 // Sessão de leitura no papel em andamento (uma por vez), cuidada pelo processo principal:
@@ -21,6 +21,8 @@ let getWindow: () => BrowserWindow | null = () => null
 let state: ActiveSession | null = null
 let phaseTimer: ReturnType<typeof setTimeout> | null = null
 let progressTimer: ReturnType<typeof setInterval> | null = null
+/** Referência à última notificação: sem ela, o coletor de lixo levaria o clique junto. */
+let notification: Notification | null = null
 
 function persist(): void {
   const db = getDb()
@@ -87,6 +89,8 @@ function fire(b: Boundary): void {
   if (away && Notification.isSupported()) {
     const text = boundaryText(b, s, title)
     const n = new Notification({ title: text.title, body: text.body, silent: true })
+    notification?.removeAllListeners()
+    notification = n
     n.on('click', () => {
       const w = getWindow()
       if (!w || w.isDestroyed()) return
@@ -100,6 +104,21 @@ function fire(b: Boundary): void {
   broadcast()
 }
 
+/** Fim do plano em epoch ms, para uma sessão sem pausa em aberto. */
+const planEnd = (s: ActiveSession): number => s.clock.startedAt + s.clock.pausedTotal + planSeconds(s.plan) * 1000
+
+/**
+ * O temporizador pode disparar bem depois da hora (o PC dormiu). Nesse caso vale a fase de agora,
+ * não a que ficou para trás; se o plano já acabou, a sessão termina na hora certa.
+ */
+function currentBoundary(s: ActiveSession, planned: Boundary): Boundary {
+  const now = Date.now()
+  if (now - planned.at < 5000) return planned
+  const snap = snapshot(s.plan, s.clock, now)
+  if (snap.phase === 'done') return { kind: 'session_done', at: planEnd(s), block: s.plan.blocks }
+  return { kind: snap.phase === 'rest' ? 'rest_start' : 'reading_start', at: now, block: snap.block }
+}
+
 function schedule(): void {
   if (phaseTimer) clearTimeout(phaseTimer)
   phaseTimer = null
@@ -111,7 +130,7 @@ function schedule(): void {
   const delay = Math.max(0, Math.min(2_000_000_000, next.at - Date.now()))
   phaseTimer = setTimeout(() => {
     phaseTimer = null
-    fire(next)
+    fire(currentBoundary(s, next))
     schedule()
   }, delay)
 }
@@ -165,7 +184,7 @@ export function initSessions(windowGetter: () => BrowserWindow | null): void {
   if (state && state.endedAt === null && !getPaperBook(state.bookId)) state = null
   // O plano pode ter acabado com o app fechado: a sessão espera a página e a nota.
   if (running(state) && snapshot(state.plan, state.clock, Date.now()).phase === 'done') {
-    state = { ...state, endedAt: Date.now() }
+    state = { ...state, endedAt: planEnd(state) }
   }
   persist()
   schedule()
