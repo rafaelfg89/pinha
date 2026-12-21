@@ -1,0 +1,135 @@
+/**
+ * O botão do Google, na web.
+ *
+ * O app nativo pega o `id_token` pelo SDK do sistema; aqui quem faz isso é o
+ * Google Identity Services, carregado da página. O que ele devolve é o mesmo
+ * `id_token`, que vai inteiro para a API — **o navegador não decide nada**.
+ * Quem confere assinatura, emissor, audience e lista é o servidor.
+ *
+ * O client id daqui é o **da web**, outro aplicativo no Google: o do Android
+ * vale para o app, e aceitar os dois na mesma porta faria de qualquer leitor
+ * um candidato a administrador.
+ */
+
+const SOURCE = 'https://accounts.google.com/gsi/client'
+
+export const CLIENT_ID: string = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ''
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize(o: {
+            client_id: string
+            callback: (r: { credential?: string }) => void
+            auto_select?: boolean
+            cancel_on_tap_outside?: boolean
+          }): void
+          renderButton(el: HTMLElement, o: Record<string, unknown>): void
+          disableAutoSelect(): void
+        }
+      }
+    }
+  }
+}
+
+let loading: Promise<void> | null = null
+let started = false
+
+/*
+  O `initialize` do Google é por página, não por componente — chamá-lo de
+  novo faz ele reclamar que "só a última instância vale". Então inicializa
+  uma vez e guarda aqui para onde o token deve ir; a tela troca este
+  ponteiro ao montar, e o Google continua falando com um só.
+*/
+let deliverToken: ((idToken: string) => void) | null = null
+let warnFailure: ((error: Error) => void) | null = null
+
+/** Carrega o script uma vez por página, ainda que a tela remonte. */
+function loadScript(): Promise<void> {
+  if (window.google?.accounts?.id) return Promise.resolve()
+  if (loading) return loading
+
+  loading = new Promise((resolve, reject) => {
+    const tag = document.createElement('script')
+    tag.src = SOURCE
+    tag.async = true
+    tag.defer = true
+    tag.onload = () => resolve()
+    tag.onerror = () => {
+      /*
+        Falhar aqui é o caso real de quem está atrás de uma rede que bloqueia
+        o Google. A tela precisa dizer isso, e não ficar girando para sempre
+        — por isso o erro sobe em vez de ser engolido.
+      */
+      loading = null
+      reject(new Error('não foi possível carregar o Google'))
+    }
+    document.head.appendChild(tag)
+  })
+
+  return loading
+}
+
+/**
+ * Desenha o botão oficial dentro de `alvo` e chama `aoEntrar` com o token.
+ *
+ * O botão é o do Google de propósito: um botão desenhado por nós teria de
+ * imitar a marca deles para ser reconhecido, e imitar marca dos outros é o
+ * tipo de coisa que quebra na revisão e na confiança de quem clica.
+ */
+export async function drawButton(
+  target: HTMLElement,
+  onSignIn: (idToken: string) => void,
+  onFail: (error: Error) => void,
+): Promise<void> {
+  try {
+    await loadScript()
+  } catch (e) {
+    onFail(e as Error)
+    return
+  }
+
+  const id = window.google?.accounts.id
+  if (!id) {
+    onFail(new Error('Google indisponível'))
+    return
+  }
+
+  deliverToken = onSignIn
+  warnFailure = onFail
+
+  if (!started) {
+    id.initialize({
+      client_id: CLIENT_ID,
+      callback: (r) => {
+        if (r.credential) deliverToken?.(r.credential)
+        else warnFailure?.(new Error('o Google não devolveu credencial'))
+      },
+      /*
+        Nada de entrar sozinho. O backoffice abre dado de leitores: entrar
+        automático na conta de quem usou o computador antes é deixar alguém
+        excluir uma conta com o crachá do colega.
+      */
+      auto_select: false,
+      cancel_on_tap_outside: true,
+    })
+    started = true
+  }
+
+  id.renderButton(target, {
+    type: 'standard',
+    theme: 'filled_black',
+    size: 'large',
+    text: 'signin_with',
+    shape: 'rectangular',
+    locale: 'pt-BR',
+    width: 280,
+  })
+}
+
+/** Esquece a escolha, para a próxima entrada voltar a perguntar quem é. */
+export function forgetAccount() {
+  window.google?.accounts.id.disableAutoSelect()
+}

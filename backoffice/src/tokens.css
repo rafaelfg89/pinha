@@ -1,0 +1,142 @@
+/*
+  Tokens, reset e primitivas compartilhadas. O único CSS carregado no topo.
+
+  Duas famílias de cor, com donos diferentes:
+  - o cromo (fundo, texto, borda, ação) vem da marca do Pinha Book, os mesmos
+    valores de `mobile/src/theme/tokens.ts`;
+  - os dados dos gráficos vêm da paleta de referência validada (skill de
+    visualização): ordem fixa das séries, rampa sequencial azul, status com
+    ícone e rótulo. Cor de série não é cor de marca, e não se misturam.
+*/
+
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+
+  --bg-canvas: #f6f3ee;
+  --bg-surface: #ffffff;
+  --bg-subtle: #efebe4;
+  --text-primary: #1b1a18;
+  --text-secondary: #6f6a62;
+  --border: #e7e2da;
+  --accent: #f4b23e;
+  --accent-ink: #8a5a00;
+  --brand: #2f6b3a;
+  --danger: #c03a25;
+  --focus: #2f6b3a;
+
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  /* Rampa sequencial (100 → 700) para a coorte. */
+  --seq-150: #b6d5f8;
+  --seq-250: #84b9f3;
+  --seq-350: #519ced;
+  --seq-450: #257de0;
+  --seq-550: #1b64be;
+  --seq-650: #0f4a96;
+  --status-good: #0aac23;
+  --status-warning: #fbb315;
+  --status-critical: #dc3c3d;
+
+  --radius: 12px;
+  --shadow: 0 4px 9px rgba(90, 42, 20, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg-canvas: #141311;
+    --bg-surface: #1e1c1a;
+    --bg-subtle: #2a2724;
+    --text-primary: #f2efea;
+    --text-secondary: #a8a29a;
+    --border: #34312d;
+    --accent-ink: #f6c870;
+    --brand: #8dbe93;
+    --danger: #f07a66;
+    --focus: #8dbe93;
+
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --grid: #303030;
+    --axis: #474747;
+    --seq-150: #b6d5f8;
+    --seq-250: #84b9f3;
+    --seq-350: #519ced;
+    --seq-450: #338ced;
+    --seq-550: #1b64be;
+    --seq-650: #1757ac;
+    --shadow: none;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg-canvas); color: var(--text-primary); }
+h1, h2, h3, p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------------ primitivas */
+
+.page { display: grid; gap: 20px; padding: 28px 32px 48px; max-width: 1280px; }
+.page__head { display: flex; align-items: end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.page__title { font-size: 1.6rem; font-weight: 700; }
+.page__lede { color: var(--text-secondary); margin-top: 4px; max-width: 70ch; }
+
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.grid--2 { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+
+.block {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px 20px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+.block__title { font-size: 1rem; font-weight: 650; }
+.block__note { color: var(--text-secondary); font-size: 0.87rem; }
+
+.note { color: var(--text-secondary); font-size: 0.87rem; }
+.error { color: var(--danger); }
+
+.segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; background: var(--bg-surface); }
+.segmented button { border: 0; background: none; padding: 6px 14px; cursor: pointer; min-height: 36px; }
+.segmented button[aria-pressed='true'] { background: var(--bg-subtle); font-weight: 650; }
+
+.button {
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  border-radius: 999px;
+  padding: 8px 16px;
+  min-height: 40px;
+  cursor: pointer;
+}
+.button--primary { background: var(--accent); border-color: var(--accent); color: #1b1a18; font-weight: 650; }
+.button--danger { border-color: var(--danger); color: var(--danger); }
+.button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.input { border: 1px solid var(--text-secondary); border-radius: 8px; padding: 8px 12px; min-height: 40px; background: var(--bg-surface); }
+
+table.table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.table th { text-align: left; color: var(--text-secondary); font-weight: 600; border-bottom: 1px solid var(--border); padding: 8px 10px; }
+.table td { border-bottom: 1px solid var(--border); padding: 8px 10px; vertical-align: top; }
+.table td.num, .table th.num { text-align: right; }
+.table tr[data-clickable='true'] { cursor: pointer; }
+.table tr[data-clickable='true']:hover td { background: var(--bg-subtle); }
+
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--bg-subtle); font-size: 0.8rem; }
+.badge--cloud { background: #e6efe3; color: #2f6b3a; }
+@media (prefers-color-scheme: dark) { .badge--cloud { background: #26302a; color: #8dbe93; } }
+
+code, .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85em; }

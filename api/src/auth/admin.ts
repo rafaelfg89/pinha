@@ -1,0 +1,153 @@
+/**
+ * A entrada do backoffice. Copiada do `staff.ts` do Bardofolk, com as mesmas
+ * três regras:
+ *
+ * 1. **Lista fechada.** O e-mail precisa estar em `admin_account`, ativo. Não
+ *    existe autocadastro.
+ * 2. **Audience própria.** O token carrega `aud: backoffice`; o do app é
+ *    recusado se trouxer qualquer `aud`, e este é recusado no app.
+ * 3. **Vida curta e sem renovação.** Oito horas, e acabou. Entrar de novo é um
+ *    clique, porque o Google lembra.
+ *
+ * E a lista é conferida **a cada requisição**: quem perde o acesso no meio do
+ * dia perde agora, e não quando o token vencer.
+ *
+ * O documento de dados falava em passkey. Ficou Google, como no Bardofolk:
+ * a mesma ferramenta, sem uma biblioteca de WebAuthn a mais para manter. A
+ * troca para passkey cabe aqui sem mexer em rota nenhuma além desta.
+ */
+
+import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { eq, sql } from 'drizzle-orm'
+import { SignJWT, jwtVerify } from 'jose'
+import { z } from 'zod'
+import { db } from '../db/client.ts'
+import { adminAccount } from '../db/schema.ts'
+import { env, isLoopbackIp } from '../env.ts'
+import { errors, ok } from '../lib/http.ts'
+import { recordAdminAudit } from '../modules/audit.ts'
+import { bearer } from './guard.ts'
+import { verifyGoogle } from './providers.ts'
+
+const key = new TextEncoder().encode(env.JWT_SECRET)
+export const BACKOFFICE_AUDIENCE = 'backoffice'
+
+export type AdminRole = 'admin' | 'analyst'
+export type AdminActor = { id: string; role: AdminRole; email: string; name: string; ip: string }
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    admin?: AdminActor
+  }
+}
+
+const notAllowed = () =>
+  errors.forbidden('ADMIN_NOT_ALLOWED', 'Conta fora da lista do backoffice', {
+    userMessage: 'Esta conta não tem acesso ao backoffice.',
+  })
+
+async function issue(row: typeof adminAccount.$inferSelect, ip: string) {
+  const token = await new SignJWT({ role: row.role })
+    .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+    .setSubject(row.id)
+    .setIssuer(env.JWT_ISSUER)
+    .setAudience(BACKOFFICE_AUDIENCE)
+    .setIssuedAt()
+    .setExpirationTime(`${env.ADMIN_TOKEN_TTL_HOURS}h`)
+    .sign(key)
+
+  await db.transaction(async (tx) => {
+    await tx.update(adminAccount).set({ lastLoginAt: new Date() }).where(eq(adminAccount.id, row.id))
+    await recordAdminAudit(tx, { id: row.id, ip }, { action: 'login' })
+  })
+
+  return {
+    token,
+    expiresIn: env.ADMIN_TOKEN_TTL_HOURS * 3600,
+    admin: { id: row.id, name: row.name, email: row.email, role: row.role },
+  }
+}
+
+async function byEmail(email: string) {
+  const [row] = await db
+    .select()
+    .from(adminAccount)
+    .where(sql`lower(${adminAccount.email}) = lower(${email})`)
+    .limit(1)
+  return row
+}
+
+/** O guarda. `role: 'admin'` para o que abre dado de uma conta; o resto aceita analista. */
+export function requireAdmin(role: AdminRole = 'analyst') {
+  return async (req: FastifyRequest) => {
+    const token = bearer(req)
+    if (!token) throw errors.unauthenticated('ADMIN_AUTH_REQUIRED', 'Autenticação do backoffice necessária')
+
+    let sub: string
+    try {
+      const { payload } = await jwtVerify(token, key, {
+        issuer: env.JWT_ISSUER,
+        audience: BACKOFFICE_AUDIENCE,
+        algorithms: ['HS256'],
+      })
+      sub = payload.sub as string
+    } catch {
+      throw errors.unauthenticated('ADMIN_TOKEN_INVALID', 'Token do backoffice inválido ou expirado')
+    }
+
+    const [row] = await db.select().from(adminAccount).where(eq(adminAccount.id, sub)).limit(1)
+    if (!row || !row.active) throw notAllowed()
+    if (role === 'admin' && row.role !== 'admin') {
+      throw errors.forbidden('ADMIN_ROLE_REQUIRED', 'Ação só para administradores', {
+        userMessage: 'Só administradores podem fazer isso.',
+      })
+    }
+
+    req.admin = { id: row.id, role: row.role, email: row.email, name: row.name, ip: req.ip }
+  }
+}
+
+export function currentAdmin(req: FastifyRequest): AdminActor {
+  if (!req.admin) throw errors.unauthenticated()
+  return req.admin
+}
+
+export async function adminAuthRoutes(app: FastifyInstance) {
+  app.post('/v1/admin/auth/google', async (req) => {
+    const { idToken } = z.object({ idToken: z.string().min(20).max(4096) }).parse(req.body)
+    if (env.GOOGLE_BACKOFFICE_CLIENT_IDS.length === 0) throw notAllowed()
+
+    const profile = await verifyGoogle(idToken, { audiences: env.GOOGLE_BACKOFFICE_CLIENT_IDS })
+    const row = profile.email ? await byEmail(profile.email) : undefined
+    if (!row || !row.active) {
+      // A recusa é sempre a mesma: não conta a quem tenta se o e-mail existe na lista.
+      req.log.warn('entrada no backoffice recusada')
+      throw notAllowed()
+    }
+    return ok(await issue(row, req.ip))
+  })
+
+  /**
+   * Entrada sem Google, **só na máquina de quem desenvolve**: com
+   * `ADMIN_DEV_LOGIN=true`, com NODE_ENV development ou test (nunca "qualquer
+   * coisa que não seja production") e só para quem chama do próprio
+   * computador. O `env.ts` recusa subir com ela ligada em produção ou com a API
+   * num endereço público. Ela emite token de administrador só com o e-mail.
+   */
+  if (env.ADMIN_DEV_LOGIN && (env.NODE_ENV === 'development' || env.NODE_ENV === 'test')) {
+    app.post('/v1/admin/auth/dev', async (req) => {
+      // Com HOST=0.0.0.0 a API fica visível na rede local (para o celular):
+      // a entrada sem senha, não.
+      if (!isLoopbackIp(req.ip)) throw notAllowed()
+      const { email } = z.object({ email: z.string().email() }).parse(req.body)
+      const row = await byEmail(email)
+      if (!row || !row.active) throw notAllowed()
+      return ok(await issue(row, req.ip))
+    })
+  }
+
+  app.get('/v1/admin/auth/me', { preHandler: requireAdmin() }, async (req) => {
+    const a = currentAdmin(req)
+    return ok({ id: a.id, name: a.name, email: a.email, role: a.role })
+  })
+}

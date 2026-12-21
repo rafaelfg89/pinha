@@ -1,0 +1,266 @@
+/**
+ * Configuração do processo.
+ *
+ * Tudo que é segredo é exigido na partida, como no Bardofolk: um default
+ * simpático aqui vira segredo real em produção quando ninguém sobrescreve.
+ * Sem a variável, o processo não sobe.
+ *
+ * As integrações com terceiros (Apple, Google Play, Microsoft Store) são
+ * opcionais em desenvolvimento: sem elas a rota correspondente responde
+ * `STORE_NOT_CONFIGURED` em vez de fingir que validou alguma coisa.
+ */
+
+import { z } from 'zod'
+
+const list = z
+  .string()
+  .default('')
+  .transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean))
+
+/** Chave de 32 bytes em base64url: o que `npm run env:local` gera. */
+const key32 = (name: string) =>
+  z
+    .string()
+    .min(43, `${name} precisa de 32 bytes em base64url (43 caracteres)`)
+    .refine((v) => Buffer.from(v, 'base64url').length >= 32, `${name} precisa de 32 bytes`)
+
+/** PEM numa linha só, com `\n` escrito como dois caracteres. */
+const pem = z
+  .string()
+  .min(1)
+  .optional()
+  .transform((v) => v?.split('\\n').join('\n'))
+
+const envShape = z.object({
+  /**
+   * Sem default, de propósito. Todas as travas de produção (CORS, HTTPS,
+   * chaves distintas, sem entrada de dev, trustProxy) dependem desta variável;
+   * um default "development" as desligava em silêncio num deploy que esquecesse
+   * dela. Agora o processo não sobe sem dizer onde está rodando.
+   */
+  NODE_ENV: z.enum(['development', 'test', 'production'], {
+    errorMap: () => ({
+      message: 'obrigatória: production no servidor, development na sua máquina (test é dos testes)',
+    }),
+  }),
+  PORT: z.coerce.number().int().positive().default(3340),
+  HOST: z.string().default('0.0.0.0'),
+
+  DATABASE_URL: z.string().url(),
+
+  /**
+   * O endereço público da API, com esquema e sem barra no fim. Entra nas URLs
+   * assinadas dos arquivos e no retorno do Sign in with Apple pela web — que a
+   * Apple só aceita em HTTPS e num domínio registrado.
+   */
+  PUBLIC_API_URL: z
+    .string()
+    .url()
+    .default('http://localhost:3340')
+    .transform((v) => v.replace(/\/$/, '')),
+
+  // ------------------------------------------------------------------ segredos
+
+  /** Assina os access tokens do app e do backoffice (HS256). */
+  JWT_SECRET: key32('JWT_SECRET'),
+  JWT_ISSUER: z.string().default('pinha-api'),
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().max(3600).default(900),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().max(180).default(60),
+  ADMIN_TOKEN_TTL_HOURS: z.coerce.number().int().positive().max(12).default(8),
+
+  /**
+   * Assina as URLs de download. Separada do JWT de propósito: uma URL de
+   * arquivo vaza com mais facilidade que um token (histórico do navegador,
+   * log de proxy), e trocar esta chave invalida só os links, não as sessões.
+   */
+  FILE_URL_SECRET: key32('FILE_URL_SECRET'),
+
+  /**
+   * Cifra (AES-256-GCM) o pouco de dado pessoal que guardamos: o e-mail da
+   * conta e o refresh token da Apple. Vazar o banco sem esta chave não entrega
+   * nenhum dos dois.
+   */
+  DATA_ENCRYPTION_KEY: key32('DATA_ENCRYPTION_KEY'),
+
+  /**
+   * Chave do HMAC que transforma e-mail em chave de busca e conta em
+   * pseudônimo. Sem ela, um hash puro de e-mail se reverte com uma lista de
+   * e-mails conhecidos.
+   */
+  LOOKUP_HMAC_KEY: key32('LOOKUP_HMAC_KEY'),
+
+  // ---------------------------------------------------------------------- web
+
+  /**
+   * Quem pode chamar a API de dentro de um navegador: o backoffice e a versão
+   * web. Pedido sem `Origin` (o app no celular, o Electron pelo processo
+   * principal, curl) passa sempre — CORS é mecanismo de navegador. Vazia em
+   * desenvolvimento libera localhost; em produção é obrigatória.
+   */
+  CORS_ORIGINS: list.transform((v) => v.map((s) => s.replace(/\/$/, ''))),
+
+  /** Para onde o Sign in with Apple devolve quem entrou pela versão web. */
+  WEB_APP_URL: z.string().url().optional(),
+
+  // ------------------------------------------------------------------- Google
+
+  /** Client IDs aceitos no id_token do Google: iOS, Android, web e desktop. */
+  GOOGLE_CLIENT_IDS: list,
+  /**
+   * O cliente "Desktop app" do Google, usado na troca do código PKCE do
+   * Electron. O "segredo" desse tipo de cliente não é segredo (o Google diz
+   * isso na documentação), mas ainda assim mora aqui e não no instalador.
+   */
+  GOOGLE_DESKTOP_CLIENT_ID: z.string().optional(),
+  GOOGLE_DESKTOP_CLIENT_SECRET: z.string().optional(),
+  /** Client ID da web do backoffice. Outro aplicativo, para outra audience. */
+  GOOGLE_BACKOFFICE_CLIENT_IDS: list,
+
+  // -------------------------------------------------------------------- Apple
+
+  /** Bundle ID do app iOS: audience do Sign in with Apple nativo. */
+  APPLE_BUNDLE_ID: z.string().optional(),
+  /** Services ID do fluxo web (desktop, Android e versão web). */
+  APPLE_SERVICES_ID: z.string().optional(),
+  /** Time, chave e PEM da chave "Sign in with Apple": trocam o código e revogam. */
+  APPLE_TEAM_ID: z.string().optional(),
+  APPLE_KEY_ID: z.string().optional(),
+  APPLE_PRIVATE_KEY: pem,
+
+  // ------------------------------------------------------------------- lojas
+
+  /** Apple ID numérico do app na App Store (exigido em produção pela Apple). */
+  APPLE_APP_ID: z.coerce.number().int().positive().optional(),
+  /**
+   * Impressões digitais SHA-256 das raízes aceitas nos JWS da App Store. O
+   * padrão é a Apple Root CA - G3. Testes trocam pela raiz de teste.
+   */
+  APPLE_ROOT_FINGERPRINTS: list,
+
+  GOOGLE_PLAY_PACKAGE_NAME: z.string().optional(),
+  GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL: z.string().email().optional(),
+  GOOGLE_PLAY_PRIVATE_KEY: pem,
+  /** O push do Pub/Sub chega com um OIDC do Google: audience e conta esperadas. */
+  GOOGLE_PUBSUB_AUDIENCE: z.string().optional(),
+  GOOGLE_PUBSUB_SERVICE_ACCOUNT: z.string().email().optional(),
+
+  MS_TENANT_ID: z.string().optional(),
+  MS_CLIENT_ID: z.string().optional(),
+  MS_CLIENT_SECRET: z.string().optional(),
+
+  // -------------------------------------------------------------- arquivos
+
+  /** Onde ficam os livros e os envios em andamento. Fora de qualquer pasta pública. */
+  STORAGE_DIR: z.string().default('./storage'),
+  /** Teto de um livro. 300 MB cobre PDF escaneado grande; acima disso é outra coisa. */
+  MAX_BOOK_BYTES: z.coerce.number().int().positive().default(300 * 1024 * 1024),
+  /** Teto de uma parte do envio. Pequena o bastante para o 4G não perder tudo. */
+  UPLOAD_CHUNK_MAX_BYTES: z.coerce.number().int().positive().default(8 * 1024 * 1024),
+  /** Cota do Pinha Nuvem por conta. */
+  CLOUD_QUOTA_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024 * 1024),
+  /** Quanto tempo a nuvem fica só leitura depois que a assinatura acaba. */
+  CLOUD_GRACE_DAYS: z.coerce.number().int().positive().default(90),
+  /** Vida de uma URL de download. */
+  SIGNED_URL_TTL_SECONDS: z.coerce.number().int().positive().max(3600).default(300),
+
+  // --------------------------------------------------------------- analytics
+
+  /** Meses de evento bruto. Depois disso fica só `daily_metrics`. */
+  EVENTS_RETENTION_MONTHS: z.coerce.number().int().positive().max(24).default(12),
+
+  /**
+   * Entrada do backoffice sem Google, só para desenvolvimento local. Em
+   * produção ligar isto é erro de configuração, e o processo não sobe.
+   */
+  ADMIN_DEV_LOGIN: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+})
+
+/** Endereço da própria máquina: localhost, 127.x ou ::1. */
+export function isLocalUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname
+    return host === 'localhost' || host === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(host)
+  } catch {
+    return false
+  }
+}
+
+/** IP de quem chamou é a própria máquina (sem proxy no meio: trustProxy é só de produção). */
+export function isLoopbackIp(ip: string): boolean {
+  return ip === '::1' || /^(::ffff:)?127\.\d+\.\d+\.\d+$/.test(ip)
+}
+
+/** Apple Root CA - G3, a raiz que assina os JWS da App Store. */
+export const APPLE_ROOT_CA_G3_SHA256 =
+  '63343ABFB89A6A03EBB57E9B3F5FA7BE7C4F5C756F3017B3A8C488C3653E9179'
+
+const parsed = envShape
+  .superRefine((value, ctx) => {
+    const fail = (path: string, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [path], message })
+
+    /*
+      A entrada sem Google emite token de administrador só com o e-mail. Vale
+      só na máquina de quem desenvolve: fora de development/test, ou com a API
+      num endereço público, ela não pode estar ligada — nem com NODE_ENV errado.
+    */
+    if (value.ADMIN_DEV_LOGIN) {
+      if (value.NODE_ENV === 'production') {
+        fail('ADMIN_DEV_LOGIN', 'a entrada sem Google do backoffice não existe em produção')
+      } else if (!isLocalUrl(value.PUBLIC_API_URL)) {
+        fail('ADMIN_DEV_LOGIN', 'só com PUBLIC_API_URL em localhost: esta API parece publicada')
+      }
+    }
+
+    if (value.NODE_ENV !== 'production') return
+
+    if (value.CORS_ORIGINS.length === 0) {
+      fail('CORS_ORIGINS', 'obrigatória em produção: diga quais origens de navegador podem chamar a API')
+    }
+    if (!value.PUBLIC_API_URL.startsWith('https://')) {
+      fail('PUBLIC_API_URL', 'precisa ser HTTPS em produção (a Apple recusa retorno sem TLS)')
+    }
+    if (value.GOOGLE_CLIENT_IDS.length === 0) {
+      fail('GOOGLE_CLIENT_IDS', 'obrigatória em produção: sem ela ninguém entra com Google')
+    }
+    if (!value.APPLE_BUNDLE_ID) {
+      fail('APPLE_BUNDLE_ID', 'obrigatória em produção: sem ela ninguém entra com a Apple no iOS')
+    }
+    // Sem a chave da Apple, excluir a conta não revoga o token — e a App Store exige.
+    if (!value.APPLE_TEAM_ID || !value.APPLE_KEY_ID || !value.APPLE_PRIVATE_KEY) {
+      fail('APPLE_PRIVATE_KEY', 'obrigatórias em produção: APPLE_TEAM_ID, APPLE_KEY_ID e APPLE_PRIVATE_KEY')
+    }
+    const secrets = [
+      value.JWT_SECRET,
+      value.FILE_URL_SECRET,
+      value.DATA_ENCRYPTION_KEY,
+      value.LOOKUP_HMAC_KEY,
+    ]
+    if (new Set(secrets).size !== secrets.length) {
+      fail('JWT_SECRET', 'as quatro chaves precisam ser diferentes entre si')
+    }
+  })
+  // `CHAVE=` vazia no .env vale como ausente: é assim que o .env.example
+  // deixa os campos opcionais, e "" falharia em `.email()` e `.url()`.
+  .safeParse(Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== '')))
+
+if (!parsed.success) {
+  const issues = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n')
+  console.error(`Configuração inválida. Corrija o .env:\n${issues}`)
+  process.exit(1)
+}
+
+export const env = {
+  ...parsed.data,
+  APPLE_ROOT_FINGERPRINTS:
+    parsed.data.APPLE_ROOT_FINGERPRINTS.length > 0
+      ? parsed.data.APPLE_ROOT_FINGERPRINTS.map((f) => f.replace(/:/g, '').toUpperCase())
+      : [APPLE_ROOT_CA_G3_SHA256],
+}
+export type Env = typeof env
+
+/** O endereço que a Apple chama no fim do fluxo web. Registrado no Services ID. */
+export const appleRedirectUri = `${env.PUBLIC_API_URL}/v1/auth/apple/callback`

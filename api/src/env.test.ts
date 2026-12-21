@@ -1,0 +1,78 @@
+/**
+ * As travas de configuração da partida (achado A2 da auditoria de segurança).
+ *
+ * O `env.ts` é lido uma vez por processo, então cada caso sobe um processo
+ * próprio, com o ambiente montado à mão — sem herdar o NODE_ENV=test daqui.
+ */
+
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { describe, it } from 'node:test'
+import { isLocalUrl, isLoopbackIp } from './env.ts'
+
+const ENV_MODULE = new URL('./env.ts', import.meta.url).href
+const KEY = (n: number) => Buffer.alloc(32, n).toString('base64url')
+
+/** O mínimo para o env.ts aceitar em desenvolvimento. */
+const BASE = {
+  DATABASE_URL: 'postgres://user:secret@localhost:5434/db',
+  JWT_SECRET: KEY(1),
+  FILE_URL_SECRET: KEY(2),
+  DATA_ENCRYPTION_KEY: KEY(3),
+  LOOKUP_HMAC_KEY: KEY(4),
+}
+
+function boot(vars: Record<string, string>) {
+  const result = spawnSync(
+    process.execPath,
+    ['--experimental-strip-types', '--no-warnings', '--input-type=module', '-e', `await import(${JSON.stringify(ENV_MODULE)})`],
+    {
+      // Só o que o sistema precisa para rodar o node; nada do ambiente de teste.
+      env: { PATH: process.env.PATH ?? '', SystemRoot: process.env.SystemRoot ?? '', ...BASE, ...vars },
+      encoding: 'utf8',
+    },
+  )
+  return { code: result.status, stderr: result.stderr }
+}
+
+describe('env: travas da partida', () => {
+  it('sobe em development com a configuração mínima', () => {
+    const r = boot({ NODE_ENV: 'development' })
+    assert.equal(r.code, 0, r.stderr)
+  })
+
+  it('não sobe sem NODE_ENV (antes o padrão era development e desligava as travas)', () => {
+    const r = boot({})
+    assert.equal(r.code, 1)
+    assert.match(r.stderr, /NODE_ENV/)
+  })
+
+  it('não sobe com a entrada de dev ligada em produção', () => {
+    const r = boot({ NODE_ENV: 'production', ADMIN_DEV_LOGIN: 'true', PUBLIC_API_URL: 'https://api.example.com' })
+    assert.equal(r.code, 1)
+    assert.match(r.stderr, /ADMIN_DEV_LOGIN/)
+  })
+
+  it('não sobe com a entrada de dev ligada numa API publicada, mesmo fora de production', () => {
+    const r = boot({ NODE_ENV: 'development', ADMIN_DEV_LOGIN: 'true', PUBLIC_API_URL: 'https://api.example.com' })
+    assert.equal(r.code, 1)
+    assert.match(r.stderr, /ADMIN_DEV_LOGIN/)
+  })
+
+  it('aceita a entrada de dev na máquina local', () => {
+    const r = boot({ NODE_ENV: 'development', ADMIN_DEV_LOGIN: 'true', PUBLIC_API_URL: 'http://localhost:3340' })
+    assert.equal(r.code, 0, r.stderr)
+  })
+})
+
+describe('env: endereço local', () => {
+  it('reconhece só a própria máquina como loopback', () => {
+    for (const ip of ['127.0.0.1', '127.1.2.3', '::1', '::ffff:127.0.0.1']) assert.ok(isLoopbackIp(ip), ip)
+    for (const ip of ['192.168.0.10', '10.0.0.1', '::ffff:192.168.0.10', '0.0.0.0', '']) assert.ok(!isLoopbackIp(ip), ip)
+  })
+
+  it('reconhece URL local', () => {
+    for (const url of ['http://localhost:3340', 'http://127.0.0.1:3340', 'http://[::1]:3340']) assert.ok(isLocalUrl(url), url)
+    for (const url of ['https://api.pinhabook.app', 'http://192.168.0.10:3340', 'nada']) assert.ok(!isLocalUrl(url), url)
+  })
+})
