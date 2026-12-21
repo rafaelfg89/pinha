@@ -1,0 +1,27 @@
+.users__search { display: flex; gap: 8px; }
+.users__pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.users__pager .note { margin-right: auto; }
+
+.drawer { position: fixed; inset: 0; z-index: 20; }
+.drawer__backdrop { position: absolute; inset: 0; background: rgba(27, 26, 24, 0.35); }
+.drawer__panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(720px, 100%);
+  overflow-y: auto;
+  background: var(--bg-canvas);
+  padding: 24px;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.drawer__head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.drawer__body { display: grid; gap: 16px; }
+.drawer__actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: start; }
+.drawer__confirm { display: grid; gap: 8px; width: 100%; }
+.drawer__confirm label { display: grid; gap: 4px; }
+
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 320px; overflow-y: auto; font-size: 0.87rem; }
+.timeline__props { display: block; color: var(--text-secondary); }

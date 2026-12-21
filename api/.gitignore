@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env*.local
+!.env.example
+*.log
+.DS_Store
+
+# Os arquivos dos livros e os envios em andamento. Conteúdo de usuário:
+# nunca entra no repositório e nunca é servido como estático.
+storage/
+storage-test/

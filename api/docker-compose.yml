@@ -1,0 +1,22 @@
+# O Postgres de desenvolvimento. Porta 5434 porque a 5433 já é do Bardofolk
+# na mesma máquina, e as duas APIs sobem juntas sem se pisar.
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: pinha-db
+    environment:
+      POSTGRES_USER: pinha
+      POSTGRES_PASSWORD: pinha
+      POSTGRES_DB: pinha
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - pinha-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pinha -d pinha"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pinha-pgdata:

@@ -1,0 +1,333 @@
+# Pinha Book · API
+
+Backend próprio do Pinha Book. Node 22.6+ · Fastify 5 · Postgres 17 · Drizzle ·
+Zod · jose. As mesmas ferramentas e convenções da API do Bardofolk.
+
+O app é **offline-first e continua completo sem conta**. Esta API existe para
+três coisas, e nenhuma delas é necessária para ler:
+
+1. **Pinha Nuvem (pago):** guardar os livros e os dados de leitura e
+   sincronizar Windows, Android, iOS e web.
+2. **Assinatura pelas lojas:** validar no servidor os recibos da App Store, do
+   Google Play e da Microsoft Store.
+3. **Analytics próprio:** eventos de uma lista fechada, só com consentimento,
+   lidos pelo backoffice (`../backoffice`).
+
+Produto e regras: [`docs/CONTA-E-ASSINATURA.md`](../docs/CONTA-E-ASSINATURA.md)
+e [`docs/DADOS-E-RASTREAMENTO.md`](../docs/DADOS-E-RASTREAMENTO.md). Mudou uma
+regra ou o schema, muda o documento na mesma entrega.
+
+## Subir localmente
+
+```powershell
+cd api
+npm install
+npm run env:local        # cria o .env com quatro chaves aleatórias (não sobrescreve)
+npm run db:up            # Postgres 17 no Docker, porta 5434
+npm run db:migrate
+npm run db:seed -- --demo   # planos, admin local e dados de exemplo para o backoffice
+npm run dev              # http://localhost:3340
+```
+
+```powershell
+npm run typecheck
+npm test                 # 85 testes contra o Postgres real, em série
+npm run smoke            # 33 passos por HTTP de verdade (ver "Testes")
+```
+
+Sem as variáveis obrigatórias o processo **não sobe** — de propósito, como no
+Bardofolk. `NODE_ENV` é uma delas e não tem padrão: no servidor é
+**`NODE_ENV=production`**, e é ela que liga as travas de produção. Em produção,
+o `env.ts` exige ainda CORS fechado, HTTPS, Google, Apple (inclusive a chave de
+revogação) e as quatro chaves diferentes entre si.
+
+O backoffice local entra sem Google com `ADMIN_DEV_LOGIN=true` (o
+`env:local` já liga) e o e-mail `admin@pinha.local` do seed. Essa porta só é
+registrada com a variável e `NODE_ENV` development ou test, só atende quem chama
+do próprio computador, e o processo recusa subir com ela em produção ou com
+`PUBLIC_API_URL` fora de localhost. Nunca monte o `.env` do servidor a partir
+do `.env` local.
+
+## Estrutura
+
+```
+src/
+  main.ts            entrada de produção (síncrona no topo: regra da Hostinger)
+  server.ts          Fastify, helmet, CORS, rate limit, log sem token
+  env.ts             configuração validada na partida
+  auth/              Google, Apple, sessão, fluxo web da Apple, backoffice
+  modules/           regras de negócio (uma por domínio), com teste
+  stores/            verificação de recibo: Apple (JWS), Google Play, Microsoft
+  storage/           arquivos no disco e URLs assinadas
+  analytics/         lista fechada, ingestão, retenção
+  routes/            HTTP só: valida, autoriza, chama o módulo
+  jobs/              o laço de manutenção (de hora em hora)
+  db/                schema, migrações, seed
+```
+
+## As rotas (contrato para os apps)
+
+Envelope igual ao do Bardofolk: sucesso `{ "data": … }`; erro
+`{ "error": { "code", "message", "userMessage" }, "meta"? }`. **O app liga a
+mensagem ao `code`**, nas três línguas do app; `userMessage` (em português) é
+só o texto de reserva. 429 traz `Retry-After`.
+
+Todo pedido autenticado manda `Authorization: Bearer <accessToken>`. O app
+pode mandar `X-Device-ID` (o mesmo `deviceId` do login) e `X-Request-ID`.
+
+`device` = `{ deviceId: string (8–100, [A-Za-z0-9._:-]), platform: "ios"|"android"|"windows"|"web", appVersion? }`.
+
+### Entrar (só Google e Apple — não existe cadastro por e-mail)
+
+| Rota | Corpo | Quem usa |
+|---|---|---|
+| `POST /v1/auth/google` | `{ idToken, nonce?, device, anonId? }` | iOS, Android, web (SDK do Google entrega o `id_token`) |
+| `POST /v1/auth/google/desktop` | `{ code, codeVerifier, redirectUri, device, anonId? }` | Windows: navegador do sistema + loopback `http://127.0.0.1:<porta>/…` + PKCE |
+| `POST /v1/auth/apple` | `{ idToken, nonce, authorizationCode?, device, anonId? }` | iOS nativo. Mande o `nonce` cru; o SHA-256 dele vai para a Apple |
+| `GET /v1/auth/apple/start` | `?return=loopback&port=N` ou `?return=deeplink` ou `?return=web`, `&challenge=<S256>&state=<do app>` | Windows, Android, web: abre no navegador |
+| `POST /v1/auth/apple/callback` | (form da Apple) | a Apple chama; responde 303 para o app |
+| `POST /v1/auth/handoff` | `{ code, codeVerifier, device, anonId? }` | o app troca o código que voltou por sessão |
+| `POST /v1/auth/refresh` | `{ refreshToken, device? }` | todos |
+| `POST /v1/auth/logout` | `{ refreshToken }` | 204 |
+| `POST /v1/auth/logout-all` | — (Bearer) | "Sair de todos os aparelhos": 204 |
+
+Resposta de entrada: `{ accessToken, refreshToken, expiresIn, newAccount, account }`,
+com `account = { id, email, providers, storeAccountToken, cloud, createdAt }`.
+
+**Sessão.** Access token JWT de 15 minutos, em memória. Refresh opaco de 60
+dias no armazenamento seguro do aparelho (Keychain, Keystore,
+`safeStorage` do Electron), **rotativo**: cada `refresh` devolve um novo e
+invalida o anterior; reapresentar o antigo derruba o aparelho inteiro
+(`REFRESH_TOKEN_REUSED`). Só o hash do refresh vai para o banco.
+
+**Apple pelo navegador (Windows, Android, web).** O app gera um
+`codeVerifier` (43–128 caracteres), abre
+`/v1/auth/apple/start?return=…&challenge=base64url(sha256(verifier))`, a Apple
+volta para `/v1/auth/apple/callback` (HTTPS, aqui) e o navegador é mandado
+para `http://127.0.0.1:<porta>/callback?code=…&state=…` ou
+`pinhabook://auth/callback?code=…`. O app chama `/v1/auth/handoff` com o
+`code` e o `codeVerifier`. O código vale dois minutos e uma vez; sem o
+verifier não vale nada — um link `pinhabook://` interceptado é inútil.
+Cancelado na Apple, volta `?error=cancelled`.
+
+**Google no Windows.** Navegador do sistema (o Google bloqueia webview
+embutida), redirect para `http://127.0.0.1:<porta livre>/` e PKCE. O app manda
+o `code`, o `codeVerifier` e o `redirectUri` exato; a troca com o Google é
+feita aqui, para o instalador não carregar segredo nenhum.
+
+### A conta
+
+| Rota | |
+|---|---|
+| `GET /v1/me` | conta, `cloud` (`mode: full | read_only | none`) e `usage` (bytes, livros, cota) |
+| `GET /v1/me/export` | JSON com tudo que o servidor tem sobre a pessoa (LGPD) |
+| `DELETE /v1/me` | corpo `{ "confirm": "DELETE_MY_ACCOUNT" }`. Exclui e revoga a Apple |
+| `POST /v1/me/analytics-consent` | `{ granted }` — o servidor só emite `sync_completed` com isto |
+
+Antes de excluir, o app **avisa que a assinatura continua na loja** e mostra
+como cancelar (exigência da App Store).
+
+### Sincronização
+
+| Rota | |
+|---|---|
+| `POST /v1/sync/push` | `{ deviceId, platform, appVersion?, changes: [{ collection, id, updatedAt, deletedAt?, data }] }` (≤ 500) |
+| `GET /v1/sync/pull` | `?since=<rev>&limit=<≤1000>` → `{ changes, rev, hasMore }` |
+
+Resposta do push: `{ rev, applied, remapped: [{collection, from, to}], stale, rejected }`.
+**Aplique `remapped` antes do próximo push** (troque o id local). `stale` são
+mudanças mais velhas que as do servidor: o próximo pull traz a vencedora.
+`410 SYNC_RESET_REQUIRED` = o aparelho ficou mais de 180 dias parado: baixe
+tudo de novo com `since=0`.
+
+Coleções e campos (`updatedAt`/`deletedAt` em milissegundos):
+
+| `collection` | `data` | chave natural | conflito |
+|---|---|---|---|
+| `book` | `md5, title, author?, format, sizeBytes, pageCount?, addedAt, lastOpenedAt?` | md5 | último vence; apagar tira o arquivo da nuvem |
+| `position` | `bookId, page?, locator?, progress (0–1), platform?` | livro | a mais recente vence |
+| `bookmark` | `bookId, page?, locator?, label?` | livro + página/local | último vence |
+| `highlight` | `bookId, page?, locator?, text, note?, color?` | — | último vence |
+| `word` | `term, lang, ipa?, translation?, status, lookupCount` | idioma + termo | campos: último vence; `lookupCount` é **deste aparelho** e o servidor soma |
+| `word_occurrence` | `wordId, bookId?, page?, sentence?` | — | união |
+| `reading_day` | `day (AAAA-MM-DD), bookId, seconds, pages` | aparelho + dia + livro | um por aparelho, só cresce; o app soma |
+| `setting` | `key, value` | chave | último vence |
+
+`push` exige assinatura viva; `pull` vale também na janela só leitura.
+
+### Livros na nuvem
+
+| Rota | |
+|---|---|
+| `POST /v1/uploads` | `{ md5, sizeBytes, format }` → `{ status: "exists", file }` ou `{ status: "upload", upload }` |
+| `GET /v1/uploads/:id` | `{ receivedBytes, sizeBytes, chunkMaxBytes, expiresAt }` — para retomar |
+| `PUT /v1/uploads/:id?offset=N` | corpo `application/octet-stream`, ≤ `chunkMaxBytes` (8 MB) |
+| `POST /v1/uploads/:id/complete` | confere MD5, formato e DRM; devolve o arquivo |
+| `DELETE /v1/uploads/:id` | desiste |
+| `GET /v1/files` | os livros da nuvem (sem título: o título vem do sync, `book.md5`) |
+| `POST /v1/files/:md5/url` | `{ url, expiresAt, sizeBytes, format }`: URL assinada de 5 minutos |
+| `DELETE /v1/files/:md5` | tira da nuvem e devolve a cota |
+| `GET /v1/files/download?t=…` | o download; aceita `Range: bytes=N-` |
+
+Como **o que sobe pelo celular aparece no desktop e na web**: o celular manda o
+arquivo (`/v1/uploads`) e o registro `book` com o mesmo `md5` (`/v1/sync/push`).
+Os outros aparelhos recebem o `book` no `pull`, veem pelo `GET /v1/files` que o
+`md5` está na nuvem e baixam pela URL assinada quando a pessoa abrir.
+
+**O Windows precisa calcular o MD5** além do SHA-256 que já usa: é a chave da
+nuvem nos dois apps.
+
+Erros que o app trata: `CLOUD_REQUIRED` / `CLOUD_READ_ONLY` (402),
+`CLOUD_QUOTA_EXCEEDED` / `BOOK_TOO_LARGE` (413), `UPLOAD_OFFSET_MISMATCH` (409,
+com `meta.receivedBytes`), `UPLOAD_CHECKSUM_MISMATCH`, `BOOK_DRM_PROTECTED`,
+`BOOK_FORMAT_MISMATCH` (422).
+
+### Assinatura
+
+| Rota | Corpo |
+|---|---|
+| `GET /v1/store/products` | (público) os planos à venda |
+| `POST /v1/store/apple` | `{ signedTransaction, signedRenewalInfo? }` (StoreKit 2 `jwsRepresentation`) |
+| `POST /v1/store/google` | `{ purchaseToken, packageName? }` |
+| `GET /v1/store/microsoft/ticket` | → `{ serviceTicket, publisherUserId }` |
+| `POST /v1/store/microsoft` | `{ storeIdKey, productId }` |
+| `POST /v1/webhooks/apple` | App Store Server Notifications v2 |
+| `POST /v1/webhooks/google` | push do Pub/Sub (RTDN), com OIDC |
+
+Todas devolvem `{ cloud }` atualizado. **Na compra, grave o
+`account.storeAccountToken`** como `appAccountToken` (StoreKit),
+`obfuscatedAccountId` (Play Billing) e `publisherUserId` (Microsoft): é o que
+prende a assinatura à conta. O Windows revalida ao abrir (a Microsoft não
+avisa renovação).
+
+### Analytics
+
+| Rota | |
+|---|---|
+| `POST /v1/events` | `{ anonId, platform, appVersion, schemaVersion, events: [{ eventId, name, ts, props }] }` (≤ 200) |
+| `POST /v1/events/forget` | `{ anonId }` — "apagar meus dados de uso" de quem não tem conta |
+
+A lista fechada é [`src/analytics/events.ts`](src/analytics/events.ts): dado
+puro, para os apps copiarem e validarem antes de enfileirar. Só envie com
+consentimento; ao revogar, mande um lote sem `anonId` com um único
+`analytics_consent_set { granted: false }`.
+
+### Backoffice
+
+`/v1/admin/*`, com token próprio (`aud: backoffice`). Ver
+[`../backoffice/README.md`](../backoffice/README.md).
+
+## Decisões
+
+**Só login social, e login é o cadastro.** Não existe senha nem link por
+e-mail. Google e Apple com o mesmo e-mail **verificado** caem na mesma conta;
+sem e-mail verificado (ou com o relay da Apple) viram contas separadas — não
+temos como provar que são a mesma pessoa.
+
+**Nenhum nome é guardado.** O e-mail é guardado cifrado (AES-256-GCM, para a
+pessoa ver em "Conta") e como HMAC (para ligar Google e Apple). O backoffice
+não vê nenhum dos dois: só o pseudônimo `L-XXXXXX`, derivado do id com HMAC.
+
+**A conta é conferida a cada requisição.** Uma leitura por chave primária, e
+excluir a conta ou "sair de todos" corta na hora, sem esperar o access token
+vencer.
+
+**Excluir é apagar, não anonimizar.** Ao contrário do Bardofolk (onde o pedido
+de resgate é registro financeiro do balcão), aqui o único registro financeiro
+é a assinatura, e ela já mora na loja. Sai tudo; fica a linha da
+`entitlement` **sem dono** (prova de cobrança, para estorno e contabilidade) e
+a linha de `privacy_request` com o pseudônimo. A revogação na Apple tem fila
+cifrada (`apple_revocation`): se a Apple estiver fora do ar, a conta sai mesmo
+assim e o laço tenta de novo.
+
+**Uma assinatura, uma conta.** O mesmo recibo em outra conta é recusado
+(`PURCHASE_BELONGS_TO_OTHER_ACCOUNT`), e o token de conta gravado na compra
+precisa bater (`PURCHASE_ACCOUNT_MISMATCH`). A exceção é a conta dona ter sido
+excluída: quem volta pode reclamar a assinatura.
+
+**Recibo da Apple sem chamar a Apple.** O JWS do StoreKit 2 é verificado aqui:
+raiz fixada (Apple Root CA - G3), cadeia, OIDs da App Store e assinatura ES256.
+O Google não assina o recibo, então a API pergunta à Play Developer API — também
+quando chega a notificação, cujo corpo nunca é usado como verdade.
+
+**Desduplicação nunca pula o envio entre contas.** Na mesma conta, o MD5 basta.
+Entre contas, a resposta "já temos, não precisa enviar" entregaria o livro a
+quem só sabe o hash (e MD5 tem colisão fabricável). Cada conta envia os bytes;
+o servidor calcula o SHA-256 do que recebeu e só então guarda uma cópia. A cota
+conta o tamanho de cada livro da conta, mesmo compartilhado em disco.
+
+**Arquivos no disco do servidor, privados.** Sem bucket, sem mais um terceiro
+com os livros. O caminho é só hash e UUID (sem nome de usuário, sem travessia),
+fora de pasta pública. O download é por URL assinada de 5 minutos com chave
+própria (`FILE_URL_SECRET`), presa à conta e ao arquivo. Trocar por um
+armazenamento S3 mexe só em `storage/blobStore.ts`.
+
+**DRM e formato pelos bytes.** PDF com manipulador de segurança que não seja
+`/Standard` (Adobe ADEPT, FileOpen…), EPUB com `rights.xml`, LCP, FairPlay ou
+`encryption.xml` cifrando conteúdo, MOBI/AZW3 com criptografia Mobipocket e ZIP
+com entrada cifrada são recusados. O embaralhamento de fontes do EPUB não é DRM
+e passa. O formato declarado tem de bater com a assinatura do arquivo.
+
+**`rev` por conta, com a linha travada.** Uma sequência global pularia mudanças
+quando duas transações confirmam fora de ordem. Por conta e com `FOR UPDATE`,
+as escritas de uma conta ficam em fila e o `pull` nunca perde nada.
+
+**Analytics opt-in, lista fechada, 12 meses.** Sem campo de texto livre em
+evento nenhum: todo valor é enum, número com faixa ou booleano. O recusado vira
+contagem por motivo, nunca conteúdo. `events` é particionada por mês; o laço
+agrega `daily_metrics` e apaga a partição inteira depois de 12 meses.
+
+**Log sem segredo.** Sem corpo de requisição, sem `Authorization`, sem query
+(onde mora o token do download), sem IP.
+
+**Monorrepositório.** `api/` e `backoffice/` moram aqui, ao lado dos apps, em
+vez de repositórios separados como no Bardofolk: o contrato das rotas muda junto
+com os apps, e um PR só mostra os dois lados. Separar depois é mover a pasta.
+
+## O laço de manutenção
+
+`src/jobs/index.ts`, de hora em hora, dentro do processo (como no Bardofolk):
+partições do mês, agregado diário, retenção de 12 meses, fila de revogação da
+Apple, envios vencidos e órfãos, conteúdo sem dono, nuvens vencidas há mais de
+90 dias, lápides de 180 dias, sessões mortas e fluxos de login vencidos. Todo
+passo é repetível; com várias instâncias, rodar duas vezes dá o mesmo resultado.
+
+## O que ainda depende de contas (com o dono do produto)
+
+Nada disto foi criado. Cada item é uma conta, chave ou cobrança, e fica com o
+dono do produto:
+
+| Item | Onde | Variáveis |
+|---|---|---|
+| Domínio e HTTPS da API (a Apple exige) | hospedagem | `PUBLIC_API_URL`, `CORS_ORIGINS` |
+| Hospedagem Node + Postgres 17 | Hostinger (VPS) ou Postgres gerenciado | **`NODE_ENV=production`**, `DATABASE_URL`, `STORAGE_DIR` em disco persistente com backup |
+| Clientes OAuth do Google (iOS, Android, web, desktop, backoffice) | Google Cloud Console | `GOOGLE_CLIENT_IDS`, `GOOGLE_DESKTOP_CLIENT_*`, `GOOGLE_BACKOFFICE_CLIENT_IDS` |
+| Apple Developer (US$ 99/ano): App ID com Sign in with Apple, Services ID com o retorno `https://<api>/v1/auth/apple/callback`, chave .p8 | Apple Developer | `APPLE_BUNDLE_ID`, `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` |
+| Assinaturas na App Store + URL das notificações v2 (`/v1/webhooks/apple`) | App Store Connect | `APPLE_APP_ID` |
+| Google Play Console (US$ 25), assinatura, conta de serviço com acesso à API, tópico Pub/Sub com push autenticado para `/v1/webhooks/google` | Play Console + Google Cloud | `GOOGLE_PLAY_*`, `GOOGLE_PUBSUB_*` |
+| Add-on de assinatura na Microsoft Store + app no Entra ID ligado ao Partner Center | Partner Center + Azure | `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` |
+| Preço e cota do plano | decisão de produto | `store_product` (o seed usa R$ 9,90/R$ 89,90 **de exemplo**), `CLOUD_QUOTA_BYTES` |
+| Deploy | `.hostinger/site.example.json` → `site.json` com o domínio real | — |
+
+O caminho de cada loja está implementado conforme a documentação delas, e o da
+Apple é testado com uma cadeia de certificados de teste. **Google Play e
+Microsoft Store só podem ser provados de ponta a ponta com as contas reais.**
+
+## Testes
+
+Módulos contra o Postgres real, em série (`--test-concurrency=1`, o mesmo
+motivo do Bardofolk: um banco só), e as rotas pelo servidor montado com
+`inject` (sem socket). `src/test/setup.ts` marca o processo como de teste,
+troca a raiz da Apple pela de `src/stores/fixtures/` e liga chaves locais de
+Google e Apple. Cada guarda de segurança foi quebrada de propósito uma vez para
+confirmar que o teste dela falha.
+
+`npm run smoke` ([`scripts/smoke-test.ts`](scripts/smoke-test.ts)) é o teste
+de fumaça: sobe a API numa porta real e percorre por `fetch` os fluxos de um
+cliente — entrada, rotação e reuso do refresh, assinatura, sync com conflito,
+envio em partes com retomada, MD5, DRM, cota, download assinado e o vencimento
+dele, analytics com campo fora da lista, backoffice com e sem administrador, e
+exclusão de conta. Roda com `NODE_ENV=test`, porque não existe porta de
+entrada de teste para contas do app: só nesse modo a API aceita ID tokens de
+chaves locais e recibos da cadeia de teste. Imprime uma tabela com pedido,
+esperado e resultado, e sai com 1 se algum passo falhar.

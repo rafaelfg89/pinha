@@ -1,0 +1,39 @@
+/*
+  Carregado com `--import` antes de qualquer teste.
+
+  - Marca o processo como de teste antes de o `env.ts` ser lido. Só com
+    `NODE_ENV=test` as portas de teste (chaves locais de Google e Apple)
+    abrem. `--env-file` não sobrescreve variável que já existe, então isto
+    vence o `NODE_ENV=development` do `.env`.
+  - Troca a raiz confiável da App Store pela raiz de teste de
+    `src/stores/fixtures/` — em qualquer outro processo vale a da Apple.
+  - Dá às audiências de Google e Apple valores de teste, para os testes não
+    dependerem do `.env` de quem roda.
+*/
+import { generateKeyPairSync, X509Certificate } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+
+const root = new X509Certificate(readFileSync(new URL('../stores/fixtures/root.pem', import.meta.url)))
+
+// Uma chave .p8 de mentira, só para o `client_secret` da Apple ser assinável
+// nos testes de revogação (a chamada à Apple é trocada por uma falsa).
+const appleKey = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' })
+
+Object.assign(process.env, {
+  APPLE_TEAM_ID: 'TESTTEAM01',
+  APPLE_KEY_ID: 'TESTKEY001',
+  APPLE_PRIVATE_KEY: String(appleKey),
+  NODE_ENV: 'test',
+  STORAGE_DIR: './storage-test',
+  APPLE_ROOT_FINGERPRINTS: root.fingerprint256.replace(/:/g, ''),
+  GOOGLE_CLIENT_IDS: 'test-ios.apps.googleusercontent.com,test-android.apps.googleusercontent.com',
+  GOOGLE_BACKOFFICE_CLIENT_IDS: 'test-backoffice.apps.googleusercontent.com',
+  APPLE_BUNDLE_ID: 'com.studioaraucaria.pinha.test',
+  APPLE_SERVICES_ID: 'com.studioaraucaria.pinha.test.web',
+  WEB_APP_URL: 'https://web.pinha.test',
+  CORS_ORIGINS: 'https://backoffice.pinha.test,https://web.pinha.test',
+  // Cota pequena para o teste de cota não precisar de gigabytes.
+  CLOUD_QUOTA_BYTES: '200000',
+  UPLOAD_CHUNK_MAX_BYTES: '65536',
+  ADMIN_DEV_LOGIN: 'false',
+})
