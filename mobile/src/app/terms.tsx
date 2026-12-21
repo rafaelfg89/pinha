@@ -25,8 +25,9 @@ export default function TermsScreen() {
   const { twoPane, gutter, width } = useWindowLayout()
   const dialog = useDialog()
   const [busy, setBusy] = useState(false)
-  // Quem já tinha escolhido não compartilhar continua assim: a tela não diz "já ligado".
-  const sharing = useSetting(() => SHARING_GROUPS.some(settings.shares))
+  // Quem já tinha desligado algum grupo continua assim: "já ligado" lista só os que estão.
+  const on = useSetting(() => SHARING_GROUPS.filter(settings.shares).join())
+  const listed = on ? SHARING_GROUPS.filter(group => on.split(',').includes(group)) : SHARING_GROUPS
   const artSize = twoPane ? Math.min(360, width / 3) : 140
 
   const decline = async () => {
@@ -55,10 +56,10 @@ export default function TermsScreen() {
           </View>
           <Text style={[type.body, { color: c.textPrimary }]}>{t('terms.body')}</Text>
           <Text accessibilityRole="header" style={[type.button, { color: c.textPrimary }]}>
-            {t(sharing ? 'terms.shared' : 'terms.sharedOff')}
+            {t(on ? 'terms.shared' : 'terms.sharedOff')}
           </Text>
           <Card>
-            {SHARING_GROUPS.map(group => {
+            {listed.map(group => {
               const Icon = GROUP_ICONS[group]
               return (
                 <View key={group} accessible style={styles.group}>
@@ -71,7 +72,7 @@ export default function TermsScreen() {
               )
             })}
           </Card>
-          <Text style={[type.body, { color: c.textPrimary }]}>{t(sharing ? 'terms.control' : 'terms.controlOff')}</Text>
+          <Text style={[type.body, { color: c.textPrimary }]}>{t(on ? 'terms.control' : 'terms.controlOff')}</Text>
           <View>
             <Text style={[type.body, { color: c.textPrimary }]}>
               {['before', 'terms', 'and', 'policy', 'after'].map(part => t(`terms.consent.${part}`)).join('')}
