@@ -46,6 +46,7 @@ globalThis.__stubs = {
     },
   },
   constants: { default: { expoConfig: { version: '0.1.0' } } },
+  images: {},
   localization: { getLocales: () => [{ languageTag: 'pt-BR' }] },
 }
 const STUBS = {
@@ -58,6 +59,8 @@ const STUBS = {
   'expo-localization': ['localization', 'getLocales'],
   'expo-document-picker': [null],
   'expo-file-system/legacy': [null],
+  'expo-image-manipulator': ['images', 'ImageManipulator', 'SaveFormat'],
+  'expo-image-picker': [null],
 }
 const stubs = {
   name: 'stubs',
