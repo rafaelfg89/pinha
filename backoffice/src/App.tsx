@@ -8,6 +8,7 @@ import { Users } from './screens/Users.tsx'
 import { Health } from './screens/Health.tsx'
 import { Subscriptions } from './screens/Subscriptions.tsx'
 import { Privacy } from './screens/Privacy.tsx'
+import { Reading } from './screens/Reading.tsx'
 import { hasSession, me, onSessionLost, type Admin } from './lib/session.ts'
 
 export function App() {
@@ -33,6 +34,7 @@ export function App() {
           <Route path="users" element={<Users admin={admin} />} />
           <Route path="health" element={<Health />} />
           <Route path="subscriptions" element={<Subscriptions />} />
+          <Route path="reading" element={<Reading />} />
           <Route path="privacy" element={<Privacy />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

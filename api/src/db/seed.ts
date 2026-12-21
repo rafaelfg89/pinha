@@ -12,10 +12,11 @@
 import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { closeConnection, db } from './client.ts'
-import { account, adminAccount, cloudFile, blob, entitlement, events, identities, storeProduct, syncItem } from './schema.ts'
+import { account, adminAccount, analyticsConsent, cloudFile, blob, entitlement, events, identities, storeProduct, syncItem, termsAcceptance } from './schema.ts'
 import { env } from '../env.ts'
 import { pseudonymFor } from '../lib/crypto.ts'
 import { EVENT_SCHEMA_VERSION } from '../analytics/events.ts'
+import { NOTICE_VERSION } from '../analytics/ingest.ts'
 import { rollupDay } from '../analytics/retention.ts'
 
 // Só em development: o seed cria administradores de exemplo (admin@pinha.local).
@@ -148,10 +149,52 @@ async function demoData() {
     }
   }
 
+  await demoReading(engaged)
+
   for (let back = 0; back < 46; back++) {
     await rollupDay(db, new Date(now - back * 86_400_000).toISOString().slice(0, 10))
   }
   console.log(`exemplo: ${installs.length} instalações, ${rows.length} eventos, ${engaged.length} contas`)
+}
+
+/** Livros em domínio público e hábitos inventados, para a tela B07. */
+async function demoReading(installs: Array<{ anonId: string; platform: 'android' | 'ios' | 'windows'; appVersion: string }>) {
+  const shelf = [
+    ['Dom Casmurro', 'Machado de Assis', 256],
+    ['Memórias póstumas de Brás Cubas', 'Machado de Assis', 240],
+    ['Pride and Prejudice', 'Jane Austen', 432],
+    ['Frankenstein', 'Mary Shelley', 280],
+    ['O cortiço', 'Aluísio Azevedo', 304],
+    ['Iracema', 'José de Alencar', 180],
+    ['Moby-Dick', 'Herman Melville', 635],
+    ['Dracula', 'Bram Stoker', 418],
+  ] as const
+  const rows: Array<typeof events.$inferInsert> = []
+  for (const inst of installs) {
+    const [link] = await db.select({ userId: identities.userId }).from(identities).where(sql`${identities.anonId} = ${inst.anonId}`)
+    if (!link) continue
+    await db.insert(termsAcceptance).values({ accountId: link.userId, version: NOTICE_VERSION })
+    await db.insert(analyticsConsent).values({ accountId: link.userId, granted: true, noticeVersion: NOTICE_VERSION })
+    const base = { anonId: inst.anonId, userId: link.userId, platform: inst.platform, appVersion: inst.appVersion, schemaVersion: EVENT_SCHEMA_VERSION }
+    // Os primeiros da estante são os mais comuns, para a lista ter ordem.
+    const mine = shelf.filter((_, i) => rand() > i * 0.11)
+    let finished = 0
+    for (const [title, author, pages] of mine) {
+      const progress = rand() > 0.6 ? 100 : Math.floor(rand() * 95)
+      if (progress === 100) finished++
+      rows.push({
+        ...base, eventId: randomUUID(), ts: new Date(Date.now() - rand() * 6 * 86_400_000), name: 'book_reading_updated',
+        props: { title, author, medium: pick(['digital', 'digital', 'paper']), status: progress === 100 ? 'finished' : progress ? 'reading' : 'want', pages, progress, minutes: Math.round((pages * progress * 1.6) / 100) },
+      })
+    }
+    const activeDays = 4 + Math.floor(rand() * 24)
+    const average = 10 + Math.floor(rand() * 60)
+    rows.push({
+      ...base, eventId: randomUUID(), ts: new Date(Date.now() - rand() * 86_400_000), name: 'reading_profile_updated',
+      props: { books_total: mine.length + Math.floor(rand() * 25), books_reading: mine.length - finished, books_finished: finished, books_finished_year: finished, active_days_30: activeDays, minutes_30: activeDays * average, avg_minutes_active_day: average, streak: Math.floor(rand() * activeDays), daily_goal_minutes: 30 },
+    })
+  }
+  if (rows.length) await db.insert(events).values(rows)
 }
 
 /**

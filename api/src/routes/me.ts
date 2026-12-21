@@ -5,6 +5,7 @@
  *   GET    /v1/me/export               tudo que o servidor tem sobre a pessoa (JSON)
  *   DELETE /v1/me  { confirm }         exclui a conta (App Store 5.1.1(v), LGPD)
  *   POST   /v1/me/analytics-consent    { granted }
+ *   POST   /v1/me/terms                { version }  aceite dos termos
  */
 
 import type { FastifyInstance } from 'fastify'
@@ -13,7 +14,7 @@ import { db } from '../db/client.ts'
 import { recordConsent } from '../analytics/ingest.ts'
 import { currentAccount, requireAccount } from '../auth/guard.ts'
 import { ok } from '../lib/http.ts'
-import { accountSummary, deleteAccount, exportAccount } from '../modules/account.ts'
+import { acceptTerms, accountSummary, deleteAccount, exportAccount } from '../modules/account.ts'
 import { privacyRequest } from '../db/schema.ts'
 import { pseudonymFor } from '../lib/crypto.ts'
 
@@ -52,6 +53,24 @@ export async function meRoutes(app: FastifyInstance) {
   app.post('/v1/me/analytics-consent', async (req, reply) => {
     const { granted } = z.object({ granted: z.boolean() }).parse(req.body)
     await recordConsent(db, currentAccount(req).id, granted)
+    return reply.status(204).send()
+  })
+
+  /**
+   * O texto vigente mora nos apps (`TERMOS.md`); aqui só a data dele. Data que
+   * ainda não chegou é recusada: seria aceitar um texto que não existe. A folga
+   * de um dia cobre quem está num fuso à frente do servidor.
+   */
+  app.post('/v1/me/terms', async (req, reply) => {
+    const { version } = z
+      .object({
+        version: z
+          .string()
+          .date()
+          .refine((v) => Date.parse(v) <= Date.now() + 86_400_000, 'versão no futuro'),
+      })
+      .parse(req.body)
+    await acceptTerms(db, currentAccount(req).id, version)
     return reply.status(204).send()
   })
 }

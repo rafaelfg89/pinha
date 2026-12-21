@@ -12,7 +12,8 @@
  *   partição não é coisa que o Drizzle saiba criar: ver a migração 0000.
  *
  * O que **não** existe aqui de propósito: nome da pessoa, e-mail em claro,
- * conteúdo de livro, palavra consultada em analytics.
+ * conteúdo de livro, palavra consultada em analytics. Título e autor existem em
+ * `events`, só de quem tem conta e consentiu (`book_reading_updated`).
  */
 
 import { sql } from 'drizzle-orm'
@@ -471,6 +472,24 @@ export const analyticsConsent = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('analytics_consent_account').on(t.accountId, t.createdAt)],
+)
+
+/**
+ * O aceite dos termos, como histórico: qual versão, e quando. É a prova do
+ * aceite, e o que evita perguntar de novo em outro aparelho.
+ */
+export const termsAcceptance = pgTable(
+  'terms_acceptance',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    /** A data do texto aceito (`TERMS_VERSION` nos apps). */
+    version: text().notNull(),
+    acceptedAt: createdAt(),
+  },
+  (t) => [uniqueIndex('terms_acceptance_account_version').on(t.accountId, t.version)],
 )
 
 // =============================================================== backoffice

@@ -1,103 +1,240 @@
 # Política de Privacidade — Pinha Book
 
-_Última atualização: 20 de dezembro de 2026_
+_Última atualização: 21 de dezembro de 2026_
 
-O Pinha Book é um leitor de livros (PDF, EPUB e outros formatos) para Windows, Android e iOS, feito pelo Studio Araucaria. Esta política explica quais dados o app usa, onde eles ficam e com quem são compartilhados.
+O Pinha Book é um leitor de livros feito pelo Studio Araucaria. Esta política explica quais dados o app usa, para quê, onde eles ficam e como você controla cada um.
 
 ## Resumo
 
-- **Sem conta, tudo fica no seu aparelho:** livros, posição de leitura, marcadores, destaques, palavras salvas e estatísticas.
-- **Não há anúncios nem rastreamento**, e nenhum SDK de analytics de terceiros.
-- **Conta é opcional** e só existe para o **Pinha Nuvem** (pago): entrar com Google ou Apple, guardar seus livros e sincronizar entre aparelhos.
-- **Estatísticas de uso são opcionais** (você escolhe na primeira abertura) e nunca incluem o que você lê.
-- Quando você consulta uma palavra, **só essa palavra ou frase** é enviada aos serviços de dicionário e tradução descritos abaixo.
+- **Sem conta, não enviamos dados de leitura nem de uso.** Eles ficam no seu aparelho.
+- **Com conta e termos aceitos, o compartilhamento já vem ligado:** livros que você lê, hábitos de leitura e uso do app vão para o servidor do Pinha Book.
+- **Você desliga quando quiser** em Ajustes › Privacidade, por grupo, sem perder nenhum recurso.
+- **Quando você consulta uma palavra ou busca um livro de papel,** só esse texto vai para os serviços listados abaixo.
 
-Conta, Pinha Nuvem e estatísticas valem a partir da versão que os oferecer. Enquanto o app não mostrar essas opções, nada disso é coletado.
+## O que fica no seu aparelho
 
-## Dados guardados no seu computador
+- a lista de livros que você importou (caminho do arquivo, título, autor, capa e uma impressão digital do arquivo) e os livros de papel que você cadastrou, com a foto da capa;
+- a página e a posição onde você parou;
+- marcadores, trechos, notas e palavras salvas;
+- o texto dos PDFs, indexado para a busca;
+- minutos de leitura por dia e suas preferências.
 
-O app guarda num banco de dados local:
+## O que enviamos quando você tem conta
 
-- a lista de PDFs que você importou (caminho do arquivo, título, autor, capa e uma impressão digital SHA-256 do arquivo);
-- a página e a posição onde você parou em cada livro;
-- marcadores, destaques e palavras ou frases salvas, com a página de origem;
-- o texto dos PDFs, indexado para a busca "Em outros contextos";
-- dias e minutos de leitura, para as estatísticas;
-- suas preferências (tema, nome de exibição).
+**Conta.** Do Google ou da Apple recebemos um identificador e, se o provedor informar, o seu e-mail, que fica cifrado. Não guardamos o seu nome. Registramos também os aparelhos conectados (plataforma e versão do app).
 
-Sem conta, esses dados nunca saem do aparelho. Você pode apagá-los removendo os livros no app ou desinstalando o Pinha Book.
+**Livros.** Título, autor, número de páginas, se é digital ou de papel, situação, andamento e minutos lidos. Um PDF só entra aqui se tiver autor e pelo menos 49 páginas, para deixar de fora documentos pessoais. Não enviamos o arquivo nem o nome dele. Quando o PDF não informa o título, ele pode vir do nome do arquivo.
 
-## Conta e Pinha Nuvem (opcional, pago)
+**Hábitos de leitura.** Minutos e dias lidos nos últimos 30 dias, média por dia, sequência, meta diária e quantidade de livros na biblioteca, em leitura e concluídos.
 
-- **Entrada só com Google ou Apple.** Recebemos do provedor um identificador da sua conta e, se ele fornecer, seu e-mail. **Não guardamos seu nome.** O e-mail fica cifrado e serve para você ver com qual conta entrou e para juntar Google e Apple do mesmo e-mail verificado.
-- **No servidor do Pinha Book ficam:** os arquivos dos livros que você enviar, a biblioteca (título, autor e formato que o app mostra), posições de leitura, marcadores, destaques, palavras salvas e estatísticas de leitura, para sincronizar seus aparelhos. Também guardamos os aparelhos conectados (plataforma e versão do app) e o estado da sua assinatura informado pela loja.
-- **Seus livros são privados:** ninguém mais acessa os arquivos; não há compartilhamento nem link público. Você responde pelos arquivos que envia. Arquivos com DRM não são aceitos.
-- **Pagamento:** quem cobra é a loja (App Store, Google Play ou Microsoft Store). Não recebemos dados de cartão; recebemos da loja só a confirmação da assinatura.
-- **Assinatura encerrada:** a nuvem fica só para leitura e download por **90 dias** e depois é apagada. O que está no aparelho continua.
-- **Exportar e excluir:** em Ajustes › Conta você baixa tudo o que o servidor tem sobre você (arquivo JSON) e pode **excluir a conta**. A exclusão apaga a conta, a biblioteca, os livros e as estatísticas de uso, e revoga o acesso do Pinha à sua Apple ID. Guardamos só o registro de que houve uma cobrança (sem nada que identifique você), pelo prazo legal, e o registro de que o pedido foi atendido. A assinatura na loja precisa ser cancelada na própria loja.
+**Uso do app.** Telas abertas, recursos usados (como abrir um livro, consultar ou salvar uma palavra, sem dizer qual) e tema escolhido, com um identificador aleatório da instalação, a plataforma e a versão do app.
 
-## Estatísticas de uso (opcional)
+Nesses dados nunca vão o texto dos livros, trechos, notas ou as palavras que você consulta ou salva.
 
-- Só com a sua permissão, pedida na primeira abertura e alterável em Ajustes › Privacidade. "Permitir" e "Agora não" têm o mesmo peso.
-- **O que coletamos:** eventos de uma lista fechada — por exemplo, "abriu um livro (formato EPUB, retomado)", "consultou uma palavra (encontrada)", "sessão de 12 minutos" — com um identificador aleatório da instalação, a plataforma e a versão do app.
-- **O que nunca coletamos:** título, autor, nome de arquivo, texto do livro, palavras consultadas ou salvas, trechos, destaques ou notas. O servidor recusa qualquer campo fora da lista.
-- **Retenção:** os eventos são guardados por **12 meses**; depois, ficam só totais por dia, sem identificar ninguém.
-- **Onde:** no servidor do próprio Pinha Book. Nenhuma empresa de analytics recebe esses dados.
-- Desligar apaga a fila no aparelho. Você também pode pedir para apagar o que já foi enviado.
+## Para que usamos
 
-## Dados enviados a serviços externos
+- melhorar o app e corrigir problemas;
+- entender o que e como as pessoas leem;
+- decidir recursos, recomendações, planos e ofertas do Pinha Book, o que ajuda a manter a conta gratuita.
 
-Para mostrar significado, pronúncia e tradução, o app envia a palavra ou frase selecionada para:
+Usamos esses dados com base no seu aceite, que você pode retirar a qualquer momento.
 
-| Serviço | O que recebe | Para quê |
-|---|---|---|
-| [Free Dictionary API](https://dictionaryapi.dev) (`api.dictionaryapi.dev`) | a palavra consultada | definição, fonética e áudio da pronúncia |
-| [MyMemory](https://mymemory.translated.net) (`api.mymemory.translated.net`) | a palavra ou frase consultada | tradução para o idioma escolhido em Ajustes (português ou espanhol) |
+## Onde ficam e por quanto tempo
 
-Nenhum dado pessoal, nome de arquivo ou conteúdo do livro além do trecho selecionado é enviado. Como em qualquer acesso à internet, esses serviços recebem o endereço IP do seu computador e seguem as próprias políticas de privacidade. As respostas ficam em cache local para não repetir consultas.
+- Ficam no servidor do Pinha Book. Nenhuma outra empresa recebe esses dados para uso próprio. Se um dia isso mudar, avisamos e pedimos a sua permissão antes.
+- Guardamos os registros por 12 meses. Depois, ficam só totais que não identificam ninguém.
 
-A pronúncia alternativa usa as vozes instaladas no aparelho, sem enviar nada.
+## Como você controla
+
+Em Ajustes › Privacidade você pode:
+
+- ligar ou desligar livros, hábitos e uso do app, separadamente;
+- baixar tudo o que o servidor tem sobre você;
+- apagar o que este computador já enviou.
+
+Em Ajustes › Conta você pode excluir a conta, o que apaga os dados dela no servidor. Fica só o registro de que o pedido foi atendido e, se houve compra, o da cobrança, pelo prazo legal.
+
+Pela LGPD, você também pode pedir confirmação, correção e informações sobre o uso dos seus dados pelo contato abaixo.
+
+## Dicionário e tradução
+
+Para mostrar significado, pronúncia e tradução, com ou sem conta, o app envia a palavra ou frase consultada para:
+
+- [Free Dictionary API](https://dictionaryapi.dev): definição, fonética e áudio da pronúncia;
+- [MyMemory](https://mymemory.translated.net): tradução para o idioma escolhido em Ajustes.
+
+Como em qualquer acesso à internet, esses serviços recebem o endereço IP do seu computador e seguem as próprias políticas. As respostas ficam guardadas no aparelho para não repetir consultas. A pronúncia alternativa usa as vozes instaladas no Windows, sem enviar nada.
+
+## Busca de livros de papel
+
+Quando você usa a busca para cadastrar um livro de papel, o app envia o texto que você digitou ou o ISBN para o [Open Library](https://openlibrary.org), do Internet Archive, e baixa de lá as capas. Isso só acontece se você usar a busca, com ou sem conta, e nenhum dado da sua conta vai junto. O serviço recebe o endereço IP do seu computador e segue a própria política. A capa escolhida fica guardada no aparelho.
 
 ## Crianças
 
-O Pinha Book não é dirigido a crianças. Sem conta e sem estatísticas, o app não coleta dados pessoais de ninguém. A conta do Pinha Nuvem segue a idade mínima das contas Google e Apple.
+O Pinha Book não é dirigido a crianças. A conta segue a idade mínima das contas Google e Apple.
 
 ## Contato
 
-Dúvidas ou pedidos sobre privacidade: abra uma issue em <https://github.com/rafaelfg89/pinha/issues>.
+Dúvidas ou pedidos sobre privacidade: abra uma issue em <https://github.com/rafaelfg89/pinha/issues>. As issues são públicas, então não coloque dados pessoais nelas.
 
 ---
 
-# Privacy Policy — Pinha Book (English)
+# Privacy Policy — Pinha Book
 
-_Last updated: December 20, 2026_
+_Last updated: December 21, 2026_
 
-Pinha Book is a book reader (PDF, EPUB and more) for Windows, Android and iOS made by Studio Araucaria.
+Pinha Book is a book reader made by Studio Araucaria. This policy explains which data the app uses, what for, where it is kept and how you control it.
 
-- Without an account, your books, reading position, bookmarks, highlights, saved words and reading statistics stay **only on your device**. No ads, no tracking, no third-party analytics SDK.
-- **Accounts are optional** and exist only for **Pinha Cloud** (paid): sign in with Google or Apple only. We do not store your name; your email (if the provider shares it) is stored encrypted. The server keeps the books you upload and your library data to sync your devices. Files are private; DRM files are not accepted. Payment is handled by the app store. After a subscription ends, the cloud is read-only for 90 days and then deleted. You can export everything and **delete your account in the app**, which also revokes Pinha's access to your Apple ID.
-- **Usage statistics are opt-in.** A closed list of events (never titles, file names, book text or looked-up words), kept for 12 months on Pinha Book's own server, then only daily totals.
-- These features apply from the app version that offers them.
-- When you look up a word, **only that word or phrase** is sent to [Free Dictionary API](https://dictionaryapi.dev) (definition, phonetics, pronunciation audio) and [MyMemory](https://mymemory.translated.net) (translation). These services also see your IP address, as with any internet request, and follow their own privacy policies. Responses are cached locally.
-- The fallback pronunciation uses voices installed in Windows and sends nothing.
-- You can delete all data by removing books in the app or uninstalling it.
+## Summary
 
-Contact: <https://github.com/rafaelfg89/pinha/issues>
+- **Without an account, we do not send reading or usage data.** It stays on your device.
+- **With an account and accepted terms, sharing is already on:** the books you read, your reading habits and app usage go to the Pinha Book server.
+- **You can turn it off anytime** in Settings › Privacy, group by group, without losing any feature.
+- **When you look up a word or search for a paper book,** only that text goes to the services listed below.
+
+## What stays on your device
+
+- the list of books you imported (file path, title, author, cover and a file fingerprint) and the paper books you added, with their cover photo;
+- the page and position where you stopped;
+- bookmarks, passages, notes and saved words;
+- the text of your PDFs, indexed for search;
+- reading minutes per day and your preferences.
+
+## What we send when you have an account
+
+**Account.** From Google or Apple we receive an identifier and, if the provider shares it, your email, which is stored encrypted. We do not store your name. We also record connected devices (platform and app version).
+
+**Books.** Title, author, page count, whether it is digital or paper, status, progress and minutes read. A PDF is only included if it has an author and at least 49 pages, to leave personal documents out. We do not send the file or its name. When a PDF has no title of its own, the title may come from the file name.
+
+**Reading habits.** Minutes and days read in the last 30 days, daily average, streak, daily goal and number of books in the library, in progress and finished.
+
+**App usage.** Screens opened, features used (such as opening a book, looking up or saving a word, without saying which one) and the chosen theme, with a random installation identifier, the platform and the app version.
+
+This data never includes book text, passages, notes or the words you look up or save.
+
+## What we use it for
+
+- improving the app and fixing problems;
+- understanding what and how people read;
+- deciding on Pinha Book features, recommendations, plans and offers, which helps keep the free account going.
+
+We use this data based on your acceptance, which you can withdraw at any time.
+
+## Where it is kept and for how long
+
+- It is kept on the Pinha Book server. No other company receives this data for its own use. If that ever changes, we will tell you and ask for your permission first.
+- We keep the records for 12 months. After that, only totals that identify no one remain.
+
+## How you control it
+
+In Settings › Privacy you can:
+
+- turn books, habits and app usage on or off separately;
+- download everything the server has about you;
+- delete what this computer has already sent.
+
+In Settings › Account you can delete your account, which deletes its data on the server. Only the record that the request was fulfilled remains and, if there was a purchase, the billing record, for as long as the law requires.
+
+You can also ask for confirmation, correction and information about the use of your data through the contact below.
+
+## Dictionary and translation
+
+To show meaning, pronunciation and translation, with or without an account, the app sends the word or phrase you look up to:
+
+- [Free Dictionary API](https://dictionaryapi.dev): definition, phonetics and pronunciation audio;
+- [MyMemory](https://mymemory.translated.net): translation into the language chosen in Settings.
+
+As with any internet request, these services receive your computer's IP address and follow their own policies. Answers are kept on the device so lookups are not repeated. The fallback pronunciation uses the voices installed in Windows and sends nothing.
+
+## Paper book search
+
+When you use the search to add a paper book, the app sends the text you typed or the ISBN to [Open Library](https://openlibrary.org), from the Internet Archive, and downloads covers from there. This only happens if you use the search, with or without an account, and no account data goes with it. The service receives your computer's IP address and follows its own policy. The cover you choose is kept on the device.
+
+## Children
+
+Pinha Book is not directed at children. Accounts follow the minimum age of Google and Apple accounts.
+
+## Contact
+
+Privacy questions or requests: open an issue at <https://github.com/rafaelfg89/pinha/issues>. Issues are public, so do not include personal data in them.
 
 ---
 
-# Política de privacidad — Pinha Book (Español)
+# Política de privacidad — Pinha Book
 
-_Última actualización: 20 de diciembre de 2026_
+_Última actualización: 21 de diciembre de 2026_
 
-Pinha Book es un lector de libros (PDF, EPUB y más) para Windows, Android e iOS creado por Studio Araucaria.
+Pinha Book es un lector de libros hecho por Studio Araucaria. Esta política explica qué datos usa la app, para qué, dónde se guardan y cómo controlas cada uno.
 
-- Sin cuenta, tus libros, la posición de lectura, los marcadores, los destacados, las palabras guardadas y las estadísticas quedan **solo en tu dispositivo**. Sin anuncios, sin rastreo y sin SDK de analítica de terceros.
-- **La cuenta es opcional** y existe solo para **Pinha Nube** (de pago): se entra solo con Google o Apple. No guardamos tu nombre; tu correo (si el proveedor lo comparte) se guarda cifrado. El servidor guarda los libros que subas y los datos de tu biblioteca para sincronizar tus dispositivos. Los archivos son privados; no se aceptan archivos con DRM. El pago lo gestiona la tienda. Al terminar la suscripción, la nube queda en solo lectura 90 días y luego se borra. Puedes exportar todo y **eliminar tu cuenta en la app**, lo que también revoca el acceso de Pinha a tu Apple ID.
-- **Las estadísticas de uso son opcionales.** Una lista cerrada de eventos (nunca títulos, nombres de archivo, texto del libro ni palabras consultadas), guardada 12 meses en el servidor propio de Pinha Book y después solo totales diarios.
-- Estas funciones valen desde la versión de la app que las ofrezca.
-- Cuando consultas una palabra, **solo esa palabra o frase** se envía a [Free Dictionary API](https://dictionaryapi.dev) (definición, fonética y audio de pronunciación) y a [MyMemory](https://mymemory.translated.net) (traducción al idioma que elijas). Estos servicios también ven tu dirección IP, como cualquier petición a internet, y siguen sus propias políticas de privacidad. Las respuestas quedan en caché local.
-- La pronunciación alternativa usa las voces instaladas en Windows y no envía nada.
-- Puedes borrar todos los datos quitando los libros en la app o desinstalándola.
+## Resumen
 
-Contacto: <https://github.com/rafaelfg89/pinha/issues>
+- **Sin cuenta, no enviamos datos de lectura ni de uso.** Se quedan en tu dispositivo.
+- **Con cuenta y términos aceptados, compartir ya viene activado:** los libros que lees, tus hábitos de lectura y el uso de la app van al servidor de Pinha Book.
+- **Puedes desactivarlo cuando quieras** en Ajustes › Privacidad, por grupo, sin perder ninguna función.
+- **Cuando consultas una palabra o buscas un libro en papel,** solo ese texto va a los servicios indicados abajo.
+
+## Lo que se queda en tu dispositivo
+
+- la lista de libros que importaste (ruta del archivo, título, autor, portada y una huella del archivo) y los libros en papel que agregaste, con la foto de la portada;
+- la página y la posición donde te quedaste;
+- marcadores, fragmentos, notas y palabras guardadas;
+- el texto de los PDF, indexado para la búsqueda;
+- los minutos de lectura por día y tus preferencias.
+
+## Lo que enviamos cuando tienes cuenta
+
+**Cuenta.** De Google o Apple recibimos un identificador y, si el proveedor lo informa, tu correo, que se guarda cifrado. No guardamos tu nombre. También registramos los dispositivos conectados (plataforma y versión de la app).
+
+**Libros.** Título, autor, número de páginas, si es digital o en papel, estado, avance y minutos leídos. Un PDF solo entra aquí si tiene autor y al menos 49 páginas, para dejar fuera documentos personales. No enviamos el archivo ni su nombre. Cuando el PDF no trae título propio, este puede venir del nombre del archivo.
+
+**Hábitos de lectura.** Minutos y días leídos en los últimos 30 días, promedio por día, racha, meta diaria y cantidad de libros en la biblioteca, en lectura y terminados.
+
+**Uso de la app.** Pantallas abiertas, funciones usadas (como abrir un libro, consultar o guardar una palabra, sin decir cuál) y el tema elegido, con un identificador aleatorio de la instalación, la plataforma y la versión de la app.
+
+Estos datos nunca incluyen el texto de los libros, fragmentos, notas ni las palabras que consultas o guardas.
+
+## Para qué los usamos
+
+- mejorar la app y corregir problemas;
+- entender qué y cómo lee la gente;
+- decidir funciones, recomendaciones, planes y ofertas de Pinha Book, lo que ayuda a mantener la cuenta gratuita.
+
+Usamos estos datos con base en tu aceptación, que puedes retirar en cualquier momento.
+
+## Dónde se guardan y por cuánto tiempo
+
+- Se guardan en el servidor de Pinha Book. Ninguna otra empresa recibe estos datos para su propio uso. Si algún día eso cambia, te avisaremos y pediremos tu permiso antes.
+- Guardamos los registros durante 12 meses. Después quedan solo totales que no identifican a nadie.
+
+## Cómo los controlas
+
+En Ajustes › Privacidad puedes:
+
+- activar o desactivar libros, hábitos y uso de la app por separado;
+- descargar todo lo que el servidor tiene sobre ti;
+- borrar lo que esta computadora ya envió.
+
+En Ajustes › Cuenta puedes eliminar la cuenta, lo que borra sus datos en el servidor. Queda solo el registro de que la solicitud se atendió y, si hubo una compra, el del cobro, por el plazo legal.
+
+También puedes pedir confirmación, corrección e información sobre el uso de tus datos por el contacto de abajo.
+
+## Diccionario y traducción
+
+Para mostrar significado, pronunciación y traducción, con o sin cuenta, la app envía la palabra o frase consultada a:
+
+- [Free Dictionary API](https://dictionaryapi.dev): definición, fonética y audio de pronunciación;
+- [MyMemory](https://mymemory.translated.net): traducción al idioma elegido en Ajustes.
+
+Como en cualquier acceso a internet, estos servicios reciben la dirección IP de tu computadora y siguen sus propias políticas. Las respuestas se guardan en el dispositivo para no repetir consultas. La pronunciación alternativa usa las voces instaladas en Windows y no envía nada.
+
+## Búsqueda de libros en papel
+
+Cuando usas la búsqueda para agregar un libro en papel, la app envía el texto que escribiste o el ISBN a [Open Library](https://openlibrary.org), de Internet Archive, y descarga de allí las portadas. Esto solo ocurre si usas la búsqueda, con o sin cuenta, y ningún dato de tu cuenta va con ella. El servicio recibe la dirección IP de tu computadora y sigue su propia política. La portada elegida se guarda en el dispositivo.
+
+## Niños
+
+Pinha Book no está dirigido a niños. La cuenta sigue la edad mínima de las cuentas de Google y Apple.
+
+## Contacto
+
+Dudas o solicitudes sobre privacidad: abre una issue en <https://github.com/rafaelfg89/pinha/issues>. Las issues son públicas, así que no incluyas datos personales en ellas.

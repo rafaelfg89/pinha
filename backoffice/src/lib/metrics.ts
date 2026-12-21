@@ -70,6 +70,31 @@ export type Subscriptions = {
   trend: Array<{ day: string; store: string; subscribers: number }>
 }
 
+export type Reading = {
+  days: number
+  /** Abaixo deste número de contas, a API não manda média nem título. */
+  minGroup: number
+  accounts: number
+  averages: {
+    minutesPerActiveDay: number | null
+    activeDays30: number | null
+    books: number | null
+    booksFinishedYear: number | null
+  }
+  booksPerAccount: Array<{ key: string; accounts: number }>
+  minutesPerActiveDay: Array<{ key: string; accounts: number }>
+  topBooks: Array<{
+    title: string
+    author: string | null
+    readers: number
+    finished: number
+    paper: number
+    avgProgress: number
+    avgMinutes: number
+  }>
+  booksBelowMinimum: number
+}
+
 export type PrivacyOverview = {
   catalog: {
     version: number
@@ -77,7 +102,8 @@ export type PrivacyOverview = {
       name: string
       answers: string
       serverOnly: boolean
-      props: Array<{ name: string; type: string; values?: string[]; range?: [number, number] }>
+      requiresAccount: boolean
+      props: Array<{ name: string; type: string; values?: string[]; range?: [number, number]; maxLength?: number }>
     }>
     errorCodes: string[]
   }
@@ -117,5 +143,6 @@ export const deleteUser = (id: string, reason: string) =>
   callApi<{ pseudonym: string }>(`/v1/admin/users/${id}`, { method: 'DELETE', payload: { reason } })
 export const fetchHealth = (days: Days) => callApi<Health>(`/v1/admin/health?days=${days}`)
 export const fetchSubscriptions = () => callApi<Subscriptions>('/v1/admin/subscriptions')
+export const fetchReading = (days: Days) => callApi<Reading>(`/v1/admin/reading?days=${days}`)
 export const fetchPrivacy = () => callApi<PrivacyOverview>('/v1/admin/privacy')
 export const fetchAudit = () => callApi<AuditRow[]>('/v1/admin/audit')

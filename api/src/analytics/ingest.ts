@@ -1,16 +1,20 @@
 /**
  * Ingestão de eventos. Sem SDK de terceiro: o app manda lotes para
- * `POST /v1/events`, e só com consentimento (opt-in, decidido no app).
+ * `POST /v1/events`, e só depois do aceite dos termos, com o grupo ligado em
+ * Ajustes › Privacidade.
  *
  * As guardas, nesta ordem:
  *
  * 1. **Catálogo.** Nome fora da lista: recusado e contado (sem o conteúdo).
- * 2. **Formato.** Propriedade fora da lista é descartada; valor fora do
- *    formato recusa o evento. Não há campo de texto livre para vazar nada.
- * 3. **Relógio.** O horário do aparelho mente. Mais de 10 minutos no futuro ou
+ * 2. **Conta.** Evento de `requiresAccount` (livros e hábitos) só entra com
+ *    sessão válida **e** consentimento registrado da conta. O app já segura
+ *    antes; aqui é a trava que não depende dele.
+ * 3. **Formato.** Propriedade fora da lista é descartada; valor fora do
+ *    formato recusa o evento. Texto só no título e no autor, limpo e cortado.
+ * 4. **Relógio.** O horário do aparelho mente. Mais de 10 minutos no futuro ou
  *    mais de 8 dias no passado (a fila do app guarda 7) é recusado, em vez de
  *    envenenar a série.
- * 4. **Idempotência.** `event_id` é gerado no app; reenviar o lote não duplica.
+ * 5. **Idempotência.** `event_id` é gerado no app; reenviar o lote não duplica.
  *
  * `user_id` não vem do corpo: só é preenchido se o pedido trouxer uma sessão
  * válida. Um lote não consegue se atribuir a outra pessoa.
@@ -27,11 +31,21 @@ import { analyticsConsent, analyticsRejection, dailyMetrics, events, identities 
 import { EVENT_SCHEMA_VERSION, EVENTS, type PropSpec } from './events.ts'
 
 /** Versão do aviso de privacidade em vigor. Muda junto com o texto do PRIVACIDADE.md. */
-export const NOTICE_VERSION = '2026-12-20'
+export const NOTICE_VERSION = '2026-12-21'
 
 const MAX_FUTURE_MS = 10 * 60_000
 const MAX_PAST_MS = 8 * 86_400_000
 export const MAX_BATCH = 200
+
+/**
+ * Texto que veio de fora: sem caracteres de controle nem metades de par
+ * substituto (o `jsonb` do Postgres recusa os dois e derrubaria o lote),
+ * espaços juntos e corte por caractere, para não partir um acento ao meio.
+ */
+export function cleanText(value: string, max: number): string {
+  const clean = value.normalize('NFC').replace(/[\p{Cc}\p{Cs}]/gu, ' ').replace(/\s+/g, ' ').trim()
+  return [...clean].slice(0, max).join('').trim()
+}
 
 function propSchema(spec: PropSpec): z.ZodTypeAny {
   switch (spec.type) {
@@ -41,6 +55,12 @@ function propSchema(spec: PropSpec): z.ZodTypeAny {
       return z.number().int().min(spec.min).max(spec.max)
     case 'bool':
       return z.boolean()
+    case 'text': {
+      const text = z.string().transform((v) => cleanText(v, spec.max))
+      return spec.optional
+        ? text.nullish().transform((v) => v || undefined)
+        : text.refine((v) => v.length > 0)
+    }
   }
 }
 
@@ -117,6 +137,11 @@ export async function ingest(
   const rows: Array<typeof events.$inferInsert> = []
   let rejected = 0
 
+  // Uma leitura por lote, e só se algum evento precisar dela.
+  const { userId } = context
+  const allowed =
+    !!userId && batch.events.some((ev) => EVENTS[ev.name]?.requiresAccount) && (await hasConsent(db, userId))
+
   for (const ev of batch.events) {
     const spec = EVENTS[ev.name]
     if (!spec) {
@@ -127,6 +152,11 @@ export async function ingest(
     if (spec.serverOnly) {
       rejected++
       await countRejection(db, 'server_only', ev.name)
+      continue
+    }
+    if (spec.requiresAccount && !allowed) {
+      rejected++
+      await countRejection(db, 'no_consent', ev.name)
       continue
     }
     const props = VALIDATORS.get(ev.name)!.safeParse(ev.props ?? {})
@@ -176,8 +206,8 @@ export async function hasConsent(db: Database, accountId: string): Promise<boole
     .where(eq(analyticsConsent.accountId, accountId))
     .orderBy(desc(analyticsConsent.createdAt), desc(analyticsConsent.id))
     .limit(1)
-  // Sem registro, **não**: aqui o padrão é o oposto do Bardofolk, porque o
-  // documento do Pinha é opt-in.
+  // Sem registro, **não**. O compartilhamento vem ligado no app, mas só passa
+  // a existir quando a pessoa aceita os termos, e é aí que o app registra.
   return last?.granted === true
 }
 

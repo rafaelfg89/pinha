@@ -51,7 +51,7 @@ describe('o servidor', () => {
       ['POST', '/v1/auth/google'], ['POST', '/v1/auth/google/desktop'], ['POST', '/v1/auth/apple'],
       ['GET', '/v1/auth/apple/start'], ['POST', '/v1/auth/apple/callback'], ['POST', '/v1/auth/handoff'],
       ['POST', '/v1/auth/refresh'], ['POST', '/v1/auth/logout'], ['POST', '/v1/auth/logout-all'],
-      ['GET', '/v1/me'], ['GET', '/v1/me/export'], ['DELETE', '/v1/me'],
+      ['GET', '/v1/me'], ['GET', '/v1/me/export'], ['DELETE', '/v1/me'], ['POST', '/v1/me/terms'],
       ['POST', '/v1/sync/push'], ['GET', '/v1/sync/pull'],
       ['POST', '/v1/uploads'], ['PUT', '/v1/uploads/:id'], ['POST', '/v1/uploads/:id/complete'],
       ['GET', '/v1/files'], ['POST', '/v1/files/:md5/url'], ['GET', '/v1/files/download'],
@@ -60,6 +60,7 @@ describe('o servidor', () => {
       ['POST', '/v1/events'], ['POST', '/v1/events/forget'],
       ['GET', '/v1/admin/overview'], ['GET', '/v1/admin/retention'], ['GET', '/v1/admin/users'],
       ['GET', '/v1/admin/health'], ['GET', '/v1/admin/subscriptions'], ['GET', '/v1/admin/privacy'],
+      ['GET', '/v1/admin/reading'],
     ]
     for (const [method, url] of routes) {
       assert.ok(app.hasRoute({ method: method as 'GET', url }), `falta ${method} ${url}`)
@@ -180,6 +181,29 @@ describe('o servidor', () => {
     })
     const [row] = await db.select().from(events).where(eq(events.eventId, eventId))
     assert.equal(row!.userId, account.id)
+  })
+
+  it('aceite dos termos e livro pelo HTTP: sem consentimento recusa, com ele entra', async () => {
+    const { accessToken, account } = await login(`srv-terms-${Date.now()}`)
+    const headers = auth(accessToken)
+    const post = (url: string, payload: object) => app.inject({ method: 'POST', url, headers, payload })
+    const sendBook = () =>
+      post('/v1/events', {
+        anonId: randomUUID(), platform: 'windows', appVersion: '0.1.0', schemaVersion: 2,
+        events: [{ eventId: randomUUID(), name: 'book_reading_updated', ts: Date.now(),
+          props: { title: 'Iracema', medium: 'digital', status: 'want', pages: 180, progress: 0, minutes: 0 } }],
+      })
+
+    assert.equal((await app.inject({ method: 'POST', url: '/v1/me/terms', payload: { version: '2026-12-21' } })).statusCode, 401)
+    for (const version of ['ontem', '2026-13-40', '2999-01-01']) {
+      assert.equal((await post('/v1/me/terms', { version })).statusCode, 422, version)
+    }
+    assert.deepEqual((await sendBook()).json().data, { accepted: 0, duplicates: 0, rejected: 1 })
+    assert.equal((await post('/v1/me/terms', { version: '2026-12-21' })).statusCode, 204)
+    assert.equal((await post('/v1/me/analytics-consent', { granted: true })).statusCode, 204)
+    assert.deepEqual((await sendBook()).json().data, { accepted: 1, duplicates: 0, rejected: 0 })
+    assert.equal((await app.inject({ method: 'GET', url: '/v1/me', headers })).json().data.termsVersion, '2026-12-21')
+    await db.delete(events).where(eq(events.userId, account.id))
   })
 
   it('retorno da Apple com state inventado não abre nada', async () => {

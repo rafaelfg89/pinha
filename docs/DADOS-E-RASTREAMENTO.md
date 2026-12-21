@@ -2,13 +2,15 @@
 
 _Decisão de 20/12/2026: nada de PostHog, Segment, RevenueCat ou SDKs de analytics. Tudo roda no servidor do Pinha Book, com um backoffice próprio. Telas no Figma, página **08 · Backoffice**. Implementado em [`api/`](../api/README.md) e [`backoffice/`](../backoffice/README.md)._
 
+> **Mudou em 21/12/2026 (decisão do dono do produto).** O app é freemium, e as contas gratuitas geram dados para a plataforma. Passamos a receber os livros que a pessoa lê, o tempo médio e a quantidade de livros. O compartilhamento vem **ligado** quando a pessoa aceita os termos, logo depois do primeiro login, e pode ser desligado em Ajustes › Privacidade. Antes era opt-in, sem título nem autor.
+
 ## 1. Princípio
 
 O app envia **eventos de uma lista fechada** para o **servidor do Pinha Book**. O servidor guarda num Postgres, e o **backoffice** lê desse banco. Não existe SDK de terceiro no app nem cópia dos dados em outra empresa.
 
 ```mermaid
 flowchart LR
-  A[App Windows / Android / iOS] -- lote de eventos<br/>só com consentimento --> API[API do Pinha Book<br/>POST /v1/events]
+  A[App Windows / Android / iOS] -- lote de eventos<br/>só depois do aceite --> API[API do Pinha Book<br/>POST /v1/events]
   API -- valida contra a lista fechada<br/>descarta campos extras --> DB[(Postgres<br/>events + agregados diários)]
   DB --> BO[Backoffice web<br/>só administradores]
   BO -- exportar / excluir --> DB
@@ -16,21 +18,23 @@ flowchart LR
 
 ## 2. O que nunca sai do aparelho
 
-Título, autor, nome de arquivo, texto do livro, palavras consultadas ou salvas, trechos, destaques e notas. O servidor **descarta** qualquer propriedade que não esteja na lista, então nem um bug no app consegue gravar isso.
+Nome de arquivo, texto do livro, palavras consultadas ou salvas, trechos, destaques e notas. Título e autor só vão no evento `book_reading_updated`, com conta e consentimento, e um PDF só conta como livro se tiver autor e pelo menos 49 páginas (contrato e exame também são PDF). O servidor **descarta** qualquer propriedade que não esteja na lista, então nem um bug no app consegue gravar isso.
 
 ## 3. Consentimento
 
-- **Opt-in** na primeira abertura (tela M02 no Figma), com "Permitir" e "Agora não" com o mesmo peso.
-- Pode ser mudado em Ajustes › Privacidade. Desligar apaga a fila local e envia um último evento `analytics_consent_set{granted:false}`, sem identificador.
-- Sem consentimento: nenhum evento é enviado. Erros graves também não.
-- **Apagar meus dados de uso:** quem não tem conta pede pelo app (`POST /v1/events/forget` com o próprio `anon_id`); quem tem conta, pela exclusão ou exportação da conta.
+- **No aceite dos termos**, logo depois do primeiro login social. A tela diz o que é compartilhado e que já vem ligado. Antes do aceite, nada é enviado. Quem não aceita sai da conta.
+- **Três grupos** em Ajustes › Privacidade, ligados de fábrica e desligáveis um a um: **livros** (`book_reading_updated`), **hábitos** (`reading_profile_updated`, `reading_session_ended`) e **uso do app** (os demais).
+- Desligar um grupo apaga a fila local dele. Com os três desligados, o app registra `POST /v1/me/analytics-consent {granted:false}`, e a conta sai dos números de leitura do backoffice na hora.
+- **O servidor confere de novo:** livros e hábitos só entram com sessão válida e consentimento registrado da conta. O aceite fica em `terms_acceptance` (versão e data), e outro aparelho não pergunta de novo.
+- Privacidade só é mencionada nos termos e na área de Privacidade; nada em onboarding ou login.
+- **Apagar meus dados de uso:** pelo app (`POST /v1/events/forget` com o próprio `anon_id`), o que apaga tudo que aquela instalação enviou. Excluir a conta apaga os dados de todos os aparelhos.
 - **Eventos do servidor** (`sync_completed`) só saem se a conta tiver registrado consentimento (`POST /v1/me/analytics-consent`). Sem registro, a resposta é não.
 
 ## 4. Lista fechada de eventos
 
 Arquivo único: [`api/src/analytics/events.ts`](../api/src/analytics/events.ts), dado puro (sem biblioteca) para os apps copiarem e validarem antes de enfileirar. Mudou a lista, sobe `EVENT_SCHEMA_VERSION` e este documento muda junto.
 
-**Não existe campo de texto livre em evento nenhum.** Todo valor é uma lista fechada, um número com faixa ou sim/não. O servidor descarta propriedade fora da lista e recusa valor fora do formato; o recusado vira só uma contagem por motivo (`analytics_rejection`), nunca o conteúdo.
+**O único texto é o título (até 200 caracteres) e o autor (até 120)**, limpos e cortados. Todo outro valor é uma lista fechada, um número com faixa ou sim/não. A lista está na versão 2; lotes da versão 1 continuam aceitos. O servidor descarta propriedade fora da lista e recusa valor fora do formato; o recusado vira só uma contagem por motivo (`analytics_rejection`), nunca o conteúdo.
 
 | Evento | Propriedades permitidas |
 |---|---|
@@ -39,7 +43,9 @@ Arquivo único: [`api/src/analytics/events.ts`](../api/src/analytics/events.ts),
 | `book_imported` | `format`, `method`, `pages_bucket`, `size_bucket`, `has_text_layer` |
 | `book_opened` | `format`, `source`, `resumed`, `progress_bucket` |
 | `resume_back_to_start` | — |
-| `reading_session_ended` | `format`, `minutes`, `pages_read` |
+| `book_reading_updated` (só com conta) | `title`, `author`, `medium` (digital/papel), `status`, `pages`, `progress`, `minutes`. Uma vez por dia, só os livros que mudaram |
+| `reading_profile_updated` (só com conta) | `books_total`, `books_reading`, `books_finished`, `books_finished_year`, `active_days_30`, `minutes_30`, `avg_minutes_active_day`, `streak`, `daily_goal_minutes`. Uma vez por dia |
+| `reading_session_ended` | `format` (inclui `paper`), `minutes`, `pages_read` |
 | `word_looked_up` | `kind` (palavra/frase), `result`, `from_cache` |
 | `word_saved` / `word_removed` | `kind` |
 | `phrase_translated` | — |
@@ -69,6 +75,7 @@ O schema completo está em [`api/src/db/schema.ts`](../api/src/db/schema.ts). Pa
 | `daily_metrics` | `(day, platform, metric) → value`: o que fica depois da retenção, sem ninguém dentro |
 | `identities` | `anon_id → user_id`, ligada no login, só com consentimento |
 | `analytics_consent` | o histórico de consentimento de quem tem conta |
+| `terms_acceptance` | que versão dos termos cada conta aceitou, e quando |
 | `analytics_rejection` | `(day, reason, event_name) → count`: eventos recusados, sem o conteúdo |
 | `admin_audit` | `at`, administrador, `action`, alvo (pseudônimo), IP, detalhe sem dado pessoal |
 | `privacy_request` | pedidos de exportação e exclusão atendidos (app, backoffice ou retenção), pelo pseudônimo |
@@ -85,7 +92,7 @@ O schema completo está em [`api/src/db/schema.ts`](../api/src/db/schema.ts). Pa
 
 ## 7. Backoffice
 
-Seis telas, já no Figma, na página **08 · Backoffice**:
+Sete telas. As seis primeiras estão no Figma, na página **08 · Backoffice**; a de Leitura ainda não:
 
 | Tela | O que mostra |
 |---|---|
@@ -94,6 +101,7 @@ Seis telas, já no Figma, na página **08 · Backoffice**:
 | **Usuários** | lista por pseudônimo (`L-XXXXXX`), linha do tempo de eventos, exportar e excluir. Sem e-mail e sem conteúdo de leitura. Abrir, exportar e excluir: só administrador, e sempre auditado |
 | **Saúde do app** | falhas ao abrir livro, erros de sync, versões em uso |
 | **Assinaturas** | assinantes por loja, receita recorrente, motivos de cancelamento |
+| **Leitura** (B07) | tempo médio por dia lido, dias lidos, livros por conta, concluídos no ano e livros mais lidos. Médias só a partir de 5 contas, título só com 5 leitores ou mais, e nunca ligado a uma conta |
 | **Privacidade e dados** | lista fechada, pedidos LGPD, registro de auditoria |
 
 **Como ficou (as mesmas ferramentas do Bardofolk):**
@@ -116,5 +124,5 @@ As duas opções são infraestrutura, não ferramenta de analytics: nenhum terce
 ## 9. Lojas e privacidade
 
 - **Política de privacidade:** ganha uma seção "Estatísticas de uso", com o que coleta, o que nunca coleta, a retenção de 12 meses e como desligar.
-- **Fichas de privacidade:** na Apple, "Dados de uso" e "Diagnóstico", não vinculados a publicidade, sem rastreamento (ATT não é necessário). No Google Play, o formulário de Segurança dos dados declara o mesmo.
-- **Página da Microsoft Store:** trocar "sem rastreamento" por "sem anúncios; estatísticas anônimas só com sua permissão".
+- **Fichas de privacidade:** na Apple, "Dados de uso", "Diagnóstico" e, com conta, "Outro conteúdo do usuário" (livros lidos) e e-mail, **vinculados à pessoa**, sem publicidade nem rastreamento entre apps (ATT não é necessário). No Google Play, o formulário de Segurança dos dados declara o mesmo.
+- **Página da Microsoft Store:** não prometer "sem rastreamento" nem "tudo fica no seu computador", e responder **sim** para coleta de dados pessoais.

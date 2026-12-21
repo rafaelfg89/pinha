@@ -1,7 +1,8 @@
 /**
  * B03 · Usuários.
  *
- * A lista é por pseudônimo: sem e-mail, sem nome, sem título de livro. Abrir
+ * A lista é por pseudônimo: sem e-mail, sem nome, sem título de livro (a API
+ * tira título e autor da linha do tempo; eles só saem na exportação). Abrir
  * o detalhe, exportar e excluir são acesso a dado pessoal — só administrador,
  * e cada um deixa rastro em `admin_audit` (a API grava; a tela avisa).
  */
@@ -27,7 +28,7 @@ export function Users(props: { admin: Admin }) {
       <header className="page__head">
         <div>
           <h1 className="page__title">Usuários</h1>
-          <p className="page__lede">Contas do Pinha Nuvem por pseudônimo. Ler o app não exige conta, então quem só lê não aparece aqui.</p>
+          <p className="page__lede">Contas gratuitas e da Pinha Nuvem, por pseudônimo. Usar o app não exige conta, então quem não entrou não aparece aqui.</p>
         </div>
         <form
           className="users__search"
@@ -128,7 +129,7 @@ function UserDrawer(props: { user: UserRow; onClose: () => void; onDeleted: () =
                   ))}
                 </tbody>
               </table>
-              <p className="note">Só contagens: o backoffice não lê a biblioteca de ninguém.</p>
+              <p className="note">Só contagens: esta tela não mostra que livros a pessoa lê.</p>
             </section>
             <section className="block">
               <h3 className="block__title">Assinaturas</h3>

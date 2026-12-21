@@ -44,7 +44,9 @@ documents and `README.md` **in the same delivery**.
 
 1. **No personal data where it does not need to be.** No names. Email only
    encrypted (`lib/crypto.ts`) and as an HMAC. The backoffice sees pseudonyms.
-   Analytics props are enums, ranged ints or booleans — never free text.
+   Analytics props are enums, ranged ints or booleans. The only text is the
+   `title` and `author` of `book_reading_updated`, and events about someone's
+   reading (`requiresAccount`) need a session and the account's consent.
 2. **Every backoffice action leaves a trail**, reads included: `recordAdminAudit`
    in the same transaction when there is one.
 3. **Never trust the client for money or identity.** Entitlements come only
@@ -81,7 +83,7 @@ npm run db:seed -- --demo
 npm run dev
 npm run typecheck
 npm test
-npm run smoke      # HTTP smoke test, 33 steps
+npm run smoke      # HTTP smoke test, 35 steps
 ```
 
 ## Before anything real

@@ -1,5 +1,5 @@
 /**
- * A moldura de toda tela: navegação pelas seis telas do documento (B01–B06)
+ * A moldura de toda tela: navegação pelas sete telas do documento (B01–B07)
  * e quem está dentro. Quem é analista não vê o que não pode abrir.
  */
 
@@ -16,6 +16,7 @@ const NAV = [
   { to: '/health', label: 'Saúde do app', code: 'B04' },
   { to: '/subscriptions', label: 'Assinaturas', code: 'B05' },
   { to: '/privacy', label: 'Privacidade e dados', code: 'B06' },
+  { to: '/reading', label: 'Leitura', code: 'B07' },
 ]
 
 export function Shell(props: { admin: Admin }) {

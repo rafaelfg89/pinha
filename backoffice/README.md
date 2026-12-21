@@ -1,6 +1,6 @@
 # Pinha Book · Backoffice
 
-O painel interno do Pinha Book: as seis telas do
+O painel interno do Pinha Book: as sete telas do
 [`docs/DADOS-E-RASTREAMENTO.md`](../docs/DADOS-E-RASTREAMENTO.md), lendo só a
 API própria (`../api`). React 19 · Vite 8 · oxlint, como o backoffice do
 Bardofolk.
@@ -12,6 +12,7 @@ Bardofolk.
 | `/users` | B03 · Usuários — lista por pseudônimo; detalhe, exportar e excluir | analista vê a lista; **só admin abre** |
 | `/health` | B04 · Saúde do app — falhas por código, sync, versões em uso, eventos recusados | analista |
 | `/subscriptions` | B05 · Assinaturas — por loja e plano, receita estimada, cancelamentos | analista |
+| `/reading` | B07 · Leitura — tempo médio, livros por conta, livros mais lidos (mínimo de 5 leitores) | analista |
 | `/privacy` | B06 · Privacidade e dados — lista fechada, retenção, pedidos LGPD, auditoria | analista |
 
 ## Subir
@@ -40,7 +41,8 @@ README da API).
 
 ## Privacidade
 
-Nenhuma tela mostra e-mail, nome, título de livro ou palavra consultada. Abrir
+Nenhuma tela mostra e-mail, nome ou palavra consultada. Título de livro só em
+B07, somado e com pelo menos 5 leitores, nunca ligado a uma conta. Abrir
 uma conta, exportar e excluir deixam rastro em `admin_audit`, visível em B06.
 
 ## Deploy

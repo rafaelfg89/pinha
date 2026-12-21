@@ -4,8 +4,9 @@
  *   POST /v1/events          lote de até 200 eventos da lista fechada
  *   POST /v1/events/forget   { anonId }  apaga os eventos de uma instalação
  *
- * Aceita sem sessão: o leitor sem conta também pode consentir. Com sessão
- * válida, o `user_id` é o da sessão — nunca o do corpo.
+ * Aceita sem sessão os eventos de uso. Livros e hábitos (`requiresAccount`) só
+ * entram com sessão e consentimento da conta. Com sessão válida, o `user_id` é
+ * o da sessão — nunca o do corpo.
  */
 
 import type { FastifyInstance } from 'fastify'

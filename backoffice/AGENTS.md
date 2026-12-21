@@ -17,14 +17,16 @@ comments and on-screen copy.
    duplicated contract. Types in `src/lib/metrics.ts` mirror
    `../api/src/modules/metrics.ts`; change both in the same delivery.
 2. **No personal data on screen.** People appear as pseudonyms (`L-XXXXXX`),
-   books as formats. Opening an account, exporting and deleting are
-   admin-only and audited by the API — the screen says so.
+   books as formats. The only exception is B07 (Leitura): titles, aggregated,
+   and only with the minimum number of readers the API enforces. Opening an
+   account, exporting and deleting are admin-only and audited by the API — the
+   screen says so.
 3. **Charts follow the data-viz rules**: series colors from the validated
    reference palette in `tokens.css` (brand colors are for chrome only), one
    axis, thin marks, hover tooltip on every mark, direct labels, and a
    "Ver como tabela" under every chart.
 4. **Product rules live in `../docs/DADOS-E-RASTREAMENTO.md`** (screens
-   B01–B06). Do not invent a metric; add it to the document first.
+   B01–B07). Do not invent a metric; add it to the document first.
 
 ## Commands
 
