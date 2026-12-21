@@ -1,13 +1,14 @@
 import { createTranslator, type Locale, type Messages, type Vars } from './core'
 import { common } from './messages/common'
 import { main } from './messages/main'
+import { paper } from './messages/paper'
 import { reader } from './messages/reader'
 import { saved } from './messages/saved'
 import { shell } from './messages/shell'
 
 export * from './core'
 
-const namespaces = [common, main, shell, reader, saved]
+const namespaces = [common, main, shell, reader, saved, paper]
 
 function merge(locale: Locale): Messages {
   const out: Messages = {}

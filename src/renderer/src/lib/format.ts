@@ -1,4 +1,4 @@
-import type { Doc } from '@shared/types'
+import type { CoverColor, Doc } from '@shared/types'
 import { getIntlLocale, t } from '../i18n'
 
 export function greeting(d = new Date()): string {
@@ -70,6 +70,16 @@ const COVER_PAPERS: CoverPaper[] = [
   { background: '#F3C969', ink: '#161513' }, // manteiga
   { background: '#7A3B1E', ink: '#F6EEE3' } // pinhão
 ]
+/** Cores que a pessoa escolhe para a capa de um livro de papel (mesmos papéis das capas geradas). */
+export const COVER_COLOR_PAPER: Record<CoverColor, CoverPaper> = {
+  sage: COVER_PAPERS[1],
+  blush: COVER_PAPERS[2],
+  butter: COVER_PAPERS[6],
+  ember: COVER_PAPERS[4],
+  forest: COVER_PAPERS[5],
+  ink: COVER_PAPERS[0]
+}
+
 export function coverPaper(seed: string): CoverPaper {
   let h = 0
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0

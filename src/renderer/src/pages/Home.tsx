@@ -5,6 +5,7 @@ import { useApp } from '../app-context'
 import { BookCover, Progress } from '../components/BookCover'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { WordCard } from '../components/WordCard'
+import { ActiveSessionCard } from '../components/paper'
 import { useQuery } from '../lib/store'
 import { useImport } from '../lib/useImport'
 import { docState, duration, greeting, plural, progressOf, relativeTime } from '../lib/format'
@@ -78,6 +79,7 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
         <div className="home-main">
           <span className="t-label c-secondary">{dateLine}</span>
           <h1 className="t-display">{hello}</h1>
+          <ActiveSessionCard />
 
           {current && (
             <section className="card hero" aria-label={resumed ? t('home.continueReading') : t('home.startReading')}>

@@ -10,6 +10,10 @@ export type Route =
   | { name: 'reader'; docId?: string; page?: number; nonce?: number }
   | { name: 'saved'; tab?: SavedTab; term?: string }
   | { name: 'stats' }
+  | { name: 'paper'; id: string }
+  | { name: 'paperNotes'; id: string }
+  | { name: 'session'; bookId: string }
+  | { name: 'finished' }
   | { name: 'settings' }
 
 export interface ToastInput {

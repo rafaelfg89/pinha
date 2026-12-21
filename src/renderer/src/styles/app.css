@@ -1727,3 +1727,488 @@ mark.word-mark {
 .btn-danger:hover {
   background: color-mix(in srgb, var(--danger-fill) 88%, #000);
 }
+
+/* ---------- Lista de opções (Figma › AV4, AV6) ---------- */
+.dialog-options .option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -8px;
+}
+.option-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: var(--radius-cut);
+  text-align: left;
+  font: 500 16px/24px var(--font-ui);
+  color: var(--text-primary);
+}
+.option-item svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.option-item:hover,
+.option-item:focus-visible {
+  background: var(--surface-paper-2);
+}
+.option-item.danger {
+  color: var(--danger-icon);
+}
+
+/* ---------- Leitura no papel ---------- */
+.paper-tag {
+  align-self: flex-start;
+  gap: 4px;
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.text-input {
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: var(--radius-cut);
+  border: 1.5px solid var(--line-strong);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: 400 16px/24px var(--font-ui);
+  outline: 0;
+  width: 100%;
+}
+.text-input::placeholder {
+  color: var(--text-secondary);
+}
+.text-input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.text-input.invalid {
+  border-color: var(--status-danger);
+}
+.field-error {
+  color: var(--status-danger);
+}
+.note-input {
+  min-height: 120px;
+  resize: vertical;
+}
+
+/* Formulário do livro de papel (Figma › F02) */
+.paper-form {
+  width: 560px;
+}
+.paper-form-cover {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.swatch {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-soft);
+}
+.swatch.on {
+  border: 2.5px solid var(--line-strong);
+  box-shadow: 0 0 0 2px var(--surface-card) inset;
+}
+
+/* Detalhe (Figma › F03) */
+.paper-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.paper-hero {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+.paper-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.paper-numbers .number {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+}
+.note-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  text-align: left;
+}
+.note-item {
+  cursor: pointer;
+  width: 100%;
+}
+.note-item:hover {
+  border-color: var(--text-decorative);
+}
+.note-item.sel {
+  border-color: var(--ember);
+  background: var(--ember-soft);
+}
+.session-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.session-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.stars {
+  display: inline-flex;
+  gap: 2px;
+}
+.stars svg {
+  color: var(--line-soft);
+  fill: transparent;
+}
+.stars svg.on {
+  color: var(--ember);
+  fill: var(--ember);
+}
+.star-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-cut);
+}
+.star-btn:hover {
+  background: var(--surface-paper-2);
+}
+
+/* Cartão "Sessão em andamento" */
+.session-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 18px;
+  border-radius: var(--radius-cut);
+  background: var(--ember-soft);
+  color: var(--text-primary);
+  text-align: left;
+}
+.session-card > svg {
+  width: 24px;
+  height: 24px;
+  color: var(--ember-text);
+  flex: none;
+}
+.session-card .text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.session-card .label {
+  font: 700 14px/20px var(--font-ui);
+  color: var(--ember-text);
+}
+.session-card .t-h2 {
+  font-variant-numeric: tabular-nums;
+}
+.session-card.rest {
+  background: var(--surface-forest);
+  color: var(--text-on-forest);
+}
+.session-card.rest > svg,
+.session-card.rest .label {
+  color: var(--paper-sage);
+}
+
+/* Sessão (Figma › F04 e F05) */
+.session-screen {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 40px 32px 32px;
+  --session-fg: var(--text-primary);
+  --session-fg-2: var(--text-secondary);
+  --ring-track: var(--line-soft);
+  --ring-value: var(--ember);
+  color: var(--session-fg);
+}
+/* Descanso: tela verde-floresta com acentos de sálvia. */
+.session-screen.rest {
+  background: var(--surface-forest);
+  --session-fg: var(--text-on-forest);
+  --session-fg-2: color-mix(in srgb, var(--text-on-forest) 80%, transparent);
+  --ring-track: rgba(246, 238, 227, 0.18);
+  --ring-value: var(--paper-sage);
+  --focus-ring: var(--paper-sage);
+}
+.session-screen .icon-btn {
+  color: var(--session-fg);
+}
+.session-screen.rest .icon-btn:hover {
+  background: rgba(246, 238, 227, 0.12);
+}
+.session-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+}
+.session-sub {
+  color: var(--session-fg-2);
+}
+.session-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding-top: 12px;
+  max-width: 560px;
+  width: 100%;
+  margin: 0 auto;
+}
+.phase-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  background: var(--ember-soft);
+  color: var(--ember-text);
+  font: 700 14px/20px var(--font-ui);
+}
+.phase-pill svg {
+  width: 16px;
+  height: 16px;
+}
+.session-screen.rest .phase-pill {
+  background: var(--paper-sage);
+  color: #223d31;
+}
+.ring-wrap {
+  position: relative;
+  width: 300px;
+  height: 300px;
+  display: grid;
+  place-items: center;
+}
+.timer-ring .track {
+  stroke: var(--ring-track);
+}
+.timer-ring .value {
+  stroke: var(--ring-value);
+  transition: stroke-dashoffset 0.9s linear;
+}
+.ring-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--session-fg);
+}
+.ring-text .t-caption {
+  color: var(--session-fg-2);
+}
+.ring-time {
+  font: 900 64px/68px var(--font-display);
+  letter-spacing: -0.02em;
+  font-variation-settings: 'SOFT' 0, 'WONK' 1;
+  font-variant-numeric: tabular-nums;
+}
+.block-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.block-dots .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--ring-track);
+}
+.block-dots .dot.past {
+  background: var(--session-fg);
+}
+.block-dots .dot.now {
+  width: 28px;
+  background: var(--ember);
+}
+.session-cheer {
+  text-align: center;
+  color: var(--ember-text);
+}
+.session-screen.rest .session-cheer {
+  color: var(--paper-sage);
+}
+.session-controls {
+  display: flex;
+  align-items: flex-start;
+  gap: 28px;
+}
+.control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--session-fg-2);
+}
+.control-btn {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--line-strong);
+  color: var(--session-fg);
+}
+.control-btn:hover {
+  background: var(--surface-paper-2);
+}
+.control-btn svg {
+  width: 24px;
+  height: 24px;
+}
+.control-btn.big {
+  width: 88px;
+  height: 88px;
+  border: 0;
+  background: var(--surface-ink);
+  color: var(--text-on-ink);
+}
+.control-btn.big:hover {
+  background: color-mix(in srgb, var(--surface-ink) 86%, var(--surface-paper));
+}
+.control-btn.big svg {
+  width: 32px;
+  height: 32px;
+}
+.session-next {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+.session-next > svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.session-keys {
+  color: var(--session-fg-2);
+}
+.session-rest-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.session-rest-actions .btn-text {
+  color: var(--text-on-forest);
+}
+.session-rest-actions .btn-text:hover {
+  background: rgba(246, 238, 227, 0.12);
+}
+.btn-paper {
+  background: #f6eee3;
+  color: #161513;
+  font: 600 18px/24px var(--font-ui);
+  font-variation-settings: 'INFM' 100;
+  width: 100%;
+}
+.btn-paper:hover {
+  background: #ede3d4;
+}
+.note-dialog {
+  width: 560px;
+}
+
+/* Fim da sessão (Figma › F06) */
+.session-end-inner {
+  max-width: 620px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.page-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 72px;
+  padding: 4px 8px;
+  border-radius: var(--radius-cut);
+  border: 1.5px solid var(--line-strong);
+  background: var(--surface-card);
+}
+.page-stepper .value {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.page-stepper input {
+  width: 96px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: center;
+  outline: 0;
+}
+.page-stepper input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-cut);
+}
+
+/* Notas (Figma › F08) */
+.notes-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.notes-editor {
+  position: sticky;
+  top: 0;
+}
+
+/* Concluídos (Figma › F07) */
+.finished-year {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  max-width: 720px;
+}

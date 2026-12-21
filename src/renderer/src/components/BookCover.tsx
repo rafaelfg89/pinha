@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Doc } from '@shared/types'
-import { coverPaper } from '../lib/format'
+import { COVER_COLOR_PAPER, coverPaper } from '../lib/format'
+import type { CoverColor } from '@shared/types'
 import { useI18n } from '../i18n'
 
 interface Props {
@@ -10,6 +11,8 @@ interface Props {
   className?: string
   onClick?: () => void
   title?: string
+  /** Livro de papel: a cor escolhida pela pessoa (sem ela, a cor sai do id). */
+  color?: CoverColor
 }
 
 // ---------- Título que cabe na capa ----------
@@ -57,12 +60,12 @@ function useFontsReady(): boolean {
   return ready
 }
 
-export function BookCover({ doc, width, height, className = '', onClick, title }: Props): React.ReactNode {
+export function BookCover({ doc, width, height, className = '', onClick, title, color }: Props): React.ReactNode {
   const { t } = useI18n()
   const fonts = useFontsReady()
   const h = height ?? Math.round(width * 1.44)
   const Tag = onClick ? 'button' : 'div'
-  const paper = coverPaper(doc.id)
+  const paper = color ? COVER_COLOR_PAPER[color] : coverPaper(doc.id)
   const titleSize = doc.cover ? 0 : fitTitleSize(doc.title, width)
   return (
     <Tag

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FolderPlus } from 'lucide-react'
 import { AppProvider, useApp } from './app-context'
 import { Sidebar } from './components/Sidebar'
@@ -14,9 +14,15 @@ import { Reader } from './pages/Reader'
 import { Saved } from './pages/Saved'
 import { Stats } from './pages/Stats'
 import { SettingsPage } from './pages/Settings'
+import { PaperBookPage } from './pages/PaperBook'
+import { PaperNotesPage } from './pages/PaperNotes'
+import { SessionPage } from './pages/Session'
+import { FinishedPage } from './pages/Finished'
+import { invalidate } from './lib/store'
+import { playChime, startSessionMirror } from './lib/session'
 
 function Shell(): React.ReactNode {
-  const { route, openBook } = useApp()
+  const { route, openBook, go, toast } = useApp()
   const { t } = useI18n()
   const { data: docs } = useQuery('docs', () => window.folio.library.list())
   const { data: settings } = useQuery('settings', () => window.folio.settings.get())
@@ -26,6 +32,32 @@ function Shell(): React.ReactNode {
   useBackgroundProcessing(docs)
 
   const dialog = useDialog()
+
+  // Sessão de leitura no papel: espelho do estado e avisos de troca de fase (som + aviso do app).
+  useEffect(() => startSessionMirror(), [])
+  const routeRef = useRef(route)
+  routeRef.current = route
+  useEffect(
+    () =>
+      window.folio.onSessionBoundary((ev) => {
+        if (ev.sound) playChime(ev.kind)
+        invalidate('paper', 'stats')
+        const body =
+          ev.kind === 'rest_start'
+            ? t('session.alert.restBody', { block: ev.block, blocks: ev.blocks, min: ev.restMinutes })
+            : ev.kind === 'reading_start'
+              ? t('session.alert.readingBody', { block: ev.block, blocks: ev.blocks, title: ev.title })
+              : t('session.alert.doneBody', { min: ev.readMinutes * ev.blocks })
+        const onSession = routeRef.current.name === 'session'
+        toast({
+          message: `${t(`session.alert.${ev.kind}`)}. ${body}`,
+          duration: 9000,
+          action: onSession ? undefined : { label: t('session.openTimer'), onClick: () => window.folio.session.get().then((s) => s && go({ name: 'session', bookId: s.bookId })) }
+        })
+      }),
+    [t, toast, go]
+  )
+  useEffect(() => window.folio.onSessionOpen((bookId) => go({ name: 'session', bookId })), [go])
   useEffect(
     () => window.folio.onAppError(() => void dialog.info({ title: t('appError.title'), message: t('appError.body') })),
     [dialog, t]
@@ -97,6 +129,10 @@ function Shell(): React.ReactNode {
             {route.name === 'saved' && <Saved initialTab={route.tab} initialTerm={route.term} />}
             {route.name === 'stats' && <Stats docs={docs} />}
             {route.name === 'settings' && <SettingsPage />}
+            {route.name === 'paper' && <PaperBookPage key={route.id} id={route.id} />}
+            {route.name === 'paperNotes' && <PaperNotesPage key={route.id} id={route.id} />}
+            {route.name === 'session' && <SessionPage key={route.bookId} bookId={route.bookId} />}
+            {route.name === 'finished' && <FinishedPage />}
           </main>
         </div>
       )}

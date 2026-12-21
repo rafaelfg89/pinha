@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { FolioApi } from '@shared/types'
+import type { ActiveSession, FolioApi, SessionBoundaryEvent } from '@shared/types'
 
 const call =
   (channel: string) =>
@@ -38,11 +38,57 @@ const api: FolioApi = {
   bookmarks: { list: call('bookmarks:list'), toggle: call('bookmarks:toggle'), remove: call('bookmarks:remove') },
   highlights: { list: call('highlights:list'), add: call('highlights:add'), remove: call('highlights:remove') },
   stats: { addReading: call('stats:addReading'), summary: call('stats:summary') },
+  paper: {
+    list: call('paper:list'),
+    get: call('paper:get'),
+    add: call('paper:add'),
+    update: call('paper:update'),
+    setStatus: call('paper:setStatus'),
+    remove: call('paper:remove'),
+    restore: call('paper:restore'),
+    pickImage: call('paper:pickImage'),
+    sessions: call('paper:sessions'),
+    pagesPerHour: call('paper:pagesPerHour'),
+    notes: call('paper:notes'),
+    addNote: call('paper:addNote'),
+    updateNote: call('paper:updateNote'),
+    removeNote: call('paper:removeNote'),
+    restoreNote: call('paper:restoreNote'),
+    finished: call('paper:finished'),
+    finishedSeconds: call('paper:finishedSeconds'),
+    readSecondsToday: call('paper:readSecondsToday')
+  },
+  session: {
+    get: call('session:get'),
+    start: call('session:start'),
+    pause: call('session:pause'),
+    resume: call('session:resume'),
+    skipRest: call('session:skipRest'),
+    setSound: call('session:setSound'),
+    stop: call('session:stop'),
+    finish: call('session:finish'),
+    discard: call('session:discard')
+  },
   settings: { get: call('settings:get'), set: call('settings:set'), openDataFolder: call('settings:openDataFolder') },
   onOpenDocument(cb) {
     const listener = (_e: unknown, id: string): void => cb(id)
     ipcRenderer.on('app:open-document', listener)
     return () => ipcRenderer.removeListener('app:open-document', listener)
+  },
+  onSessionChange(cb) {
+    const listener = (_e: unknown, s: ActiveSession | null): void => cb(s)
+    ipcRenderer.on('session:changed', listener)
+    return () => ipcRenderer.removeListener('session:changed', listener)
+  },
+  onSessionBoundary(cb) {
+    const listener = (_e: unknown, ev: SessionBoundaryEvent): void => cb(ev)
+    ipcRenderer.on('session:boundary', listener)
+    return () => ipcRenderer.removeListener('session:boundary', listener)
+  },
+  onSessionOpen(cb) {
+    const listener = (_e: unknown, bookId: string): void => cb(bookId)
+    ipcRenderer.on('session:open', listener)
+    return () => ipcRenderer.removeListener('session:open', listener)
   },
   onAppError(cb) {
     const listener = (): void => cb()

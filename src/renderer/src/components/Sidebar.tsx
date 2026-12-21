@@ -4,7 +4,7 @@ import { useApp, type Route } from '../app-context'
 import { useQuery } from '../lib/store'
 import { useI18n } from '../i18n'
 
-type NavTarget = Exclude<Route['name'], 'reader'>
+type NavTarget = Exclude<Route['name'], 'reader' | 'paper' | 'paperNotes' | 'session' | 'finished'>
 
 // O leitor não tem item próprio: abrir um livro mantém "Biblioteca" ativa (Figma › DK2).
 const ITEMS: { name: NavTarget; label: string; icon: React.ReactNode }[] = [
@@ -20,7 +20,8 @@ export function Sidebar(): React.ReactNode {
   const { route, go } = useApp()
   const { t } = useI18n()
   const { data: stats } = useQuery('stats', () => window.folio.stats.summary())
-  const activeName: Route['name'] = route.name === 'reader' ? 'library' : route.name
+  // Leitor, livro de papel, sessão, notas e concluídos moram dentro da Biblioteca.
+  const activeName: Route['name'] = ['reader', 'paper', 'paperNotes', 'session', 'finished'].includes(route.name) ? 'library' : route.name
   const streak = stats?.streak ?? 0
 
   return (

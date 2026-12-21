@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Info, Timer, Trash2 } from 'lucide-react'
+import { Info, Timer, Trash2, type LucideIcon } from 'lucide-react'
 import { useI18n } from '../i18n'
 
 /**
@@ -27,19 +27,29 @@ export interface InfoOptions {
   ok?: string
 }
 
+export interface MenuOption {
+  id: string
+  label: string
+  icon?: LucideIcon
+  destructive?: boolean
+}
+
+export interface OptionsRequest {
+  title: string
+  subtitle?: string
+  options: MenuOption[]
+}
+
 interface DialogApi {
   confirm: (options: ConfirmOptions) => Promise<boolean>
   info: (options: InfoOptions) => Promise<void>
+  /** Lista de opções da marca (Figma › AV4, AV6). Devolve o id escolhido, ou null. */
+  options: (request: OptionsRequest) => Promise<string | null>
 }
 
-interface Request {
-  kind: DialogKind
-  title: string
-  message: string
-  confirm: string
-  cancel?: string
-  resolve: (value: boolean) => void
-}
+type Request =
+  | { type: 'alert'; kind: DialogKind; title: string; message: string; confirm: string; cancel?: string; resolve: (v: boolean) => void }
+  | { type: 'options'; request: OptionsRequest; resolve: (v: string | null) => void }
 
 const DialogContext = createContext<DialogApi | null>(null)
 
@@ -53,19 +63,20 @@ export function DialogProvider({ children }: { children: ReactNode }): ReactNode
   const { t } = useI18n()
   // Um aviso por vez; os outros esperam na fila.
   const [queue, setQueue] = useState<Request[]>([])
-
+  const seq = useRef(0)
   const push = useCallback((r: Request) => setQueue((q) => [...q, r]), [])
 
   const api = useMemo<DialogApi>(
     () => ({
       confirm: (o) =>
         new Promise<boolean>((resolve) =>
-          push({ kind: o.kind ?? 'confirm', title: o.title, message: o.message, confirm: o.confirm, cancel: o.cancel, resolve })
+          push({ type: 'alert', kind: o.kind ?? 'confirm', title: o.title, message: o.message, confirm: o.confirm, cancel: o.cancel, resolve })
         ),
       info: (o) =>
         new Promise<void>((resolve) =>
-          push({ kind: 'info', title: o.title, message: o.message, confirm: o.ok ?? t('dialog.ok'), resolve: () => resolve() })
-        )
+          push({ type: 'alert', kind: 'info', title: o.title, message: o.message, confirm: o.ok ?? t('dialog.ok'), resolve: () => resolve() })
+        ),
+      options: (request) => new Promise<string | null>((resolve) => push({ type: 'options', request, resolve }))
     }),
     [push, t]
   )
@@ -80,60 +91,93 @@ export function DialogProvider({ children }: { children: ReactNode }): ReactNode
   }, [api])
 
   const current = queue[0]
-  const close = useCallback(
-    (value: boolean) => {
-      current?.resolve(value)
-      setQueue((q) => q.slice(1))
-    },
-    [current]
-  )
+  const key = useMemo(() => ++seq.current, [current])
+  const done = useCallback(() => setQueue((q) => q.slice(1)), [])
 
   return (
     <DialogContext.Provider value={api}>
       {children}
-      {current && <DialogCard key={queue.length + current.title} request={current} onClose={close} />}
+      {current?.type === 'alert' && (
+        <AlertCard
+          key={key}
+          request={current}
+          onClose={(v) => {
+            current.resolve(v)
+            done()
+          }}
+        />
+      )}
+      {current?.type === 'options' && (
+        <OptionsCard
+          key={key}
+          request={current.request}
+          onClose={(v) => {
+            current.resolve(v)
+            done()
+          }}
+        />
+      )}
     </DialogContext.Provider>
   )
 }
 
-const BADGE: Record<DialogKind, ReactNode> = {
-  confirm: <Timer strokeWidth={2} />,
-  destructive: <Trash2 strokeWidth={2} />,
-  info: <Info strokeWidth={2} />
+// ---------- Moldura comum (véu, foco preso, Esc) ----------
+
+const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'
+/** Molduras abertas, da mais antiga para a mais nova: só a do topo recebe teclado e mouse. */
+const stack: HTMLElement[] = []
+
+interface ModalProps {
+  labelledBy: string
+  describedBy?: string
+  role?: 'dialog' | 'alertdialog'
+  className?: string
+  onClose: () => void
+  /** Onde o foco começa; o padrão é o primeiro elemento focável. */
+  initialFocus?: React.RefObject<HTMLElement | null>
+  /** Teclas extras (Enter para confirmar, setas na lista). */
+  onKeyDown?: (e: React.KeyboardEvent) => void
+  children: ReactNode
 }
 
-function DialogCard({ request, onClose }: { request: Request; onClose: (value: boolean) => void }): ReactNode {
-  const titleId = useId()
-  const bodyId = useId()
+/** Moldura de diálogo da marca: véu de tinta dentro da janela, cartão central, foco preso. */
+export function Modal({ labelledBy, describedBy, role = 'dialog', className = '', onClose, initialFocus, onKeyDown, children }: ModalProps): ReactNode {
+  const veilRef = useRef<HTMLDivElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
-  const safeRef = useRef<HTMLButtonElement>(null)
-  const actionRef = useRef<HTMLButtonElement>(null)
-  const { kind } = request
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   useEffect(() => {
+    const veil = veilRef.current
+    if (!veil) return
     const previous = document.activeElement as HTMLElement | null
-    // O resto do app fica inerte enquanto o aviso está aberto.
     const app = document.querySelector('.app')
     app?.setAttribute('inert', '')
-    ;(kind === 'destructive' ? safeRef.current : actionRef.current)?.focus()
+    stack.at(-1)?.setAttribute('inert', '')
+    stack.push(veil)
+    const target = initialFocus?.current ?? cardRef.current?.querySelector<HTMLElement>(FOCUSABLE)
+    target?.focus()
     return () => {
-      app?.removeAttribute('inert')
+      stack.splice(stack.indexOf(veil), 1)
+      const below = stack.at(-1)
+      if (below) below.removeAttribute('inert')
+      else app?.removeAttribute('inert')
       previous?.focus?.()
     }
-  }, [kind])
+    // A moldura monta uma vez; o foco inicial só importa na abertura.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
-  const onKeyDown = (e: React.KeyboardEvent): void => {
-    // Atalhos das telas de trás (setas do leitor, Esc da busca) não valem enquanto o aviso está aberto.
+  const keyDown = (e: React.KeyboardEvent): void => {
+    // Atalhos das telas de trás (setas do leitor, Esc da busca) não valem enquanto o diálogo está aberto.
     e.stopPropagation()
     if (e.key === 'Escape') {
       e.preventDefault()
-      onClose(false)
-    } else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
-      // Com o foco num botão, o Enter aciona aquele botão; fora deles, confirma.
-      e.preventDefault()
-      onClose(true)
-    } else if (e.key === 'Tab') {
-      const focusable = [...(cardRef.current?.querySelectorAll<HTMLElement>('button') ?? [])]
+      onCloseRef.current()
+      return
+    }
+    if (e.key === 'Tab') {
+      const focusable = [...(cardRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])]
       if (!focusable.length) return
       const first = focusable[0]
       const last = focusable[focusable.length - 1]
@@ -144,49 +188,142 @@ function DialogCard({ request, onClose }: { request: Request; onClose: (value: b
         e.preventDefault()
         first.focus()
       }
+      return
     }
+    onKeyDown?.(e)
   }
 
   return createPortal(
-    <div className="dialog-veil" onKeyDown={onKeyDown} onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
-      <div
-        ref={cardRef}
-        className={`dialog-card dialog-${kind}`}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={bodyId}
-      >
-        <div className="dialog-top">
-          <span className="dialog-badge" aria-hidden>
-            {BADGE[kind]}
-          </span>
-          <div className="dialog-texts">
-            <h2 id={titleId} className="t-h3">
-              {request.title}
-            </h2>
-            <p id={bodyId} className="t-body c-secondary">
-              {request.message}
-            </p>
-          </div>
-        </div>
-        <div className="dialog-actions">
-          {request.cancel && (
-            <button ref={safeRef} type="button" className="btn btn-secondary" onClick={() => onClose(false)}>
-              {request.cancel}
-            </button>
-          )}
-          <button
-            ref={actionRef}
-            type="button"
-            className={`btn ${kind === 'destructive' ? 'btn-danger' : 'btn-primary'}`}
-            onClick={() => onClose(true)}
-          >
-            {request.confirm}
-          </button>
-        </div>
+    <div
+      ref={veilRef}
+      className="dialog-veil"
+      onKeyDown={keyDown}
+      onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}
+    >
+      <div ref={cardRef} className={`dialog-card ${className}`} role={role} aria-modal="true" aria-labelledby={labelledBy} aria-describedby={describedBy}>
+        {children}
       </div>
     </div>,
     document.body
+  )
+}
+
+// ---------- Aviso (confirmação, destrutivo, informativo) ----------
+
+const BADGE: Record<DialogKind, ReactNode> = {
+  confirm: <Timer strokeWidth={2} />,
+  destructive: <Trash2 strokeWidth={2} />,
+  info: <Info strokeWidth={2} />
+}
+
+function AlertCard({ request, onClose }: { request: Extract<Request, { type: 'alert' }>; onClose: (value: boolean) => void }): ReactNode {
+  const titleId = useId()
+  const bodyId = useId()
+  const safeRef = useRef<HTMLButtonElement>(null)
+  const actionRef = useRef<HTMLButtonElement>(null)
+  const { kind } = request
+
+  return (
+    <Modal
+      role="alertdialog"
+      className={`dialog-${kind}`}
+      labelledBy={titleId}
+      describedBy={bodyId}
+      onClose={() => onClose(false)}
+      initialFocus={kind === 'destructive' ? safeRef : actionRef}
+      onKeyDown={(e) => {
+        // Com o foco num botão, o Enter aciona aquele botão; fora deles, confirma.
+        if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
+          e.preventDefault()
+          onClose(true)
+        }
+      }}
+    >
+      <div className="dialog-top">
+        <span className="dialog-badge" aria-hidden>
+          {BADGE[kind]}
+        </span>
+        <div className="dialog-texts">
+          <h2 id={titleId} className="t-h3">
+            {request.title}
+          </h2>
+          <p id={bodyId} className="t-body c-secondary">
+            {request.message}
+          </p>
+        </div>
+      </div>
+      <div className="dialog-actions">
+        {request.cancel && (
+          <button ref={safeRef} type="button" className="btn btn-secondary" onClick={() => onClose(false)}>
+            {request.cancel}
+          </button>
+        )}
+        <button
+          ref={actionRef}
+          type="button"
+          className={`btn ${kind === 'destructive' ? 'btn-danger' : 'btn-primary'}`}
+          onClick={() => onClose(true)}
+        >
+          {request.confirm}
+        </button>
+      </div>
+    </Modal>
+  )
+}
+
+// ---------- Lista de opções ----------
+
+function OptionsCard({ request, onClose }: { request: OptionsRequest; onClose: (value: string | null) => void }): ReactNode {
+  const { t } = useI18n()
+  const titleId = useId()
+  const subId = useId()
+  const listRef = useRef<HTMLDivElement>(null)
+
+  const move = (dir: 1 | -1): void => {
+    const items = [...(listRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])]
+    const i = items.indexOf(document.activeElement as HTMLButtonElement)
+    items[(i + dir + items.length) % items.length]?.focus()
+  }
+
+  return (
+    <Modal
+      className="dialog-options"
+      labelledBy={titleId}
+      describedBy={request.subtitle ? subId : undefined}
+      onClose={() => onClose(null)}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault()
+          move(e.key === 'ArrowDown' ? 1 : -1)
+        }
+      }}
+    >
+      <div className="dialog-texts">
+        <h2 id={titleId} className="t-h3">
+          {request.title}
+        </h2>
+        {request.subtitle && (
+          <p id={subId} className="t-caption c-secondary">
+            {request.subtitle}
+          </p>
+        )}
+      </div>
+      <div ref={listRef} className="option-list" role="menu" aria-labelledby={titleId}>
+        {request.options.map((o) => {
+          const Icon = o.icon
+          return (
+            <button key={o.id} type="button" role="menuitem" className={`option-item ${o.destructive ? 'danger' : ''}`} onClick={() => onClose(o.id)}>
+              {Icon && <Icon strokeWidth={2} aria-hidden />}
+              {o.label}
+            </button>
+          )
+        })}
+      </div>
+      <div className="dialog-actions">
+        <button type="button" className="btn btn-text btn-sm" onClick={() => onClose(null)}>
+          {t('dialog.cancel')}
+        </button>
+      </div>
+    </Modal>
   )
 }

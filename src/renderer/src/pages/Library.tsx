@@ -1,29 +1,46 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, Ellipsis, FolderOpen, FolderPlus, LoaderCircle, MapPin, Plus, Search } from 'lucide-react'
-import type { Doc } from '@shared/types'
+import { ArrowRight, BookOpen, Ellipsis, FolderOpen, FolderPlus, LoaderCircle, MapPin, Plus, Search } from 'lucide-react'
+import type { Doc, PaperBook } from '@shared/types'
 import { useApp } from '../app-context'
 import { BookCover, Progress } from '../components/BookCover'
+import { useDialog } from '../components/Dialog'
+import { PaperBookForm } from '../components/PaperBookForm'
+import { ActiveSessionCard, PaperCover, PaperTag } from '../components/paper'
 import { invalidate, useQuery } from '../lib/store'
 import { useImport } from '../lib/useImport'
-import { useDialog } from '../components/Dialog'
-import { ipcErrorMessage } from '../lib/format'
-import { docState, progressOf, relativeTime } from '../lib/format'
+import { docState, ipcErrorMessage, progressOf, relativeTime } from '../lib/format'
 import { getIntlLocale, useI18n } from '../i18n'
+import { paperProgress } from './PaperBook'
 import emptyArt from '../assets/illustrations/reader-under-araucaria.webp'
 
 type Filter = 'all' | 'reading' | 'new' | 'done' | 'words'
+type Kind = 'all' | 'digital' | 'paper'
 type Sort = 'recent' | 'title' | 'added'
+type State = 'reading' | 'new' | 'done'
+
+/** Livro na estante: digital (PDF) ou de papel. */
+type Item = { kind: 'digital'; doc: Doc } | { kind: 'paper'; book: PaperBook }
+
+const titleOf = (i: Item): string => (i.kind === 'digital' ? i.doc.title : i.book.title)
+const authorOf = (i: Item): string | null => (i.kind === 'digital' ? i.doc.author : i.book.author)
+const idOf = (i: Item): string => (i.kind === 'digital' ? i.doc.id : i.book.id)
+const stateOf = (i: Item): State =>
+  i.kind === 'digital' ? docState(i.doc) : i.book.status === 'done' ? 'done' : i.book.status === 'want' ? 'new' : 'reading'
+const recentOf = (i: Item): number => (i.kind === 'digital' ? (i.doc.lastOpenedAt ?? i.doc.addedAt) : i.book.updatedAt)
+const addedOf = (i: Item): number => (i.kind === 'digital' ? i.doc.addedAt : i.book.addedAt)
 
 export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
-  const { openBook, processing, toast } = useApp()
+  const { openBook, processing, toast, go } = useApp()
   const { t } = useI18n()
   const { importFiles, importFolder } = useImport()
   const dialog = useDialog()
   const { data: vocab } = useQuery('vocab', () => window.folio.vocab.list())
+  const { data: paperBooks } = useQuery('paper', () => window.folio.paper.list())
   const [filter, setFilter] = useState<Filter>('all')
+  const [kind, setKind] = useState<Kind>('all')
   const [sort, setSort] = useState<Sort>('recent')
   const [q, setQ] = useState('')
-  const list = docs ?? []
+  const [adding, setAdding] = useState(false)
 
   const withWords = useMemo(() => {
     const s = new Set<string>()
@@ -31,25 +48,34 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
     return s
   }, [vocab])
 
+  const all: Item[] = useMemo(
+    () => [...(docs ?? []).map((doc): Item => ({ kind: 'digital', doc })), ...(paperBooks ?? []).map((book): Item => ({ kind: 'paper', book }))],
+    [docs, paperBooks]
+  )
+  const kindCounts = {
+    all: all.length,
+    digital: (docs ?? []).length,
+    paper: (paperBooks ?? []).length
+  }
+  const ofKind = all.filter((i) => kind === 'all' || i.kind === kind)
   const counts = {
-    all: list.length,
-    reading: list.filter((d) => docState(d) === 'reading').length,
-    new: list.filter((d) => docState(d) === 'new').length,
-    done: list.filter((d) => docState(d) === 'done').length,
-    words: list.filter((d) => withWords.has(d.id)).length
+    all: ofKind.length,
+    reading: ofKind.filter((i) => stateOf(i) === 'reading').length,
+    new: ofKind.filter((i) => stateOf(i) === 'new').length,
+    done: ofKind.filter((i) => stateOf(i) === 'done').length
   }
 
-  const shown = list
-    .filter((d) => filter === 'all' || (filter === 'words' ? withWords.has(d.id) : docState(d) === filter))
-    .filter((d) => !q || `${d.title} ${d.author ?? ''}`.toLowerCase().includes(q.toLowerCase()))
+  const shown = ofKind
+    .filter((i) => filter === 'all' || (filter === 'words' ? i.kind === 'digital' && withWords.has(i.doc.id) : stateOf(i) === filter))
+    .filter((i) => !q || `${titleOf(i)} ${authorOf(i) ?? ''}`.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) =>
       sort === 'title'
-        ? a.title.localeCompare(b.title, getIntlLocale())
+        ? titleOf(a).localeCompare(titleOf(b), getIntlLocale())
         : sort === 'added'
-          ? b.addedAt - a.addedAt
-          : (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0) || b.addedAt - a.addedAt
+          ? addedOf(b) - addedOf(a)
+          : recentOf(b) - recentOf(a)
     )
-  const readingNow = list.filter((d) => docState(d) === 'reading').slice(0, 3)
+  const readingNow = ofKind.filter((i) => stateOf(i) === 'reading').sort((a, b) => recentOf(b) - recentOf(a)).slice(0, 3)
 
   const open = async (d: Doc): Promise<void> => {
     if (!d.missing) return openBook(d.id)
@@ -83,13 +109,21 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
     ['reading', t('library.filter.reading', { count: counts.reading })],
     ['new', t('library.filter.new', { count: counts.new })],
     ['done', t('library.filter.done', { count: counts.done })],
-    ['words', t('library.filter.words')]
+    ...(kind !== 'paper' ? ([['words', t('library.filter.words')]] as [Filter, string][]) : [])
   ]
 
-  const statusOf = (d: Doc): string => {
-    const st = docState(d)
-    return st === 'done' ? t('library.statusDone') : st === 'new' ? t('library.statusNew') : `${Math.round(progressOf(d) * 100)}%`
+  const month = (ts: number | null): string => (ts ? new Date(ts).toLocaleDateString(getIntlLocale(), { month: 'short' }).replace('.', '') : '')
+  const statusOf = (i: Item): string => {
+    if (i.kind === 'paper') {
+      const b = i.book
+      if (b.status === 'done') return `${t('paper.status.done')} · ${month(b.finishedAt)}`
+      if (b.status === 'want') return t('paper.status.want')
+      return b.pageCount && b.currentPage ? `${Math.round(paperProgress(b) * 100)}%` : t('paper.status.reading')
+    }
+    const st = docState(i.doc)
+    return st === 'done' ? t('library.statusDone') : st === 'new' ? t('library.statusNew') : `${Math.round(progressOf(i.doc) * 100)}%`
   }
+  const loaded = docs && paperBooks
 
   return (
     <div className="screen">
@@ -97,7 +131,16 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
         <div className="titles">
           <h1 className="t-h1">{t('nav.library')}</h1>
           <span className="t-body c-secondary">
-            {t('library.summary', { count: counts.all, reading: counts.reading, done: counts.done })}
+            {t('library.summary', { count: all.length, reading: all.filter((i) => stateOf(i) === 'reading').length, done: all.filter((i) => stateOf(i) === 'done').length })}
+            {kindCounts.paper > 0 && ` · ${t('library.paperCount', { count: kindCounts.paper })}`}
+            {all.some((i) => stateOf(i) === 'done') && (
+              <>
+                {' · '}
+                <button className="link" onClick={() => go({ name: 'finished' })}>
+                  {t('library.finishedLink')}
+                </button>
+              </>
+            )}
           </span>
         </div>
         <div className="spacer" />
@@ -107,19 +150,24 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
             {t('library.processing', { done: processing.done + 1, total: processing.total })}
           </span>
         )}
-        <label className="search-field" style={{ width: 340 }}>
+        <label className="search-field" style={{ width: 300 }}>
           <Search />
           <input placeholder={t('library.search')} aria-label={t('library.search')} value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
-        <button className="btn btn-secondary" onClick={() => void importFolder()}>
-          <FolderOpen /> {t('shell.importFolder')}
+        <button className="btn btn-secondary" onClick={() => setAdding(true)}>
+          <BookOpen /> {t('paper.addButton')}
+        </button>
+        <button className="icon-btn outline" style={{ width: 56, height: 56 }} aria-label={t('shell.importFolder')} title={t('shell.importFolder')} onClick={() => void importFolder()}>
+          <FolderOpen />
         </button>
         <button className="btn btn-primary" onClick={() => void importFiles()}>
           <Plus /> {t('shell.openPdf')}
         </button>
       </div>
 
-      {!list.length && docs ? (
+      <ActiveSessionCard />
+
+      {!all.length && loaded ? (
         <div className="card empty" style={{ flex: 1 }}>
           <img className="art" src={emptyArt} alt="" width={240} height={240} />
           <h2 className="t-h2">{t('library.emptyTitle')}</h2>
@@ -127,13 +175,69 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
         </div>
       ) : (
         <>
-          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }} role="group" aria-label={t('library.filterLabel')}>
-            {FILTERS.map(([f, label]) => (
-              <button key={f} className={`chip ${filter === f ? 'on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                {label}
-              </button>
-            ))}
-            <div className="spacer" />
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <div className="row" style={{ gap: 8 }} role="group" aria-label={t('library.kindLabel')}>
+              {(['all', 'digital', 'paper'] as const).map((k) => (
+                <button key={k} className={`chip ${kind === k ? 'on' : ''}`} aria-pressed={kind === k} onClick={() => setKind(k)}>
+                  {t(`library.kind.${k}`, { count: kindCounts[k] })}
+                </button>
+              ))}
+            </div>
+            <span className="vdiv" aria-hidden />
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }} role="group" aria-label={t('library.filterLabel')}>
+              {FILTERS.map(([f, label]) => (
+                <button key={f} className={`chip ${filter === f ? 'on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filter === 'all' && !q && readingNow.length > 0 && (
+            <>
+              <h2 className="t-h2">{t('library.readingNow')}</h2>
+              <div className="reading-now">
+                {readingNow.map((i) =>
+                  i.kind === 'digital' ? (
+                    <button key={i.doc.id} className="reading-card" onClick={() => void open(i.doc)}>
+                      <BookCover doc={i.doc} width={84} height={121} />
+                      <span className="col" style={{ flex: 1, minWidth: 0, gap: 6 }}>
+                        <span className="t-h3 ellipsis">{i.doc.title}</span>
+                        <span className="t-caption c-secondary ellipsis">
+                          {i.doc.author ?? t('shell.unknownAuthor')} · {relativeTime(i.doc.position?.updatedAt)}
+                        </span>
+                        <span className="spacer" />
+                        <Progress value={progressOf(i.doc)} width="100%" />
+                        <span className="t-caption c-secondary">
+                          {t('shell.pageOf', { page: i.doc.position?.page ?? 1, total: i.doc.pageCount ?? '?' })}
+                        </span>
+                        <span className="row link" style={{ gap: 6 }}>
+                          {t('library.continue')} <ArrowRight size={16} aria-hidden />
+                        </span>
+                      </span>
+                    </button>
+                  ) : (
+                    <button key={i.book.id} className="reading-card" onClick={() => go({ name: 'paper', id: i.book.id })}>
+                      <PaperCover book={i.book} width={84} height={121} />
+                      <span className="col" style={{ flex: 1, minWidth: 0, gap: 6 }}>
+                        <PaperTag />
+                        <span className="t-h3 ellipsis">{i.book.title}</span>
+                        <span className="t-caption c-secondary ellipsis">{i.book.author ?? t('shell.unknownAuthor')}</span>
+                        <span className="spacer" />
+                        <Progress value={paperProgress(i.book)} width="100%" />
+                        <span className="row link" style={{ gap: 6 }}>
+                          {t('paper.start')} <ArrowRight size={16} aria-hidden />
+                        </span>
+                      </span>
+                    </button>
+                  )
+                )}
+              </div>
+            </>
+          )}
+
+          <div className="section-head">
+            <h2 className="t-h2">{filter === 'all' && !q ? t('library.allBooks') : t('library.results')}</h2>
             <label className="row t-label c-secondary" style={{ gap: 6 }}>
               {t('library.sort')}
               <select className="sort-select" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
@@ -143,52 +247,37 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
               </select>
             </label>
           </div>
-
-          {filter === 'all' && !q && readingNow.length > 0 && (
-            <>
-              <h2 className="t-h2">{t('library.readingNow')}</h2>
-              <div className="reading-now">
-                {readingNow.map((d) => (
-                  <button key={d.id} className="reading-card" onClick={() => void open(d)}>
-                    <BookCover doc={d} width={84} height={121} />
-                    <span className="col" style={{ flex: 1, minWidth: 0, gap: 6 }}>
-                      <span className="t-h3 ellipsis">{d.title}</span>
-                      <span className="t-caption c-secondary ellipsis">
-                        {d.author ?? t('shell.unknownAuthor')} · {relativeTime(d.position?.updatedAt)}
-                      </span>
-                      <span className="spacer" />
-                      <Progress value={progressOf(d)} width="100%" />
-                      <span className="t-caption c-secondary">
-                        {t('shell.pageOf', { page: d.position?.page ?? 1, total: d.pageCount ?? '?' })}
-                      </span>
-                      <span className="row link" style={{ gap: 6 }}>
-                        {t('library.continue')} <ArrowRight size={16} aria-hidden />
-                      </span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-
-          <h2 className="t-h2">{filter === 'all' && !q ? t('library.allBooks') : t('library.results')}</h2>
           {shown.length ? (
             <div className="lib-grid">
-              {shown.map((d) => (
-                <div key={d.id} className="lib-item">
-                  <BookCover doc={d} width={124} height={178} onClick={() => void open(d)} />
-                  <button className="icon-btn sm menu" aria-label={t('library.options', { title: d.title })} title={t('library.remove')} onClick={() => void remove(d)}>
-                    <Ellipsis />
-                  </button>
-                  <span className="name" title={d.title}>
-                    {d.title}
+              {shown.map((i) => (
+                <div key={`${i.kind}-${idOf(i)}`} className={`lib-item ${i.kind === 'paper' ? 'paper' : ''}`}>
+                  {i.kind === 'digital' ? (
+                    <BookCover doc={i.doc} width={124} height={178} onClick={() => void open(i.doc)} />
+                  ) : (
+                    <PaperCover book={i.book} width={124} height={178} onClick={() => go({ name: 'paper', id: i.book.id })} />
+                  )}
+                  {i.kind === 'digital' && (
+                    <button
+                      className="icon-btn sm menu"
+                      aria-label={t('library.options', { title: i.doc.title })}
+                      title={t('library.remove')}
+                      onClick={() => void remove(i.doc)}
+                    >
+                      <Ellipsis />
+                    </button>
+                  )}
+                  <span className="name" title={titleOf(i)}>
+                    {titleOf(i)}
                   </span>
-                  {d.missing ? (
-                    <button className="row link" style={{ gap: 4, alignSelf: 'flex-start' }} onClick={() => void open(d)}>
+                  {i.kind === 'digital' && i.doc.missing ? (
+                    <button className="row link" style={{ gap: 4, alignSelf: 'flex-start' }} onClick={() => void open(i.doc)}>
                       <MapPin size={14} aria-hidden /> {t('library.locate')}
                     </button>
                   ) : (
-                    <span className={`t-caption ${docState(d) === 'done' ? 'c-success' : 'c-secondary'}`}>{statusOf(d)}</span>
+                    <span className={`t-caption row ${stateOf(i) === 'done' ? 'c-success' : 'c-secondary'}`} style={{ gap: 4, minWidth: 0 }}>
+                      {i.kind === 'paper' && <BookOpen size={13} style={{ flex: 'none' }} aria-hidden />}
+                      <span className="ellipsis">{i.kind === 'paper' ? `${t('paper.tag')} · ${statusOf(i)}` : statusOf(i)}</span>
+                    </span>
                   )}
                 </div>
               ))}
@@ -206,6 +295,16 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
             </button>
           </div>
         </>
+      )}
+
+      {adding && (
+        <PaperBookForm
+          onClose={() => setAdding(false)}
+          onSaved={(b) => {
+            setAdding(false)
+            if (b.status !== 'done') go({ name: 'paper', id: b.id })
+          }}
+        />
       )}
     </div>
   )

@@ -100,6 +100,57 @@ const MIGRATIONS: string[] = [
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
+  `,
+  // 2: leitura no papel (mesmo modelo do app mobile). Livros de papel, sessões cronometradas
+  // (livre ou pomodoro), notas e o tempo por dia, que soma com o digital nas metas e estatísticas.
+  `
+  CREATE TABLE paper_books (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    author TEXT,
+    page_count INTEGER,
+    current_page INTEGER,
+    status TEXT NOT NULL DEFAULT 'reading',
+    cover_color TEXT NOT NULL DEFAULT 'sage',
+    cover_file TEXT,
+    rating INTEGER,
+    added_at INTEGER NOT NULL,
+    started_at INTEGER,
+    finished_at INTEGER,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  CREATE TABLE reading_sessions (
+    id TEXT PRIMARY KEY,
+    book_id TEXT NOT NULL REFERENCES paper_books(id) ON DELETE CASCADE,
+    mode TEXT NOT NULL,
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER NOT NULL,
+    read_seconds INTEGER NOT NULL DEFAULT 0,
+    rest_seconds INTEGER NOT NULL DEFAULT 0,
+    blocks_done INTEGER NOT NULL DEFAULT 0,
+    start_page INTEGER,
+    end_page INTEGER,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX reading_sessions_book ON reading_sessions(book_id, started_at);
+  CREATE TABLE book_notes (
+    id TEXT PRIMARY KEY,
+    book_id TEXT NOT NULL REFERENCES paper_books(id) ON DELETE CASCADE,
+    page INTEGER,
+    text TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX book_notes_book ON book_notes(book_id, created_at);
+  CREATE TABLE paper_reading_days (
+    book_id TEXT NOT NULL REFERENCES paper_books(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    seconds INTEGER NOT NULL DEFAULT 0,
+    pages INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (book_id, day)
+  );
   `
 ]
 

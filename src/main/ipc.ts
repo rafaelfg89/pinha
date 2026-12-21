@@ -4,8 +4,25 @@ import * as reading from './services/reading'
 import * as dict from './services/dictionary'
 import * as vocab from './services/vocabulary'
 import * as settings from './services/settings'
+import * as paper from './services/paper'
+import * as session from './services/session'
+import { readFile, stat } from 'node:fs/promises'
+import { extname } from 'node:path'
 import { t } from './i18n'
-import type { DocMetaUpdate, PageText, ReadingPosition, SaveWordInput, Settings, VocabStatus } from '@shared/types'
+import type {
+  BookNote,
+  DocMetaUpdate,
+  FinishSessionInput,
+  NewPaperBook,
+  PageText,
+  PaperBookPatch,
+  PaperStatus,
+  ReadingPosition,
+  SaveWordInput,
+  Settings,
+  VocabStatus
+} from '@shared/types'
+import type { TimerPlan } from '@shared/timer'
 
 const str = (v: unknown, name = 'valor'): string => {
   if (typeof v !== 'string' || !v) throw new Error(`${name} inválido`)
@@ -120,4 +137,49 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
     return next
   })
   handle('settings:openDataFolder', () => shell.openPath(app.getPath('userData')))
+
+  // Leitura no papel
+  const page = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+  handle('paper:list', () => paper.listPaperBooks())
+  handle('paper:get', (id) => paper.getPaperBook(str(id)))
+  handle('paper:add', (input: NewPaperBook) => paper.addPaperBook(input ?? ({} as NewPaperBook)))
+  handle('paper:update', (id, patch: PaperBookPatch) => paper.updatePaperBook(str(id), patch ?? {}))
+  handle('paper:setStatus', (id, status: PaperStatus) => paper.setPaperStatus(str(id), status))
+  handle('paper:remove', (id) => paper.hidePaperBook(str(id)))
+  handle('paper:restore', (id) => paper.restorePaperBook(str(id)))
+  // Foto da capa: o seletor do Windows continua nativo; a imagem volta inteira e o renderer reduz.
+  handle('paper:pickImage', async () => {
+    const r = await dialog.showOpenDialog(getWindow()!, {
+      title: t('paper.photo.pickTitle'),
+      properties: ['openFile'],
+      filters: [{ name: t('paper.photo.filter'), extensions: ['jpg', 'jpeg', 'png', 'webp'] }]
+    })
+    const file = r.filePaths[0]
+    if (r.canceled || !file) return null
+    if ((await stat(file)).size > 40 * 1024 * 1024) throw new Error(t('paper.photo.tooLarge'))
+    const ext = extname(file).toLowerCase()
+    const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg'
+    return `data:${mime};base64,${(await readFile(file)).toString('base64')}`
+  })
+  handle('paper:sessions', (id, limit) => paper.listSessions(str(id), typeof limit === 'number' ? limit : 20))
+  handle('paper:pagesPerHour', (id) => paper.pagesPerHour(str(id)))
+  handle('paper:notes', (id) => paper.listNotes(str(id)))
+  handle('paper:addNote', (id, text, p) => paper.addNote(str(id), String(text ?? ''), page(p)))
+  handle('paper:updateNote', (id, text, p) => paper.updateNote(str(id), String(text ?? ''), page(p)))
+  handle('paper:removeNote', (id) => paper.removeNote(str(id)))
+  handle('paper:restoreNote', (note: BookNote) => paper.restoreNote(note))
+  handle('paper:finished', (year) => paper.listFinished(int(year)))
+  handle('paper:finishedSeconds', (ids) => paper.finishedSeconds(Array.isArray(ids) ? ids : []))
+  handle('paper:readSecondsToday', () => paper.readSecondsToday())
+
+  // Sessão com cronômetro
+  handle('session:get', () => session.getSession())
+  handle('session:start', (id, plan: TimerPlan, sound) => session.startSession(str(id), plan, !!sound))
+  handle('session:pause', () => session.pauseSession())
+  handle('session:resume', () => session.resumeSession())
+  handle('session:skipRest', () => session.skipRest())
+  handle('session:setSound', (on) => session.setSessionSound(!!on))
+  handle('session:stop', () => session.stopSession())
+  handle('session:finish', (input: FinishSessionInput) => session.finishSession(input ?? { endPage: null, note: '', finishedBook: false }))
+  handle('session:discard', () => session.discardSession())
 }

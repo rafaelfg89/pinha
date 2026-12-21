@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join, normalize, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { closeDb, openDb } from './db'
+import { disposeSessions, initSessions, sessionWindowReady } from './services/session'
 import { registerIpc } from './ipc'
 import { importPaths } from './services/library'
 import { getRaw, getSettings, setRaw } from './services/settings'
@@ -99,6 +100,7 @@ function start(): void {
   })
 
   registerIpc(() => win, applyTheme)
+  initSessions(() => win)
   nativeTheme.on('updated', applyTheme)
 
   createWindow()
@@ -162,6 +164,7 @@ function createWindow(): void {
   })
 
   win.webContents.on('did-finish-load', () => {
+    sessionWindowReady()
     if (pendingPdf) {
       const p = pendingPdf
       pendingPdf = null
@@ -183,6 +186,7 @@ function createWindow(): void {
 }
 
 app.on('window-all-closed', () => {
+  disposeSessions()
   closeDb()
   app.quit()
 })
