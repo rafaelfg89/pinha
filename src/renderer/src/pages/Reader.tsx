@@ -24,6 +24,8 @@ import { invalidate, useQuery } from '../lib/store'
 import { relativeTime } from '../lib/format'
 import { speak, stopSpeaking } from '../lib/speech'
 import { useImport } from '../lib/useImport'
+import { useDialog } from '../components/Dialog'
+import { ipcErrorMessage } from '../lib/format'
 import { useI18n } from '../i18n'
 import emptyArt from '../assets/illustrations/reader-under-araucaria.webp'
 import openingArt from '../assets/illustrations/person-opening-book.webp'
@@ -80,6 +82,7 @@ function guessLang(text: string): string {
 export function Reader({ docId, page: initialPage, docs }: { docId?: string; page?: number; docs?: Doc[] }): React.ReactNode {
   const { toast, openBook, go } = useApp()
   const { importFiles } = useImport()
+  const dialog = useDialog()
   const { t } = useI18n()
   const { data: settings } = useQuery('settings', () => window.folio.settings.get())
 
@@ -688,7 +691,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
                         openBook(d.id)
                       }
                     } catch (e) {
-                      toast({ message: (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') })
+                      await dialog.info({ title: t('relocate.failedTitle'), message: ipcErrorMessage(e) })
                     }
                   }}
                   onBack={() => go({ name: 'library' })}

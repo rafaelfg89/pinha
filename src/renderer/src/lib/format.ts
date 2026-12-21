@@ -76,6 +76,11 @@ export function coverPaper(seed: string): CoverPaper {
   return COVER_PAPERS[h % COVER_PAPERS.length]
 }
 
+/** Mensagem de um erro vindo do processo principal, sem o prefixo técnico do Electron. */
+export function ipcErrorMessage(e: unknown): string {
+  return (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+}
+
 /** Número + palavra no plural certo do idioma. A chave precisa ter as formas _one e _other. */
 export function plural(n: number, key: string): string {
   return t(key, { count: n })

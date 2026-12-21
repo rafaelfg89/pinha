@@ -215,4 +215,6 @@ export interface FolioApi {
     openDataFolder(): Promise<void>
   }
   onOpenDocument(cb: (documentId: string) => void): () => void
+  /** Erro inesperado no processo principal: o app mostra um aviso próprio, nunca a caixa do sistema. */
+  onAppError(cb: () => void): () => void
 }

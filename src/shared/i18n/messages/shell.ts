@@ -115,7 +115,15 @@ const pt = {
   'library.emptyBody': 'Abra um PDF ou importe uma pasta inteira. Você também pode arrastar os arquivos para esta janela.',
   'library.filterLabel': 'Filtrar livros',
   'library.dropzone': 'Arraste PDFs para cá ou',
-  'library.dropzoneLink': 'importe uma pasta inteira'
+  'library.dropzoneLink': 'importe uma pasta inteira',
+  'library.removeDialog.title': 'Tirar “{title}” da biblioteca?',
+  'library.removeDialog.body': 'O arquivo continua no seu computador. Seu progresso e suas palavras ficam guardados se você trouxer o livro de volta.',
+  'library.removeDialog.confirm': 'Tirar da biblioteca',
+  'library.removeDialog.cancel': 'Manter na biblioteca',
+  'relocate.failedTitle': 'Não deu para usar esse arquivo',
+  'appError.title': 'Algo não saiu como esperado',
+  'appError.body': 'O Pinha Book continua aberto e sua leitura está guardada. Se acontecer de novo, feche e abra o app.',
+  'dialog.ok': 'Entendi'
 }
 
 export const shell: Catalog<typeof pt> = {
@@ -230,7 +238,15 @@ export const shell: Catalog<typeof pt> = {
     'library.emptyBody': 'Open a PDF or import a whole folder. You can also drag files into this window.',
     'library.filterLabel': 'Filter books',
     'library.dropzone': 'Drag PDFs here or',
-    'library.dropzoneLink': 'import a whole folder'
+    'library.dropzoneLink': 'import a whole folder',
+    'library.removeDialog.title': 'Take “{title}” out of your library?',
+    'library.removeDialog.body': 'The file stays on your computer. Your progress and your words are kept if you bring the book back.',
+    'library.removeDialog.confirm': 'Remove from library',
+    'library.removeDialog.cancel': 'Keep in library',
+    'relocate.failedTitle': 'That file didn\'t work',
+    'appError.title': 'Something didn\'t go as expected',
+    'appError.body': 'Pinha Book is still open and your reading is saved. If it happens again, close and reopen the app.',
+    'dialog.ok': 'Got it'
   },
   es: {
     'nav.main': 'Navegación principal',
@@ -342,6 +358,14 @@ export const shell: Catalog<typeof pt> = {
     'library.emptyBody': 'Abre un PDF o importa una carpeta entera. También puedes arrastrar los archivos a esta ventana.',
     'library.filterLabel': 'Filtrar libros',
     'library.dropzone': 'Arrastra PDF aquí o',
-    'library.dropzoneLink': 'importa una carpeta entera'
+    'library.dropzoneLink': 'importa una carpeta entera',
+    'library.removeDialog.title': '¿Quitar «{title}» de la biblioteca?',
+    'library.removeDialog.body': 'El archivo sigue en tu computadora. Tu progreso y tus palabras se guardan si vuelves a traer el libro.',
+    'library.removeDialog.confirm': 'Quitar de la biblioteca',
+    'library.removeDialog.cancel': 'Mantener en la biblioteca',
+    'relocate.failedTitle': 'No se pudo usar ese archivo',
+    'appError.title': 'Algo no salió como esperábamos',
+    'appError.body': 'Pinha Book sigue abierto y tu lectura está guardada. Si vuelve a pasar, cierra y abre la app.',
+    'dialog.ok': 'Entendido'
   }
 }

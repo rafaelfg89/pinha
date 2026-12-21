@@ -48,19 +48,10 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
   })
   handle('library:updateMeta', (id, meta: DocMetaUpdate) => lib.updateMeta(str(id), meta ?? {}))
   handle('library:markOpened', (id) => lib.markOpened(str(id)))
-  handle('library:remove', async (id) => {
+  // A confirmação é um aviso do próprio app (renderer); aqui só tira da biblioteca.
+  handle('library:remove', (id) => {
     const doc = lib.getDocument(str(id))
     if (!doc) return false
-    const r = await dialog.showMessageBox(getWindow()!, {
-      type: 'question',
-      buttons: [t('dialog.remove.confirm'), t('dialog.cancel')],
-      defaultId: 1,
-      cancelId: 1,
-      title: t('dialog.remove.title'),
-      message: t('dialog.remove.message', { title: doc.title }),
-      detail: t('dialog.remove.detail')
-    })
-    if (r.response !== 0) return false
     lib.removeDocument(doc.id)
     return true
   })

@@ -43,6 +43,11 @@ const api: FolioApi = {
     const listener = (_e: unknown, id: string): void => cb(id)
     ipcRenderer.on('app:open-document', listener)
     return () => ipcRenderer.removeListener('app:open-document', listener)
+  },
+  onAppError(cb) {
+    const listener = (): void => cb()
+    ipcRenderer.on('app:error', listener)
+    return () => ipcRenderer.removeListener('app:error', listener)
   }
 }
 

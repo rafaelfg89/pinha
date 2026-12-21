@@ -1632,3 +1632,98 @@ mark.word-mark {
   color: var(--text-primary);
   padding: 0 12px;
 }
+
+/* ---------- Avisos (Figma › v2/Aviso · desktop) ---------- */
+.dialog-veil {
+  position: fixed;
+  inset: var(--titlebar-h) 0 0 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--veil);
+  animation: veil-in 0.16s ease-out;
+}
+@keyframes veil-in {
+  from {
+    opacity: 0;
+  }
+}
+.dialog-card {
+  width: 480px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 28px;
+  border-radius: var(--radius-popover);
+  border: 1px solid var(--line-soft);
+  background: var(--surface-card);
+  box-shadow: 0 16px 24px rgba(22, 21, 19, 0.2);
+  user-select: text;
+  animation: pop-in 0.16s ease-out;
+}
+.dialog-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.dialog-badge {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.dialog-badge svg {
+  width: 24px;
+  height: 24px;
+}
+.dialog-confirm .dialog-badge {
+  background: var(--ember-soft);
+  color: var(--ember);
+}
+.dialog-destructive .dialog-badge {
+  background: var(--danger-soft);
+  color: var(--danger-icon);
+}
+.dialog-info .dialog-badge {
+  background: var(--surface-paper-2);
+  color: var(--text-primary);
+}
+.dialog-texts {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 8px;
+}
+/* Com dois botões, os dois dividem a linha; o informativo tem um botão só, à direita. */
+.dialog-confirm .dialog-actions .btn,
+.dialog-destructive .dialog-actions .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 16px;
+}
+.dialog-info .dialog-actions .btn {
+  min-width: 160px;
+}
+.dialog-actions .btn-primary,
+.btn-danger {
+  font: 600 18px/24px var(--font-ui);
+  font-variation-settings: 'INFM' 100;
+}
+.btn-danger {
+  background: var(--danger-fill);
+  color: var(--text-on-danger);
+}
+.btn-danger:hover {
+  background: color-mix(in srgb, var(--danger-fill) 88%, #000);
+}

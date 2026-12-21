@@ -3,6 +3,7 @@ import { FolderPlus } from 'lucide-react'
 import { AppProvider, useApp } from './app-context'
 import { Sidebar } from './components/Sidebar'
 import { Splash } from './components/Splash'
+import { DialogProvider, useDialog } from './components/Dialog'
 import { useQuery } from './lib/store'
 import { useBackgroundProcessing } from './lib/processing'
 import { useI18n } from './i18n'
@@ -23,6 +24,12 @@ function Shell(): React.ReactNode {
   const [dragging, setDragging] = useState(false)
 
   useBackgroundProcessing(docs)
+
+  const dialog = useDialog()
+  useEffect(
+    () => window.folio.onAppError(() => void dialog.info({ title: t('appError.title'), message: t('appError.body') })),
+    [dialog, t]
+  )
 
   // "Abrir com…" do Windows ou segunda instância do app
   useEffect(() => window.folio.onOpenDocument((id) => openBook(id)), [openBook])
@@ -109,7 +116,9 @@ function Shell(): React.ReactNode {
 export default function App(): React.ReactNode {
   return (
     <AppProvider>
-      <Shell />
+      <DialogProvider>
+        <Shell />
+      </DialogProvider>
     </AppProvider>
   )
 }

@@ -44,6 +44,13 @@
   --status-danger: #c03a25;
   --highlight: #f9d98a;
   --focus-ring: #b04a10;
+  /* Ação que apaga algo (Figma › v2/Aviso · desktop, Destrutivo): o vermelho é fixo nos dois temas. */
+  --danger-fill: #c03a25;
+  --text-on-danger: #fffcf6;
+  --danger-soft: #f8dcd6;
+  --danger-icon: #c03a25;
+  /* Véu de tinta atrás dos avisos. */
+  --veil: rgba(22, 21, 19, 0.35);
 
   /* Leitor */
   --reader-bg: var(--surface-paper);
@@ -107,6 +114,9 @@
     --status-danger: #f07a66;
     --highlight: #6b5a17;
     --focus-ring: #f2a06b;
+    --danger-soft: #4a211a;
+    --danger-icon: #f07a66;
+    --veil: rgba(0, 0, 0, 0.5);
 
     /* Páginas do PDF em tons escuros sem destruir imagens demais. */
     --page-filter: invert(0.88) hue-rotate(180deg) contrast(0.92);

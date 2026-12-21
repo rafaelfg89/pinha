@@ -5,6 +5,8 @@ import { useApp } from '../app-context'
 import { BookCover, Progress } from '../components/BookCover'
 import { invalidate, useQuery } from '../lib/store'
 import { useImport } from '../lib/useImport'
+import { useDialog } from '../components/Dialog'
+import { ipcErrorMessage } from '../lib/format'
 import { docState, progressOf, relativeTime } from '../lib/format'
 import { getIntlLocale, useI18n } from '../i18n'
 import emptyArt from '../assets/illustrations/reader-under-araucaria.webp'
@@ -16,6 +18,7 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
   const { openBook, processing, toast } = useApp()
   const { t } = useI18n()
   const { importFiles, importFolder } = useImport()
+  const dialog = useDialog()
   const { data: vocab } = useQuery('vocab', () => window.folio.vocab.list())
   const [filter, setFilter] = useState<Filter>('all')
   const [sort, setSort] = useState<Sort>('recent')
@@ -57,12 +60,19 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
         openBook(doc.id)
       }
     } catch (e) {
-      toast({ message: (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') })
+      await dialog.info({ title: t('relocate.failedTitle'), message: ipcErrorMessage(e) })
     }
   }
 
   const remove = async (d: Doc): Promise<void> => {
-    if (await window.folio.library.remove(d.id)) {
+    const ok = await dialog.confirm({
+      kind: 'destructive',
+      title: t('library.removeDialog.title', { title: d.title }),
+      message: t('library.removeDialog.body'),
+      confirm: t('library.removeDialog.confirm'),
+      cancel: t('library.removeDialog.cancel')
+    })
+    if (ok && (await window.folio.library.remove(d.id))) {
       invalidate('docs', 'stats')
       toast({ message: t('library.removed', { title: d.title }) })
     }

@@ -41,6 +41,15 @@ const isDev = !app.isPackaged && !!process.env['ELECTRON_RENDERER_URL']
 let win: BrowserWindow | null = null
 let pendingPdf: string | null = null
 
+// Sem a caixa de erro nativa do Electron: o erro vai para o log e o app mostra o próprio aviso.
+process.on('uncaughtException', (err) => {
+  console.error('[main] erro não tratado', err)
+  if (win && !win.isDestroyed()) win.webContents.send('app:error')
+})
+process.on('unhandledRejection', (reason) => {
+  console.error('[main] promessa rejeitada sem tratamento', reason)
+})
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
