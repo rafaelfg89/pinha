@@ -7,6 +7,7 @@ dist/
 .DS_Store
 
 # Os arquivos dos livros e os envios em andamento. Conteúdo de usuário:
-# nunca entra no repositório e nunca é servido como estático.
-storage/
-storage-test/
+# nunca entra no repositório e nunca é servido como estático. Com a barra no início
+# para não levar junto o código de src/storage.
+/storage/
+/storage-test/
