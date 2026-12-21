@@ -5,6 +5,7 @@ import { Storage } from 'expo-sqlite/kv-store'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Platform } from 'react-native'
 import { getPaperBook, readSecondsToday, saveSession, type CoverColor } from '@/data/paperBooks'
+import { track } from '@/data/telemetry'
 import { endLiveSurface, startLiveSurface, updateLiveSurface, type LiveSurfaceState } from './liveSurface'
 import { clock as clockText, planSegments, snapshot, upcomingBoundaries, type TimerClock, type TimerPlan, type TimerSnapshot } from './timer'
 
@@ -311,6 +312,7 @@ export function finishSession(endPage: number | null): string | null {
           endPage,
         })
       : null
+  if (id) track('reading_session_ended', { format: 'paper', minutes: snap.readSeconds / 60, pages_read: Math.max(0, (endPage ?? 0) - (s.startPage ?? 0)) })
   write(null)
   return id
 }

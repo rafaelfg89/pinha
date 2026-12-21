@@ -9,6 +9,7 @@ import { useToast } from '@/components/Toast'
 import { lookup, normalizeWord, translateText, type DictEntry } from '@/data/dictionary'
 import { useLive } from '@/data/live'
 import { contexts } from '@/data/textIndex'
+import { track } from '@/data/telemetry'
 import { useTranslationTarget } from '@/data/translation'
 import { isSaved, saveWord } from '@/data/vocabulary'
 import { useI18n } from '@/i18n'
@@ -25,6 +26,8 @@ export interface WordHit {
   locator?: string | null
 }
 
+const LOOKUP_RESULT = { ok: 'found', 'not-found': 'not_found', offline: 'error' } as const
+const kindOf = (term: string) => (/\s/.test(term.trim()) ? 'phrase' : 'word')
 const TARGET_LABEL = { 'pt-BR': 'dict.translation.toPt', es: 'dict.translation.toEs' } as const
 const KNOWN_POS = new Set([
   'noun', 'verb', 'adjective', 'adverb', 'pronoun', 'preposition', 'conjunction', 'interjection',
@@ -66,7 +69,11 @@ export function DictionarySheet({ hit, bookId, onClose, onNavigate }: {
   useEffect(() => {
     if (!hit || !request) return
     let alive = true
-    lookup(word, target).then(e => alive && setResult({ request, entry: e }))
+    lookup(word, target).then(e => {
+      // Só o tipo e o resultado da consulta: a palavra nunca vai.
+      track('word_looked_up', { kind: kindOf(word), result: LOOKUP_RESULT[e.status], from_cache: e.fromCache })
+      if (alive) setResult({ request, entry: e })
+    })
     return () => {
       alive = false
     }
@@ -99,6 +106,7 @@ export function DictionarySheet({ hit, bookId, onClose, onNavigate }: {
   const save = () => {
     const e: DictEntry = entry ?? { term, headword: term, phonetic: null, audio: {}, meanings: [], translations: [], status: 'not-found', fromCache: false }
     saveWord(e, { bookId, page: hit.page, sentence: hit.sentence, locator: hit.locator ?? null })
+    track('word_saved', { kind: kindOf(e.term) })
     toast({
       message: t('dict.savedToast', { term: e.term, page }),
       action: { label: t('dict.viewSaved'), onPress: () => viewSaved(e.term) },

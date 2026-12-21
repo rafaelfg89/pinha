@@ -1,5 +1,6 @@
 import { Storage } from 'expo-sqlite/kv-store'
 import { useSyncExternalStore } from 'react'
+import type { SharingGroup } from './telemetryEvents'
 
 // Ajustes simples do aparelho (chave/valor no SQLite local).
 const listeners = new Set<() => void>()
@@ -22,12 +23,13 @@ function set(key: string, value: string): void {
 export const settings = {
   onboarded: () => get('onboarded') === '1',
   setOnboarded: () => set('onboarded', '1'),
-  /** null = ainda não perguntado; true/false = resposta do leitor (opt-in). */
-  analyticsConsent: (): boolean | null => {
-    const v = get('analytics_consent')
-    return v === null ? null : v === '1'
-  },
-  setAnalyticsConsent: (v: boolean) => set('analytics_consent', v ? '1' : '0'),
+  /**
+   * O que a pessoa compartilha (Ajustes › Privacidade), por grupo. Vem ligado e só vale
+   * com conta e termos aceitos. Quem respondeu "Agora não" na antiga tela de estatísticas
+   * de uso (`analytics_consent` = 0) continua com tudo desligado até ligar por conta própria.
+   */
+  shares: (group: SharingGroup): boolean => (get(`share_${group}`) ?? get('analytics_consent')) !== '0',
+  setShares: (group: SharingGroup, on: boolean) => set(`share_${group}`, on ? '1' : '0'),
 
   // Mesmos ajustes do desktop (src/main/services/settings.ts), com os mesmos padrões e limites.
   /** Idioma da tradução no dicionário: auto segue o idioma do app (em inglês, não traduz). */

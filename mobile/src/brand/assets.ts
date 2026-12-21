@@ -36,13 +36,15 @@ export type MascotPose = keyof typeof MASCOT
  * - readerAmongBooks: boas-vindas;
  * - forestPanelBooks: meta diária (painel verde-floresta);
  * - readerAvatars: entrar na conta;
- * - readerUnderAraucaria: biblioteca vazia.
+ * - readerUnderAraucaria: biblioteca vazia;
+ * - personOpeningBook: aceite dos termos (fundo transparente, vale nos dois temas).
  */
 export const ART = {
   readerAmongBooks: require('../../assets/art/reader-among-books.jpg'),
   forestPanelBooks: require('../../assets/art/forest-panel-books.jpg'),
   readerAvatars: require('../../assets/art/reader-avatars.jpg'),
   readerUnderAraucaria: require('../../assets/art/reader-under-araucaria.jpg'),
+  personOpeningBook: require('../../assets/art/person-opening-book.webp'),
 } as const
 /** Proporção (largura / altura) de cada ilustração, para reservar o espaço certo. */
 export const ART_RATIO: Record<keyof typeof ART, number> = {
@@ -50,6 +52,7 @@ export const ART_RATIO: Record<keyof typeof ART, number> = {
   forestPanelBooks: 1,
   readerAvatars: 1080 / 458,
   readerUnderAraucaria: 1,
+  personOpeningBook: 1,
 }
 
 export const LOGO = require('../../assets/brand/logo-paper-symbol.png')

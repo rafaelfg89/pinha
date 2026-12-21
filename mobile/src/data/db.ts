@@ -1,7 +1,7 @@
 import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite'
 
 // Banco local do app (mesmo modelo do desktop, simplificado). Migrações por
-// PRAGMA user_version. Tudo fica no aparelho; nada é enviado sem conta.
+// PRAGMA user_version. O que sai do aparelho passa só pela fila event_queue (telemetry.ts).
 let db: SQLiteDatabase | null = null
 
 const MIGRATIONS: string[] = [
@@ -101,6 +101,14 @@ const MIGRATIONS: string[] = [
      updated_at INTEGER NOT NULL
    );
    CREATE INDEX book_notes_book ON book_notes(book_id, created_at);`,
+  // 5: fila do que a pessoa compartilha, até o envio (telemetry.ts)
+  `CREATE TABLE event_queue (
+     id TEXT PRIMARY KEY,
+     ts INTEGER NOT NULL,
+     sharing_group TEXT NOT NULL,
+     name TEXT NOT NULL,
+     props TEXT NOT NULL
+   );`,
 ]
 
 export function getDb(): SQLiteDatabase {

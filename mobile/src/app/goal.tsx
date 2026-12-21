@@ -24,7 +24,12 @@ export default function GoalScreen() {
   const [minutes, setMinutes] = useState<number>(OPTIONS.includes(current as (typeof OPTIONS)[number]) ? current : 20)
   const today = new Date().toLocaleDateString(intlLocale(locale), { weekday: 'long', day: 'numeric', month: 'long' })
 
-  const next = () => router.push('/privacy')
+  const next = () => {
+    settings.setOnboarded()
+    // Sem as boas-vindas embaixo: voltar, no Início, sai do app.
+    if (router.canDismiss()) router.dismissAll()
+    router.replace('/')
+  }
   return (
     <SafeAreaView edges={['bottom', 'left', 'right']} style={[styles.root, { backgroundColor: c.paper }]}>
       <ScrollView contentContainerStyle={styles.scroll}>

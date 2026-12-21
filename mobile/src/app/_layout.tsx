@@ -8,12 +8,15 @@ import { ShantellSans_500Medium } from '@expo-google-fonts/shantell-sans/500Medi
 import { ShantellSans_700Bold } from '@expo-google-fonts/shantell-sans/700Bold'
 import { useFonts } from 'expo-font'
 import * as Notifications from 'expo-notifications'
-import { router, Stack } from 'expo-router'
+import { router, Stack, useSegments } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
 import { DialogProvider } from '@/components/Dialog'
 import { ToastProvider } from '@/components/Toast'
+import { initAccount, useAccount } from '@/data/account'
 import { purgeRemoved } from '@/data/library'
+import { initTelemetry, track } from '@/data/telemetry'
+import type { ScreenName } from '@/data/telemetryEvents'
 import { onLiveAction } from '@/reading/liveSurface'
 import { applyLiveAction, getActiveSession } from '@/reading/session'
 import { I18nProvider, useI18n } from '@/i18n'
@@ -35,6 +38,28 @@ function LiveActionBridge() {
   return null
 }
 
+/** Nome de cada rota na lista fechada de telas. Rota fora daqui não é medida. */
+const SCREEN_NAMES: Record<string, ScreenName> = {
+  '(tabs)': 'home',
+  '(tabs)/library': 'library',
+  '(tabs)/saved': 'saved_words',
+  '(tabs)/stats': 'stats',
+  '(tabs)/settings': 'settings',
+  'reader/[id]': 'reader',
+  'sign-in': 'login',
+  'paper/[id]': 'paper_book',
+  'paper/notes/[id]': 'paper_notes',
+  'session/[bookId]': 'reading_session',
+  finished: 'finished',
+}
+
+function useScreenViews() {
+  const screen = SCREEN_NAMES[useSegments().join('/')]
+  useEffect(() => {
+    if (screen) track('screen_viewed', { screen })
+  }, [screen])
+}
+
 export default function RootLayout() {
   // Fontes empacotadas no app (nada é baixado em tempo de execução). UI v2:
   // Fraunces nos títulos, Shantell Sans na interface, PinhaHand (Shantell
@@ -52,6 +77,13 @@ export default function RootLayout() {
     'Literata-Italic': Literata_400Regular_Italic,
   })
   const { c, scheme } = useTheme()
+  const { account, termsAccepted } = useAccount()
+  const needsTerms = !!account && !termsAccepted
+  useEffect(() => {
+    initAccount()
+    return initTelemetry()
+  }, [])
+  useScreenViews()
   // Livros tirados da biblioteca há mais de 30 dias saem de vez (arquivo e índice).
   useEffect(() => {
     try {
@@ -83,33 +115,40 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: c.paper },
           }}
         >
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="welcome" options={{ gestureEnabled: false }} />
-          <Stack.Screen name="goal" />
-          <Stack.Screen name="privacy" options={{ gestureEnabled: false }} />
-          <Stack.Screen
-            name="add"
-            options={{
-              presentation: 'formSheet',
-              sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.85],
-            }}
-          />
-          <Stack.Screen name="reader/[id]" />
-          <Stack.Screen name="word/[term]" />
-          <Stack.Screen
-            name="paper/new"
-            options={{
-              presentation: 'formSheet',
-              sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.92],
-            }}
-          />
-          <Stack.Screen name="paper/[id]" />
-          <Stack.Screen name="paper/notes/[id]" />
-          <Stack.Screen name="session/[bookId]" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
-          <Stack.Screen name="finished" />
-          <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
+          <Stack.Protected guard={!needsTerms}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="welcome" options={{ gestureEnabled: false }} />
+            <Stack.Screen name="goal" />
+            <Stack.Screen
+              name="add"
+              options={{
+                presentation: 'formSheet',
+                sheetGrabberVisible: true,
+                sheetAllowedDetents: [0.85],
+              }}
+            />
+            <Stack.Screen name="settings/[section]" />
+            <Stack.Screen name="reader/[id]" />
+            <Stack.Screen name="word/[term]" />
+            <Stack.Screen
+              name="paper/new"
+              options={{
+                presentation: 'formSheet',
+                sheetGrabberVisible: true,
+                sheetAllowedDetents: [0.92],
+              }}
+            />
+            <Stack.Screen name="paper/[id]" />
+            <Stack.Screen name="paper/notes/[id]" />
+            <Stack.Screen name="session/[bookId]" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+            <Stack.Screen name="finished" />
+            <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
+          </Stack.Protected>
+          {/* Conta sem aceite: só os termos (e os documentos) existem na pilha. */}
+          <Stack.Protected guard={needsTerms}>
+            <Stack.Screen name="terms" options={{ gestureEnabled: false }} />
+          </Stack.Protected>
+          <Stack.Screen name="legal/[document]" options={{ presentation: 'modal' }} />
         </Stack>
         </DialogProvider>
       </ToastProvider>

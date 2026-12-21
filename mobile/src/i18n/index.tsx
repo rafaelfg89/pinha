@@ -1,12 +1,17 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 import { getLocales } from 'expo-localization'
 import { Storage } from 'expo-sqlite/kv-store'
+import { accountMessages } from './accountMessages'
 import { createTranslator, intlLocale, resolveLocale, type LanguageSetting, type Locale, type Vars } from './core'
 import { messages } from './messages'
 
 export { LOCALES, intlLocale, type LanguageSetting, type Locale } from './core'
 
-const translate = createTranslator(messages)
+const translate = createTranslator({
+  'pt-BR': { ...messages['pt-BR'], ...accountMessages['pt-BR'] },
+  en: { ...messages.en, ...accountMessages.en },
+  es: { ...messages.es, ...accountMessages.es },
+})
 const STORAGE_KEY = 'language'
 
 function deviceTag(): string | undefined {

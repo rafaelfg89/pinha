@@ -5,7 +5,9 @@ import { ART, ART_RATIO } from '@/brand/assets'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 import { IconButton } from '@/components/IconButton'
+import { useDialog } from '@/components/Dialog'
 import { useToast } from '@/components/Toast'
+import { accountState, signIn, type SignInProvider } from '@/data/account'
 import { useI18n } from '@/i18n'
 import { SHEET_MAX_WIDTH, useWindowLayout } from '@/theme/layout'
 import { radius, type } from '@/theme/tokens'
@@ -16,15 +18,24 @@ import { useTheme } from '@/theme/useTheme'
 // tamanho, visíveis sem rolar), HIG do botão da Apple (preto, título "Continuar
 // com a Apple", ≥ 44 pt) e a marca do Google (branco, contorno #747775, texto
 // #1F1F1F, o "G" sem alteração). A conta é opcional: sem ela o app é completo.
-// O login de verdade chega com o backend (sessão "Backend do Pinha Book"); até
-// lá os botões avisam que a Pinha Nuvem ainda não abriu.
+// Falta ligar os SDKs dos provedores (signIn em data/account.ts); até lá os botões
+// avisam que a Pinha Nuvem ainda não abriu. Termos e privacidade não aparecem aqui:
+// o aceite tem tela própria, logo depois da primeira entrada.
 export default function SignInScreen() {
   const { t } = useI18n()
   const { c } = useTheme()
   const toast = useToast()
   const { width } = useWindowLayout()
   const artW = Math.min(SHEET_MAX_WIDTH, width) - 40
-  const soon = () => toast({ message: t('signin.soon') })
+  const dialog = useDialog()
+  // Deu certo: a conta muda e a pilha (_layout.tsx) leva para os termos ou de volta ao app.
+  const enter = async (provider: SignInProvider) => {
+    const result = await signIn(provider)
+    if (result.ok) {
+      if (accountState().termsAccepted) router.back()
+    } else if (result.reason === 'unavailable') toast({ message: t('signin.soon') })
+    else if (result.reason !== 'cancelled') await dialog.info({ title: t(`signin.${result.reason}.title`), message: t(`signin.${result.reason}.body`) })
+  }
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: c.paper }]}>
       <View style={styles.bar}>
@@ -39,7 +50,7 @@ export default function SignInScreen() {
         <Text style={[type.largeTitle, { color: c.textPrimary }]}>{t('signin.title')}</Text>
         <Text style={[type.body, { color: c.textSecondary }]}>{t('signin.text')}</Text>
 
-        <Pressable accessibilityRole="button" onPress={soon} style={({ pressed }) => [styles.social, styles.apple, { opacity: pressed ? 0.85 : 1 }]}>
+        <Pressable accessibilityRole="button" onPress={() => void enter('apple')} style={({ pressed }) => [styles.social, styles.apple, { opacity: pressed ? 0.85 : 1 }]}>
           <Svg width={18} height={22} viewBox="0 0 814 1000" accessibilityElementsHidden importantForAccessibility="no">
             <Path
               fill="#FFFFFF"
@@ -49,7 +60,7 @@ export default function SignInScreen() {
           <Text style={[styles.socialText, { color: '#FFFFFF' }]}>{t('signin.apple')}</Text>
         </Pressable>
 
-        <Pressable accessibilityRole="button" onPress={soon} style={({ pressed }) => [styles.social, styles.google, { opacity: pressed ? 0.85 : 1 }]}>
+        <Pressable accessibilityRole="button" onPress={() => void enter('google')} style={({ pressed }) => [styles.social, styles.google, { opacity: pressed ? 0.85 : 1 }]}>
           <Svg width={20} height={20} viewBox="0 0 48 48" accessibilityElementsHidden importantForAccessibility="no">
             <Path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
             <Path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
@@ -59,9 +70,6 @@ export default function SignInScreen() {
           <Text style={[styles.socialText, { color: '#1F1F1F' }]}>{t('signin.google')}</Text>
         </Pressable>
 
-        <Text style={[type.subhead, { color: c.textSecondary }]}>{t('signin.account')}</Text>
-        <View style={styles.flex} />
-        <Text style={[type.caption, styles.terms, { color: c.textSecondary }]}>{t('signin.terms')}</Text>
       </ScrollView>
     </SafeAreaView>
   )
@@ -77,5 +85,4 @@ const styles = StyleSheet.create({
   apple: { backgroundColor: '#000000' },
   google: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#747775' },
   socialText: { fontSize: 17, fontWeight: '500', fontFamily: Platform.OS === 'android' ? 'sans-serif-medium' : undefined },
-  terms: { textAlign: 'center' },
 })

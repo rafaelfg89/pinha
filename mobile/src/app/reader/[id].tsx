@@ -9,6 +9,8 @@ import { IconButton } from '@/components/IconButton'
 import { StateView } from '@/components/StateView'
 import { ProgressBar } from '@/components/ui'
 import { fileExists, fillAuthor, getBook, getPosition, markOpened, removeBook, savePosition } from '@/data/library'
+import { track } from '@/data/telemetry'
+import { progressBucket } from '@/data/telemetryEvents'
 import { useI18n } from '@/i18n'
 import { AppearanceSheet } from '@/reader/AppearanceSheet'
 import { READER_COLORS, useAppearance, webSettings } from '@/reader/appearance'
@@ -71,7 +73,9 @@ export default function ReaderScreen() {
     void fileExists(book).then(ok => {
       if (!alive) return
       setExists(ok)
-      if (ok) markOpened(book.id)
+      if (!ok) return
+      markOpened(book.id)
+      track('book_opened', { format: book.format, source: 'library', resumed: !!book.positionUpdatedAt, progress_bucket: progressBucket(book.progress) })
     })
     return () => {
       alive = false
