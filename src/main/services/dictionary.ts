@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { getRaw, setRaw } from './settings'
 import { getDb } from '../db'
 import type { ContextResult, DictEntry, DictMeaning } from '@shared/types'
 import { translationTarget } from '../i18n'
@@ -44,6 +45,21 @@ function cacheSet(key: string, value: unknown): void {
        ON CONFLICT(key) DO UPDATE SET payload = excluded.payload, fetched_at = excluded.fetched_at`
     )
     .run(key, JSON.stringify(value), Date.now())
+}
+
+const WORD_CUE_KEY = 'word_cue_done'
+
+/** Quem já abriu o dicionário não precisa da dica. */
+export function dismissWordCue(): void {
+  if (!getRaw(WORD_CUE_KEY)) setRaw(WORD_CUE_KEY, '1')
+}
+
+/** A dica do duplo clique aparece uma vez na vida: verdadeiro só na primeira chamada, e só para quem nunca consultou. */
+export function claimWordCue(): boolean {
+  if (getRaw(WORD_CUE_KEY)) return false
+  dismissWordCue()
+  const used = getDb().prepare('SELECT (SELECT COUNT(*) FROM vocabulary) + (SELECT COUNT(*) FROM dictionary_cache) AS n').get() as { n: number }
+  return Number(used.n) === 0
 }
 
 export function clearDictionaryCache(): void {

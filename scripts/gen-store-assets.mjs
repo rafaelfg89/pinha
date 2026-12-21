@@ -12,13 +12,14 @@ const outDir = join(root, 'build', 'appx')
 const listingDir = join(root, 'docs', 'loja', 'imagens')
 
 // Cor do fundo do ícone (creme). Também vai para appx.backgroundColor no package.json.
-export const BACKGROUND = '#FBF8F2'
+export const BACKGROUND = '#F6EEE3'
 
 const tile = 'data:image/png;base64,' + readFileSync(join(root, 'build', 'icon.png')).toString('base64')
-const art = 'data:image/svg+xml;base64,' + readFileSync(join(root, 'brand', 'pinha-book-logo.svg')).toString('base64')
+// O ícone novo (recorte de papel) já é o quadro inteiro: os tiles usam a mesma arte.
+const art = tile
 
 // kind "tile": o ícone completo (bloco creme arredondado), como no instalador.
-// kind "art": só a pinha, transparente, sobre a cor de fundo do tile do Windows.
+// kind "art": o ícone centralizado com margem, sobre a cor de fundo do tile do Windows.
 const jobs = []
 const scales = [100, 200, 400]
 for (const s of scales) {
@@ -69,7 +70,7 @@ window.render = async (job, tile, art) => {
     ctx.drawImage(stepDown(img, 1024, 1024, W, H), 0, 0, W, H)
   } else {
     const img = await load(art)
-    const ratio = 1580 / 1060
+    const ratio = 1
     const boxW = W * (1 - job.pad * 2), boxH = H * (1 - job.pad * 2)
     let w = boxW, h = boxW / ratio
     if (h > boxH) { h = boxH; w = boxH * ratio }

@@ -81,6 +81,8 @@ await win.waitForTimeout(800)
 await win.mouse.move(900, 500)
 await win.mouse.wheel(0, 300)
 await win.waitForTimeout(2500)
+const cue = '.toast:has-text("Dê dois cliques numa palavra")'
+check('primeira leitura: dica do duplo clique', await win.waitForSelector(cue, { timeout: 8000 }).then(() => true, () => false))
 await shot(win, '04-leitor-pag12')
 const savedPos = (await win.evaluate((id) => window.folio.library.get(id), target.id)).position
 check('posição salva', savedPos?.page >= 12, JSON.stringify(savedPos))
@@ -99,6 +101,9 @@ const toast = (await win.textContent('.toast-wrap')) ?? ''
 check('retomou na mesma página após reiniciar', Number(pageNow) === savedPos.page, `página ${pageNow}`)
 check('toast "Voltar ao início"', /Retomado na pág\. \d+/.test(toast) && toast.includes('Voltar ao início'))
 await shot(win, '05-retomada')
+// A dica esperaria o aviso de "Retomado" sair (9,5 s): passa desse tempo para ter certeza.
+await win.waitForTimeout(9500)
+check('a dica não volta', !(await win.isVisible(cue)))
 
 // ---------- Dicionário: duplo clique numa palavra ----------
 const rect = await win.evaluate(() => {
@@ -134,7 +139,7 @@ if (rect) {
   const popText = await win.textContent('.popover')
   check('popover com IPA/significado', /\/.+\//.test(popText) || popText.includes('Significado'), '')
   check('tradução PT', !/Sem tradução|Sem conexão/.test(popText), '')
-  await win.click('.popover .btn-primary:has-text("Salvar palavra")')
+  await win.click('.popover .btn-primary:has-text("Guardar palavra")')
   await win.waitForTimeout(600)
   const vocab = await win.evaluate(() => window.folio.vocab.list())
   check('palavra salva com página', vocab.length === 1 && vocab[0].occurrences[0]?.page > 0, vocab[0]?.term)

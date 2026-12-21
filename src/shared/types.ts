@@ -1,3 +1,6 @@
+import type { BoundaryKind, TimerClock, TimerPlan } from './timer'
+import type { ScreenName } from './telemetry'
+import type { BookMatch, Genre, LookupErrorCode } from './bookLookup'
 // Contrato entre main e renderer. Tudo que atravessa o IPC está tipado aqui.
 
 export interface ReadingPosition {
@@ -157,6 +160,150 @@ export interface Settings {
   dailyGoalMinutes: number
   language: LanguageSetting
   translateTo: TranslateTarget
+  /** Dados compartilhados com o Pinha Book (Ajustes › Privacidade). */
+  shareBooks: boolean
+  shareHabits: boolean
+  shareUsage: boolean
+}
+
+// ---------- Conta ----------
+
+export type SignInProvider = 'google' | 'apple'
+
+export interface AccountInfo {
+  id: string
+  /** A Apple pode esconder o e-mail. */
+  email: string | null
+  providers: SignInProvider[]
+  createdAt: number
+  plan: 'free' | 'cloud'
+}
+
+export interface AccountState {
+  /** Falso enquanto o app não tem o endereço do servidor (a entrada ainda não abriu). */
+  available: boolean
+  /** Entrada em andamento no navegador. */
+  signingIn: SignInProvider | null
+  account: AccountInfo | null
+  /** Com conta e sem aceite, o app mostra só a tela dos termos. */
+  termsAccepted: boolean
+}
+
+export type SignInResult = { ok: true; newAccount: boolean } | { ok: false; reason: 'cancelled' | 'network' | 'unavailable' | 'failed' }
+
+
+// ---------- Leitura no papel ----------
+
+export type PaperStatus = 'reading' | 'want' | 'done'
+/** Cores de capa da paleta v2 (as mesmas das capas geradas). */
+export type CoverColor = 'sage' | 'blush' | 'butter' | 'ember' | 'forest' | 'ink'
+export const COVER_COLORS: CoverColor[] = ['sage', 'blush', 'butter', 'ember', 'forest', 'ink']
+
+export interface PaperBook {
+  id: string
+  title: string
+  author: string | null
+  pageCount: number | null
+  currentPage: number | null
+  status: PaperStatus
+  coverColor: CoverColor
+  /** Foto da capa (data URL de um JPEG de ~600 px), ou null para usar a cor. */
+  coverImage: string | null
+  genre: Genre | null
+  /** ISBN-13 da edição, quando a busca encontrou. */
+  isbn: string | null
+  rating: number | null
+  addedAt: number
+  startedAt: number | null
+  finishedAt: number | null
+  updatedAt: number
+  /** Soma de todas as sessões (segundos de leitura). */
+  readSeconds: number
+  sessions: number
+}
+
+export interface NewPaperBook {
+  title: string
+  author: string | null
+  pageCount: number | null
+  status: PaperStatus
+  coverColor: CoverColor
+  /** JPEG já reduzido (data URL), ou null. */
+  coverImage?: string | null
+  genre?: Genre | null
+  isbn?: string | null
+}
+
+/** Resposta da busca no Open Library. */
+export type LookupReply = { ok: true; matches: BookMatch[] } | { ok: false; code: LookupErrorCode }
+
+export type PaperBookPatch = Partial<Pick<PaperBook, 'title' | 'author' | 'pageCount' | 'coverColor' | 'rating' | 'genre' | 'isbn'>> & {
+  /** Nova foto (data URL), ou null para voltar à cor. Ausente = não muda. */
+  coverImage?: string | null
+}
+
+export interface ReadingSession {
+  id: string
+  bookId: string
+  mode: 'free' | 'pomodoro'
+  startedAt: number
+  endedAt: number
+  readSeconds: number
+  restSeconds: number
+  blocksDone: number
+  startPage: number | null
+  endPage: number | null
+}
+
+export interface BookNote {
+  id: string
+  bookId: string
+  page: number | null
+  text: string
+  createdAt: number
+  updatedAt: number
+}
+
+export interface FinishedBook {
+  id: string
+  kind: 'paper' | 'digital'
+  title: string
+  author: string | null
+  finishedAt: number
+  rating: number | null
+  coverColor: CoverColor | null
+  coverImage: string | null
+  pages: number | null
+}
+
+/** Sessão de leitura em andamento (uma por vez), guardada para sobreviver ao app fechado. */
+export interface ActiveSession {
+  id: string
+  bookId: string
+  plan: TimerPlan
+  clock: TimerClock
+  startPage: number | null
+  /** Avisos sonoros ligados (sino na tela da sessão). */
+  sound: boolean
+  /** Encerrada e esperando a página e a nota (tela de fim da sessão). */
+  endedAt: number | null
+}
+
+/** Troca de fase avisada pelo processo principal (som e aviso no app). */
+export interface SessionBoundaryEvent {
+  kind: BoundaryKind
+  block: number
+  blocks: number
+  readMinutes: number
+  restMinutes: number
+  title: string
+  sound: boolean
+}
+
+export interface FinishSessionInput {
+  endPage: number | null
+  note: string
+  finishedBook: boolean
 }
 
 export interface FolioApi {
@@ -187,6 +334,8 @@ export interface FolioApi {
     contexts(word: string): Promise<ContextResult>
     translate(text: string): Promise<string | null>
     clearCache(): Promise<void>
+    /** Verdadeiro uma única vez, para quem nunca consultou uma palavra: hora de mostrar a dica. */
+    claimWordCue(): Promise<boolean>
   }
   vocab: {
     list(): Promise<VocabItem[]>
@@ -209,10 +358,81 @@ export interface FolioApi {
     addReading(documentId: string, seconds: number, pages: number): Promise<void>
     summary(): Promise<StatsSummary>
   }
+  paper: {
+    list(): Promise<PaperBook[]>
+    get(id: string): Promise<PaperBook | null>
+    add(input: NewPaperBook): Promise<PaperBook>
+    update(id: string, patch: PaperBookPatch): Promise<PaperBook | null>
+    setStatus(id: string, status: PaperStatus): Promise<void>
+    /** Tira da estante (pode voltar com restore). */
+    remove(id: string): Promise<void>
+    restore(id: string): Promise<void>
+    /** Abre o seletor de imagens do Windows e devolve a imagem escolhida (data URL), sem reduzir. */
+    pickImage(): Promise<string | null>
+    sessions(bookId: string, limit?: number): Promise<ReadingSession[]>
+    pagesPerHour(bookId: string): Promise<number | null>
+    notes(bookId: string): Promise<BookNote[]>
+    addNote(bookId: string, text: string, page: number | null): Promise<BookNote | null>
+    updateNote(id: string, text: string, page: number | null): Promise<void>
+    removeNote(id: string): Promise<BookNote | null>
+    restoreNote(note: BookNote): Promise<void>
+    finished(year: number): Promise<FinishedBook[]>
+    finishedSeconds(ids: string[]): Promise<number>
+    readSecondsToday(): Promise<number>
+  }
+  /** Busca no Open Library (processo principal). Falha vira resposta, nunca exceção. */
+  bookLookup: {
+    search(query: string): Promise<LookupReply>
+    cancel(): Promise<void>
+    pages(matchId: string): Promise<number | null>
+    /** Capa do resultado (data URL): 'M' para a lista, 'L' para guardar. */
+    cover(matchId: string, size: 'M' | 'L'): Promise<string | null>
+  }
+  session: {
+    get(): Promise<ActiveSession | null>
+    start(bookId: string, plan: TimerPlan, sound: boolean): Promise<ActiveSession>
+    pause(): Promise<void>
+    resume(): Promise<void>
+    /** Encerra o descanso agora e começa o próximo bloco. */
+    skipRest(): Promise<void>
+    setSound(on: boolean): Promise<void>
+    /** Para o cronômetro e leva para o fim da sessão (página e nota). */
+    stop(): Promise<void>
+    finish(input: FinishSessionInput): Promise<void>
+    discard(): Promise<void>
+  }
   settings: {
     get(): Promise<Settings>
     set(patch: Partial<Settings>): Promise<Settings>
     openDataFolder(): Promise<void>
   }
+  account: {
+    get(): Promise<AccountState>
+    /** Abre o navegador e espera a volta. */
+    signIn(provider: SignInProvider): Promise<SignInResult>
+    cancelSignIn(): Promise<void>
+    acceptTerms(): Promise<AccountState>
+    /** Sai da conta; se ela acabou de nascer, é apagada. */
+    declineTerms(): Promise<void>
+    signOut(): Promise<void>
+    remove(): Promise<void>
+    /** Salva em JSON tudo o que o servidor tem. Falso se a pessoa desistiu de salvar. */
+    exportData(): Promise<boolean>
+  }
+  sharing: {
+    screenViewed(screen: ScreenName): Promise<void>
+    /** Apaga do servidor o que este computador já enviou. */
+    forget(): Promise<void>
+  }
+  appVersion(): Promise<string>
+  onAccountChange(cb: (state: AccountState) => void): () => void
   onOpenDocument(cb: (documentId: string) => void): () => void
+  /** Erro inesperado no processo principal: o app mostra um aviso próprio, nunca a caixa do sistema. */
+  onAppError(cb: () => void): () => void
+  /** A sessão ativa mudou (início, pausa, fim, troca de fase). */
+  onSessionChange(cb: (session: ActiveSession | null) => void): () => void
+  /** Troca de fase do pomodoro: o app toca o som e mostra o aviso. */
+  onSessionBoundary(cb: (event: SessionBoundaryEvent) => void): () => void
+  /** Clique na notificação do Windows: abre a tela da sessão. */
+  onSessionOpen(cb: (bookId: string) => void): () => void
 }
