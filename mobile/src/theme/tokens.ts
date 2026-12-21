@@ -1,94 +1,123 @@
-// Tokens do Pinha Book — espelham as variáveis do Figma ("Folio / Cores" e
-// "Folio / Dimensões") e os estilos de texto "Mobile/*" da página 07 · Mobile.
-// Contraste conferido no quadro "Acessibilidade — critérios e contraste".
+// Tokens do Pinha Book — UI v2 (estilo editorial). Espelham as variáveis
+// "Pinha v2 · Cores" e os estilos de texto "v2/*" do Figma (página
+// "Design System v2"). Regras de contraste:
+// - ember (laranja) só em títulos manuscritos grandes (≥ 24), ícones e sobre ink;
+// - texto laranja pequeno usa emberText;
+// - textDecorative nunca é usado em texto que precisa ser lido.
 
 export type ColorScheme = 'light' | 'dark'
 
 const light = {
-  bgCanvas: '#f6f3ee',
-  bgSurface: '#ffffff',
-  bgSubtle: '#efebe4',
-  bgInverse: '#1b1a18',
-  textPrimary: '#1b1a18',
-  textSecondary: '#6f6a62',
-  /** Só decorativo: 2,4:1 sobre o canvas. Nunca para texto que precisa ser lido. */
-  textTertiary: '#a39e95',
-  textInverse: '#ffffff',
-  /** Texto e ícones sobre accentPrimary (âmbar). Escuro fixo nos dois modos: 9,3:1. */
-  textOnAccent: '#1b1a18',
-  /** Decorativo (1,3:1). Bordas de campos e controles usam textSecondary. */
-  borderDefault: '#e7e2da',
-  accentPrimary: '#f4b23e',
-  accentSoft: '#fdf1d8',
-  accentInk: '#8a5a00',
-  highlightYellow: '#fce58a',
-  statusSuccess: '#2f7b54',
-  statusDanger: '#c03a25',
-  // Marca (recorte de papel). Verde araucária = seleção; terracota = progresso; âmbar = ação.
-  brandTerracotta: '#C8612B',
-  brandTerracottaSoft: '#F6DCCB',
-  brandSage: '#A9C4A6',
-  brandSageSoft: '#E6EFE3',
-  brandAraucaria: '#2F6B3A',
-  brandPinhao: '#8E3F1A',
-  brandButter: '#F7D58A',
-  brandLine: '#5A2A14',
+  paper: '#F6EEE3',
+  paper2: '#EDE3D4',
+  card: '#FFFCF6',
+  ink: '#161513',
+  /** Texto e ícones sobre ink (botão principal, aba ativa, aviso). */
+  onInk: '#F6EEE3',
+  forest: '#223D31',
+  /** Texto sobre forest (painel da meta diária). */
+  onForest: '#F6EEE3',
+  textPrimary: '#161513',
+  textSecondary: '#5C564E',
+  /** Só decorativo (números de fundo, ornamentos). Nunca para texto que precisa ser lido. */
+  textDecorative: '#8A8378',
+  lineSoft: '#E2D7C6',
+  lineStrong: '#161513',
+  ember: '#E25A10',
+  emberText: '#B04A10',
+  emberSoft: '#FBE1D0',
+  blush: '#F4B3B6',
+  sage: '#9AAE8E',
+  butter: '#F3C969',
+  pinecone: '#7A3B1E',
+  success: '#2F7B54',
+  danger: '#C03A25',
+  /** Fundo do selo de avisos que apagam algo. */
+  dangerSoft: '#F8DCD6',
+  highlight: '#F9D98A',
 }
 
 const dark: typeof light = {
-  bgCanvas: '#141311',
-  bgSurface: '#1e1c1a',
-  bgSubtle: '#2a2724',
-  bgInverse: '#f2efea',
-  textPrimary: '#f2efea',
-  textSecondary: '#a8a29a',
-  textTertiary: '#6f6a62',
-  textInverse: '#1b1a18',
-  textOnAccent: '#1b1a18',
-  borderDefault: '#34312d',
-  accentPrimary: '#f4b23e',
-  accentSoft: '#3a2f1a',
-  accentInk: '#f6c870',
-  highlightYellow: '#6b5a17',
-  statusSuccess: '#5dbb8a',
-  statusDanger: '#f07a66',
-  brandTerracotta: '#E08A5C',
-  brandTerracottaSoft: '#4A2A1C',
-  brandSage: '#6F8F6C',
-  brandSageSoft: '#26302A',
-  brandAraucaria: '#8DBE93',
-  brandPinhao: '#E7A27F',
-  brandButter: '#5C4A1E',
-  brandLine: '#E9C7B4',
+  paper: '#14221B',
+  paper2: '#1D3027',
+  card: '#22382D',
+  ink: '#F6EEE3',
+  onInk: '#14221B',
+  forest: '#0F1C16',
+  onForest: '#F6EEE3',
+  textPrimary: '#F6EEE3',
+  textSecondary: '#C9C0B2',
+  textDecorative: '#8E9C93',
+  lineSoft: '#2E4438',
+  lineStrong: '#F6EEE3',
+  ember: '#F2823F',
+  emberText: '#F2A06B',
+  emberSoft: '#4A2614',
+  blush: '#7A4548',
+  sage: '#5E7359',
+  butter: '#8A6A1E',
+  pinecone: '#B96A45',
+  success: '#7CC59A',
+  danger: '#F08A74',
+  dangerSoft: '#4A1E17',
+  highlight: '#6B5414',
 }
 
 export const colors = { light, dark }
 export type Colors = typeof light
 
 export const space = { 4: 4, 8: 8, 12: 12, 16: 16, 20: 20, 24: 24, 32: 32, 40: 40, 56: 56 } as const
-export const radius = { sm: 8, md: 12, lg: 20, xl: 28, full: 999 } as const
+/** Cantos quase retos (editorial): botões e campos 4, cartões 6, folhas 20. */
+export const radius = { sm: 4, md: 6, lg: 8, xl: 20, full: 999 } as const
 
 /** Alvo mínimo de toque (Android 48 dp; iOS pede 44 pt — usamos 48 nos dois). */
 export const minTouch = 48
 
-/** Sombra de recorte de papel (Figma: Shadow/Paper). */
+/** Sombra leve de papel (capas e cartões). */
 export const paperShadow = {
-  shadowColor: '#5A2A14',
-  shadowOpacity: 0.1,
-  shadowRadius: 9,
-  shadowOffset: { width: 0, height: 4 },
-  elevation: 3,
+  shadowColor: '#161513',
+  shadowOpacity: 0.08,
+  shadowRadius: 8,
+  shadowOffset: { width: 0, height: 3 },
+  elevation: 2,
 } as const
 
-// Escala tipográfica "Mobile/*". Os tamanhos são a base: o sistema escala com
-// o tamanho de texto do usuário (allowFontScaling fica ligado em todo o app).
+/** Famílias empacotadas no app (src/app/_layout.tsx). */
+export const fonts = {
+  display: 'Fraunces-Black',
+  titleBold: 'Fraunces-Bold',
+  titleSemi: 'Fraunces-SemiBold',
+  ui: 'Shantell-Regular',
+  uiMedium: 'Shantell-Medium',
+  uiBold: 'Shantell-Bold',
+  hand: 'PinhaHand-Bold',
+  handSemi: 'PinhaHand-SemiBold',
+} as const
+
+// Escala "v2/*". Os tamanhos são a base: o sistema escala com o tamanho de
+// texto do usuário (allowFontScaling fica ligado em todo o app).
 export const type = {
-  largeTitle: { fontFamily: 'Fraunces-SemiBold', fontSize: 30, lineHeight: 36, letterSpacing: -0.3 },
-  title: { fontFamily: 'Fraunces-SemiBold', fontSize: 22, lineHeight: 28, letterSpacing: -0.2 },
-  headline: { fontFamily: 'Inter-SemiBold', fontSize: 17, lineHeight: 24, letterSpacing: -0.2 },
-  body: { fontFamily: 'Inter-Regular', fontSize: 16, lineHeight: 24 },
-  callout: { fontFamily: 'Inter-Medium', fontSize: 15, lineHeight: 20 },
-  subhead: { fontFamily: 'Inter-Regular', fontSize: 14, lineHeight: 20 },
-  caption: { fontFamily: 'Inter-Medium', fontSize: 12, lineHeight: 16, letterSpacing: 0.2 },
+  /** v2/Display — Fraunces Black 44/46 */
+  display: { fontFamily: fonts.display, fontSize: 44, lineHeight: 46, letterSpacing: -0.6 },
+  /** v2/H1 — Fraunces Black 32/36 */
+  largeTitle: { fontFamily: fonts.display, fontSize: 32, lineHeight: 36, letterSpacing: -0.4 },
+  /** v2/H2 — Fraunces Bold 24/30 */
+  title: { fontFamily: fonts.titleBold, fontSize: 24, lineHeight: 30, letterSpacing: -0.2 },
+  /** v2/H3 — Fraunces SemiBold 18/24 */
+  headline: { fontFamily: fonts.titleSemi, fontSize: 18, lineHeight: 24 },
+  /** v2/Corpo — Shantell Sans 16/24 */
+  body: { fontFamily: fonts.ui, fontSize: 16, lineHeight: 24 },
+  /** v2/Rótulo — Shantell Sans Medium 14/20 */
+  callout: { fontFamily: fonts.uiMedium, fontSize: 14, lineHeight: 20 },
+  subhead: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20 },
+  /** v2/Legenda — Shantell Sans 13/18 */
+  caption: { fontFamily: fonts.ui, fontSize: 13, lineHeight: 18 },
+  /** v2/Botão — Shantell Sans Bold 16/20 */
+  button: { fontFamily: fonts.uiBold, fontSize: 16, lineHeight: 20 },
+  /** v2/Manuscrito — Shantell Sans Informal 24/30 Bold */
+  hand: { fontFamily: fonts.hand, fontSize: 24, lineHeight: 30 },
+  /** v2/Manuscrito pequeno — 18/24 SemiBold */
+  handSmall: { fontFamily: fonts.handSemi, fontSize: 18, lineHeight: 24 },
+  /** Texto do livro (só dentro do leitor). */
   reading: { fontFamily: 'Literata-Regular', fontSize: 18, lineHeight: 30 },
 } as const

@@ -61,7 +61,7 @@ export function AppearanceSheet({ visible, reflowable, onClose }: { visible: boo
           </Group>
 
           <Group title={t('appearance.spacing')}>
-            <View accessibilityRole="radiogroup" style={[styles.segment, { backgroundColor: c.bgSubtle }]}>
+            <View accessibilityRole="radiogroup" style={[styles.segment, { backgroundColor: c.paper2 }]}>
               {SPACING.map(s => {
                 const on = a.lineHeight === s
                 return (
@@ -70,7 +70,7 @@ export function AppearanceSheet({ visible, reflowable, onClose }: { visible: boo
                     accessibilityRole="radio"
                     accessibilityState={{ checked: on }}
                     onPress={() => setAppearance({ lineHeight: s })}
-                    style={[styles.segItem, on && [styles.segOn, { backgroundColor: c.bgSurface }]]}
+                    style={[styles.segItem, on && [styles.segOn, { backgroundColor: c.card }]]}
                   >
                     <Text style={[type.callout, { color: on ? c.textPrimary : c.textSecondary }]}>{t(`appearance.spacing.${s}`)}</Text>
                   </Pressable>
@@ -79,9 +79,7 @@ export function AppearanceSheet({ visible, reflowable, onClose }: { visible: boo
             </View>
           </Group>
         </>
-      ) : (
-        <Text style={[type.body, { color: c.textSecondary }]}>{t('appearance.pdfNote')}</Text>
-      )}
+      ) : null}
 
       <Group title={t('appearance.theme')}>
         <View accessibilityRole="radiogroup" style={styles.themes}>
@@ -97,7 +95,7 @@ export function AppearanceSheet({ visible, reflowable, onClose }: { visible: boo
                 onPress={() => setAppearance({ theme: id })}
                 style={styles.themeItem}
               >
-                <View style={[styles.swatch, { backgroundColor: col.bg, borderColor: on ? c.brandAraucaria : c.borderDefault, borderWidth: on ? 3 : 1 }]}>
+                <View style={[styles.swatch, { backgroundColor: col.bg, borderColor: on ? c.ink : c.lineSoft, borderWidth: on ? 3 : 1 }]}>
                   <Text style={[styles.swatchText, { color: col.fg }]}>Aa</Text>
                 </View>
                 <Text style={[type.caption, { color: on ? c.textPrimary : c.textSecondary }]} numberOfLines={1}>

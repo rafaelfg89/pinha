@@ -15,7 +15,7 @@ interface Props extends Omit<PressableProps, 'children' | 'accessibilityLabel'> 
 /** Componente Figma "Mobile/IconButton": alvo de 48×48, fundo visual de 40. */
 export function IconButton({ accessibilityLabel, icon, variant = 'plain', background, ...rest }: Props) {
   const { c } = useTheme()
-  const bg = background ?? (variant === 'tonal' ? c.bgSubtle : variant === 'accent' ? c.accentSoft : 'transparent')
+  const bg = background ?? (variant === 'tonal' ? c.paper2 : variant === 'accent' ? c.emberSoft : 'transparent')
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} hitSlop={4} style={styles.target} {...rest}>
       <View style={[styles.circle, { backgroundColor: bg }]} importantForAccessibility="no-hide-descendants">

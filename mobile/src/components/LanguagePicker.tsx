@@ -15,7 +15,7 @@ export function LanguagePicker() {
     ...LOCALES.map(l => ({ id: l.id as LanguageSetting, label: l.native, lang: intlLocale(l.id) })),
   ]
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={t('settings.language')} style={[styles.group, { backgroundColor: c.borderDefault }]}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={t('settings.language')} style={[styles.group, { backgroundColor: c.lineSoft }]}>
       {options.map(o => {
         const selected = o.id === setting
         return (
@@ -25,14 +25,14 @@ export function LanguagePicker() {
             accessibilityState={{ checked: selected }}
             accessibilityLanguage={o.lang}
             onPress={() => setLanguage(o.id)}
-            style={[styles.row, { backgroundColor: c.bgSurface }]}
+            style={[styles.row, { backgroundColor: c.card }]}
           >
             <Text style={[type.body, styles.label, { color: c.textPrimary }]}>{o.label}</Text>
             <View
-              style={[styles.radio, { borderColor: selected ? c.accentInk : c.textSecondary }]}
+              style={[styles.radio, { borderColor: selected ? c.emberText : c.textSecondary }]}
               importantForAccessibility="no-hide-descendants"
             >
-              {selected ? <View style={[styles.dot, { backgroundColor: c.accentInk }]} /> : null}
+              {selected ? <View style={[styles.dot, { backgroundColor: c.emberText }]} /> : null}
             </View>
           </Pressable>
         )

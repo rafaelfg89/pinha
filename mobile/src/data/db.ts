@@ -1,7 +1,7 @@
 import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite'
 
 // Banco local do app (mesmo modelo do desktop, simplificado). Migrações por
-// PRAGMA user_version. Tudo fica no aparelho; nada é enviado sem conta.
+// PRAGMA user_version. O que sai do aparelho passa só pela fila event_queue (telemetry.ts).
 let db: SQLiteDatabase | null = null
 
 const MIGRATIONS: string[] = [
@@ -55,6 +55,63 @@ const MIGRATIONS: string[] = [
      fetched_at INTEGER NOT NULL
    );
    CREATE INDEX occurrences_vocab ON occurrences(vocab_id);`,
+  // 3: livro já indexado para a busca de "outros contextos"; verbete completo na palavra salva (como no desktop)
+  `ALTER TABLE books ADD COLUMN indexed_at INTEGER;
+   ALTER TABLE vocabulary ADD COLUMN entry TEXT;
+   ALTER TABLE occurrences ADD COLUMN locator TEXT;
+   ALTER TABLE books ADD COLUMN deleted_at INTEGER;`,
+  // 4: livros de papel, sessões cronometradas (livre ou pomodoro) e notas.
+  // O tempo lido também entra em reading_days, então metas, sequência e
+  // estatísticas contam a leitura no papel junto com a digital.
+  `CREATE TABLE paper_books (
+     id TEXT PRIMARY KEY,
+     title TEXT NOT NULL,
+     author TEXT,
+     page_count INTEGER,
+     current_page INTEGER,
+     status TEXT NOT NULL DEFAULT 'reading',
+     cover_color TEXT NOT NULL DEFAULT 'sage',
+     cover_uri TEXT,
+     rating INTEGER,
+     added_at INTEGER NOT NULL,
+     started_at INTEGER,
+     finished_at INTEGER,
+     updated_at INTEGER NOT NULL,
+     deleted_at INTEGER
+   );
+   CREATE TABLE reading_sessions (
+     id TEXT PRIMARY KEY,
+     book_id TEXT NOT NULL,
+     mode TEXT NOT NULL,
+     started_at INTEGER NOT NULL,
+     ended_at INTEGER NOT NULL,
+     read_seconds INTEGER NOT NULL DEFAULT 0,
+     rest_seconds INTEGER NOT NULL DEFAULT 0,
+     blocks_done INTEGER NOT NULL DEFAULT 0,
+     start_page INTEGER,
+     end_page INTEGER
+   );
+   CREATE INDEX reading_sessions_book ON reading_sessions(book_id, started_at);
+   CREATE TABLE book_notes (
+     id TEXT PRIMARY KEY,
+     book_id TEXT NOT NULL,
+     page INTEGER,
+     text TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   );
+   CREATE INDEX book_notes_book ON book_notes(book_id, created_at);`,
+  // 5: fila do que a pessoa compartilha, até o envio (telemetry.ts)
+  `CREATE TABLE event_queue (
+     id TEXT PRIMARY KEY,
+     ts INTEGER NOT NULL,
+     sharing_group TEXT NOT NULL,
+     name TEXT NOT NULL,
+     props TEXT NOT NULL
+   );`,
+  // 6: gênero e ISBN do livro de papel (a busca preenche; a pessoa pode corrigir)
+  `ALTER TABLE paper_books ADD COLUMN genre TEXT;
+   ALTER TABLE paper_books ADD COLUMN isbn TEXT;`,
 ]
 
 export function getDb(): SQLiteDatabase {
@@ -69,7 +126,32 @@ export function getDb(): SQLiteDatabase {
       db!.execSync(`PRAGMA user_version = ${v + 1}`)
     })
   }
+  ensureTextIndex(db)
   return db
+}
+
+let fts: boolean | null = null
+/**
+ * Índice de texto dos livros (FTS5, o mesmo recurso do desktop). Fica fora das
+ * migrações: se o SQLite do aparelho não tiver FTS5, o app segue sem a busca.
+ */
+function ensureTextIndex(d: SQLiteDatabase): void {
+  if (fts !== null) return
+  try {
+    d.execSync(
+      `CREATE VIRTUAL TABLE IF NOT EXISTS doc_text USING fts5(
+         book_id UNINDEXED, page UNINDEXED, locator UNINDEXED, label UNINDEXED, text,
+         tokenize = 'porter unicode61 remove_diacritics 2')`,
+    )
+    fts = true
+  } catch {
+    fts = false
+  }
+}
+
+export function hasTextIndex(): boolean {
+  getDb()
+  return fts === true
 }
 
 /** Data local no formato AAAA-MM-DD (as estatísticas contam pelo dia do aparelho). */

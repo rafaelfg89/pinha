@@ -4,6 +4,7 @@
 // Cada página é um HTML único, sem arquivos externos: funciona offline e igual
 // no Android e no iOS. Rode `npm run build:reader` depois de mexer em reader-web/.
 import { build } from 'esbuild'
+import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -31,13 +32,32 @@ async function bundle(entry, extra = {}) {
   return r.outputFiles[0].text
 }
 
-const template = readFileSync(join(src, 'template.html'), 'utf8')
+// Sempre LF: o hash da CSP cobre o script byte a byte, e um CRLF trocado pelo
+// git em outra máquina quebraria o leitor. O .gitattributes do mobile fixa LF.
+const template = readFileSync(join(src, 'template.html'), 'utf8').replace(/\r\n/g, '\n')
 function page({ js, css = '', body = '' }) {
   const safeJs = js.replace(/<\/script/gi, '<\\/script')
-  return template
+  const html = template
     .replace('/*__CSS__*/', () => css)
     .replace('<!--__BODY__-->', () => body)
     .replace('/*__JS__*/', () => safeJs)
+  return withScriptHash(html)
+}
+
+// A CSP libera só o script desta página, pelo hash. Sem 'unsafe-inline', os
+// <script> e onclick= de um EPUB (que abre em iframe blob: e herda a política)
+// não executam. O hash cobre o conteúdo exato entre <script> e </script>.
+function withScriptHash(html) {
+  // O JS empacotado já tem `</script` escapado (ver `page`), então o único
+  // fechamento é o da tag da página.
+  const closings = html.split('</script>').length - 1
+  if (closings !== 1) throw new Error(`a página deve ter exatamente um </script>, achei ${closings}`)
+  const open = html.lastIndexOf('<script>', html.indexOf('</script>'))
+  const body = html.slice(open + '<script>'.length, html.indexOf('</script>'))
+  const markers = html.split('__SCRIPT_HASH__').length - 1
+  if (markers !== 1) throw new Error(`template.html precisa de exatamente um __SCRIPT_HASH__ (na CSP), achei ${markers}`)
+  const hash = createHash('sha256').update(body, 'utf8').digest('base64')
+  return html.replace('__SCRIPT_HASH__', `'sha256-${hash}'`)
 }
 
 // PDF: o worker vira texto dentro da página e roda a partir de um Blob.

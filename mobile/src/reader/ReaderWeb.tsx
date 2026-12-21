@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native'
 import { WebView as RNWebView, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview'
 import type { BookFormat } from '@/lib/formats'
 import type { ReaderFont, WebSettings } from './appearance'
+import { MAX_MESSAGE_CHARS, parseReaderEvent } from './readerEvents'
 
 // Página de leitura (assets/reader/*.html, gerada por scripts/build-reader.mjs)
 // dentro de uma WebView. O livro vai em pedaços base64; a página responde com
@@ -22,9 +23,11 @@ export interface TocItem {
 export type ReaderEvent =
   | { type: 'opened'; toc: TocItem[]; reflowable: boolean; pageCount?: number; title?: string | null; author?: string | null }
   | { type: 'relocate'; locator: string | null; progress: number; page: number | null; pageCount: number | null; chapter: string | null }
-  | { type: 'word'; word: string; sentence: string | null; page: number | null }
+  | { type: 'word'; word: string; sentence: string | null; page: number | null; locator: string | null }
   | { type: 'scale'; percent: number }
   | { type: 'tap' }
+  | { type: 'text'; chunks: { page: number; locator: string; label: string | null; text: string }[] }
+  | { type: 'textDone' }
   | { type: 'error'; message: string; fatal?: boolean }
 
 export interface ReaderHandle {
@@ -34,6 +37,10 @@ export interface ReaderHandle {
   goToc(id: string): void
   zoom(dir: -1 | 0 | 1): void
   clearMark(): void
+  /** Pede o texto do livro inteiro, em lotes ("text" … "textDone"), para o índice de busca. */
+  extractText(): void
+  /** Vai para um ponto salvo (página, "section:N", "txt:0.4" ou CFI). */
+  goLocator(locator: string): void
 }
 
 const PAGES = {
@@ -90,6 +97,7 @@ export const ReaderWeb = forwardRef<ReaderHandle, Props>(function ReaderWeb({ fi
   const [html, setHtml] = useState<string | null>(null)
   const sentFonts = useRef(new Set<string>())
   const opened = useRef(false)
+  const reportedOpen = useRef(false)
   const onEventRef = useRef(onEvent)
   const startRef = useRef({ locator, settings })
   const settingsRef = useRef(settings)
@@ -165,29 +173,42 @@ export const ReaderWeb = forwardRef<ReaderHandle, Props>(function ReaderWeb({ fi
       goToc: (id: string) => send({ type: 'goToc', id }),
       zoom: (dir: -1 | 0 | 1) => send({ type: 'zoom', dir }),
       clearMark: () => send({ type: 'clearMark' }),
+      extractText: () => send({ type: 'extractText' }),
+      goLocator: (locator: string) => send({ type: 'goLocator', locator }),
     }),
     [send],
   )
 
   const reloadPage = useCallback(() => {
     opened.current = false
+    reportedOpen.current = false
     sentFonts.current.clear()
     web.current?.reload()
   }, [])
 
+  // A página roda o livro, que não é confiável: toda mensagem passa pela lista
+  // fechada de readerEvents.ts, e "opened" vale uma vez por carga da página.
   const onMessage = useCallback(
     (e: WebViewMessageEvent) => {
-      let msg: { type: string } & Record<string, unknown>
+      const raw = e.nativeEvent.data
+      if (typeof raw !== 'string' || raw.length > MAX_MESSAGE_CHARS) return
+      let msg: unknown
       try {
-        msg = JSON.parse(e.nativeEvent.data)
+        msg = JSON.parse(raw)
       } catch {
         return
       }
-      if (msg.type === 'ready') {
+      if (typeof msg === 'object' && msg !== null && (msg as { type?: unknown }).type === 'ready') {
         if (!opened.current) void start()
         return
       }
-      onEventRef.current(msg as unknown as ReaderEvent)
+      const event = parseReaderEvent(msg)
+      if (!event) return
+      if (event.type === 'opened') {
+        if (reportedOpen.current) return
+        reportedOpen.current = true
+      }
+      onEventRef.current(event)
     },
     [start],
   )
