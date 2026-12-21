@@ -38,8 +38,9 @@ npm run smoke            # 35 passos por HTTP de verdade (ver "Testes")
 Sem as variáveis obrigatórias o processo **não sobe** — de propósito, como no
 Bardofolk. `NODE_ENV` é uma delas e não tem padrão: no servidor é
 **`NODE_ENV=production`**, e é ela que liga as travas de produção. Em produção,
-o `env.ts` exige ainda CORS fechado, HTTPS, Google, Apple (inclusive a chave de
-revogação) e as quatro chaves diferentes entre si.
+o `env.ts` exige ainda CORS fechado, HTTPS, Google e as quatro chaves diferentes
+entre si. A Apple é opcional: sem nenhuma variável dela, a entrada com a Apple
+responde `APPLE_NOT_CONFIGURED`; com alguma, a chave de revogação é obrigatória.
 
 O backoffice local entra sem Google com `ADMIN_DEV_LOGIN=true` (o
 `env:local` já liga) e o e-mail `admin@pinha.local` do seed. Essa porta só é

@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { describe, it } from 'node:test'
+import { cleanDatabaseUrl } from './db/url.ts'
 import { isLocalUrl, isLoopbackIp } from './env.ts'
 
 const ENV_MODULE = new URL('./env.ts', import.meta.url).href
@@ -20,6 +21,14 @@ const BASE = {
   FILE_URL_SECRET: KEY(2),
   DATA_ENCRYPTION_KEY: KEY(3),
   LOOKUP_HMAC_KEY: KEY(4),
+}
+
+/** O mínimo para subir em produção, só com o Google. */
+const PRODUCTION = {
+  NODE_ENV: 'production',
+  PUBLIC_API_URL: 'https://api.example.com',
+  CORS_ORIGINS: 'https://backoffice.example.com',
+  GOOGLE_CLIENT_IDS: 'web.apps.googleusercontent.com',
 }
 
 function boot(vars: Record<string, string>) {
@@ -59,9 +68,40 @@ describe('env: travas da partida', () => {
     assert.match(r.stderr, /ADMIN_DEV_LOGIN/)
   })
 
+  it('sobe em produção só com o Google, sem nenhuma variável da Apple', () => {
+    const r = boot(PRODUCTION)
+    assert.equal(r.code, 0, r.stderr)
+  })
+
+  it('não sobe em produção sem o Google', () => {
+    const r = boot({ ...PRODUCTION, GOOGLE_CLIENT_IDS: '' })
+    assert.equal(r.code, 1)
+    assert.match(r.stderr, /GOOGLE_CLIENT_IDS/)
+  })
+
+  it('não sobe em produção com a Apple pela metade (a exclusão não revogaria o token)', () => {
+    for (const name of ['APPLE_BUNDLE_ID', 'APPLE_SERVICES_ID']) {
+      const r = boot({ ...PRODUCTION, [name]: 'com.example.app' })
+      assert.equal(r.code, 1)
+      assert.match(r.stderr, /APPLE_PRIVATE_KEY/)
+    }
+    const keyOnly = boot({ ...PRODUCTION, APPLE_TEAM_ID: 'TEAM123456' })
+    assert.equal(keyOnly.code, 1)
+    assert.match(keyOnly.stderr, /APPLE_BUNDLE_ID/)
+  })
+
   it('aceita a entrada de dev na máquina local', () => {
     const r = boot({ NODE_ENV: 'development', ADMIN_DEV_LOGIN: 'true', PUBLIC_API_URL: 'http://localhost:3340' })
     assert.equal(r.code, 0, r.stderr)
+  })
+})
+
+describe('env: endereço do banco', () => {
+  it('tira só o channel_binding, que o Postgres recusaria', () => {
+    assert.equal(
+      cleanDatabaseUrl('postgresql://u:p%40ss@ep-x-pooler.sa-east-1.aws.neon.tech/pinha?sslmode=require&channel_binding=require'),
+      'postgresql://u:p%40ss@ep-x-pooler.sa-east-1.aws.neon.tech/pinha?sslmode=require',
+    )
   })
 })
 
