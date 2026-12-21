@@ -1,0 +1,24 @@
+// Módulo local "google-sign-in" (entrar com o Google pelo Credential Manager do Android).
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.studioaraucaria.pinhabook'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.googlesignin"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}
+
+dependencies {
+  implementation 'androidx.credentials:credentials:1.6.0'
+  // Leva o Credential Manager também aos aparelhos anteriores ao Android 14.
+  implementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
+  // 1.2.x pede Kotlin 2.3 ou mais novo; o Expo SDK 58 compila com o 2.2.
+  implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+}

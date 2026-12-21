@@ -1,0 +1,4 @@
+dist/
+.pack/
+# O alvo do deploy: tem o usuario da hospedagem.
+.hostinger/site.json
