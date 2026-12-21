@@ -77,7 +77,14 @@ function adoptServerTerms(a: ServerAccount): void {
 }
 
 /** Leva o aceite ao servidor, se ainda não foi (o app pode ter ficado sem internet no meio). */
-export async function syncTerms(token: string): Promise<void> {
+export function syncTerms(token: string): Promise<void> {
+  // A sincronização e os dados compartilhados pedem ao mesmo tempo: um envio basta.
+  sendingTerms ??= sendTerms(token).finally(() => (sendingTerms = null))
+  return sendingTerms
+}
+let sendingTerms: Promise<void> | null = null
+
+async function sendTerms(token: string): Promise<void> {
   const id = account?.id
   const acceptance = id ? readAcceptances()[id] : undefined
   if (!id || !acceptance || acceptance.synced) return

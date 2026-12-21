@@ -1,7 +1,9 @@
 import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite'
+import { SYNC_SCHEMA, syncTrigger } from './syncEngine'
 
 // Banco local do app (mesmo modelo do desktop, simplificado). Migrações por
-// PRAGMA user_version. O que sai do aparelho passa só pela fila event_queue (telemetry.ts).
+// PRAGMA user_version. O que sai do aparelho passa pela fila event_queue (telemetry.ts) ou
+// pela sincronização da conta (sync.ts).
 let db: SQLiteDatabase | null = null
 
 const MIGRATIONS: string[] = [
@@ -112,6 +114,37 @@ const MIGRATIONS: string[] = [
   // 6: gênero e ISBN do livro de papel (a busca preenche; a pessoa pode corrigir)
   `ALTER TABLE paper_books ADD COLUMN genre TEXT;
    ALTER TABLE paper_books ADD COLUMN isbn TEXT;`,
+  // 7: sincronização dos dados de leitura (sync.ts). Livro com `file_uri` vazio só existe
+  // em outro aparelho; o tempo lido nos outros soma pela visão all_reading_days.
+  `ALTER TABLE vocabulary ADD COLUMN other_lookups INTEGER NOT NULL DEFAULT 0;
+   ${SYNC_SCHEMA}
+   CREATE VIEW all_reading_days AS
+     SELECT book_id, day, seconds, pages FROM reading_days
+     UNION ALL SELECT book_id, day, seconds, pages FROM remote_reading_days;` +
+    [
+      syncTrigger('book', 'books', 'INSERT'),
+      syncTrigger('book', 'books', 'UPDATE OF title, author, page_count, deleted_at, file_uri'),
+      syncTrigger('position', 'positions', 'INSERT', { id: 'NEW.book_id', changedAt: 'NEW.updated_at' }),
+      // Abrir o livro regrava o mesmo ponto: não é leitura nova e não pode vencer a de outro aparelho.
+      syncTrigger('position', 'positions', 'UPDATE', {
+        id: 'NEW.book_id',
+        changedAt: 'NEW.updated_at',
+        when: 'NEW.page IS NOT OLD.page OR (NEW.page IS NULL AND NEW.locator IS NOT OLD.locator)',
+      }),
+      syncTrigger('reading_day', 'reading_days', 'INSERT', { id: "NEW.day || '|' || NEW.book_id" }),
+      syncTrigger('reading_day', 'reading_days', 'UPDATE', { id: "NEW.day || '|' || NEW.book_id" }),
+      syncTrigger('word', 'vocabulary', 'INSERT'),
+      syncTrigger('word', 'vocabulary', 'UPDATE OF ipa, translation, status, lookup_count'),
+      syncTrigger('word', 'vocabulary', 'DELETE'),
+      syncTrigger('word_occurrence', 'occurrences', 'INSERT'),
+      syncTrigger('word_occurrence', 'occurrences', 'DELETE'),
+      syncTrigger('paper_book', 'paper_books', 'INSERT'),
+      syncTrigger('paper_book', 'paper_books', 'UPDATE', { deletedAt: 'NEW.deleted_at' }),
+      syncTrigger('reading_session', 'reading_sessions', 'INSERT'),
+      syncTrigger('paper_note', 'book_notes', 'INSERT'),
+      syncTrigger('paper_note', 'book_notes', 'UPDATE'),
+      syncTrigger('paper_note', 'book_notes', 'DELETE'),
+    ].join(''),
 ]
 
 export function getDb(): SQLiteDatabase {

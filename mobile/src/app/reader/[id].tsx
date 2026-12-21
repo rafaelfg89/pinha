@@ -7,8 +7,10 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { Button } from '@/components/Button'
 import { IconButton } from '@/components/IconButton'
 import { StateView } from '@/components/StateView'
+import { useToast } from '@/components/Toast'
 import { ProgressBar } from '@/components/ui'
 import { fileExists, fillAuthor, getBook, getPosition, markOpened, removeBook, savePosition } from '@/data/library'
+import { onSync } from '@/data/sync'
 import { track } from '@/data/telemetry'
 import { progressBucket } from '@/data/telemetryEvents'
 import { useI18n } from '@/i18n'
@@ -42,6 +44,7 @@ export default function ReaderScreen() {
   const { id, at } = useLocalSearchParams<{ id: string; at?: string }>()
   const { t } = useI18n()
   const { c, scheme } = useTheme()
+  const toast = useToast()
   const book = useMemo(() => (id ? getBook(id) : null), [id])
   const startPos = useMemo(() => (id ? getPosition(id) : null), [id])
   const appearance = useAppearance()
@@ -90,6 +93,23 @@ export default function ReaderScreen() {
     savePosition(book.id, p.loc)
   }, [book])
   useEffect(() => flushSave, [flushSave])
+
+  // O livro ficou aberto aqui e a leitura seguiu em outro aparelho: oferece ir para lá, sem puxar a página.
+  useEffect(
+    () =>
+      onSync(changed => {
+        if (!book || !changed.has('position') || lastPage.current === null || pending.current) return
+        const pos = getPosition(book.id)
+        if (!pos?.page || !pos.locator || pos.page === lastPage.current) return
+        const { page, locator } = pos
+        toast({
+          message: t('reader.elsewhere', { page }),
+          duration: 12_000,
+          action: { label: t('reader.elsewhere.go'), onPress: () => reader.current?.goLocator(locator) },
+        })
+      }),
+    [book, t, toast],
+  )
 
   // "Retomado na pág. 11"; ainda na primeira página, a porcentagem diz mais.
   const resumedText = useCallback(
@@ -178,14 +198,19 @@ export default function ReaderScreen() {
   const pageLabel = loc?.page ? (loc.pageCount ? t('reader.page', { page: loc.page, total: loc.pageCount }) : t('reader.pageShort', { page: loc.page })) : null
   const progressText = [pageLabel, t('reader.percent', { percent })].filter(Boolean).join(' · ')
 
-  // ---------- Livro sumiu do aparelho (M24) ----------
+  // ---------- Livro sumiu do aparelho (M24), ou só existe em outro ----------
+  const elsewhere = book?.fileUri === ''
   if (!book || exists === false) {
     return (
       <SafeAreaView style={[styles.root, { backgroundColor: c.paper }]}>
         <BackBar title={book?.title} />
         <View style={styles.center}>
-          <StateView pose="lantern" title={t('reader.notFound.title')} text={t('reader.notFound.text', { title: book?.title ?? '' })}>
-            {book ? (
+          <StateView
+            pose="lantern"
+            title={t(elsewhere ? 'finished.elsewhere' : 'reader.notFound.title')}
+            text={t(elsewhere ? 'reader.elsewhere.add' : 'reader.notFound.text', { title: book?.title ?? '' })}
+          >
+            {book && !elsewhere ? (
               <Button
                 label={t('reader.notFound.remove')}
                 variant="destructive"

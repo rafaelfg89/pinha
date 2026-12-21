@@ -36,10 +36,10 @@ export function device(): { deviceId: string; platform: string; appVersion: stri
 }
 
 /** Chama a API. Sem rede ou sem resposta, o erro tem `status` 0. */
-export async function request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, options: { body?: unknown; token?: string } = {}): Promise<T> {
+export async function request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, options: { body?: unknown; token?: string; timeout?: number } = {}): Promise<T> {
   if (!apiAvailable()) throw new ApiError(0, 'API_NOT_CONFIGURED')
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT)
+  const timer = setTimeout(() => controller.abort(), options.timeout ?? TIMEOUT)
   try {
     let res: Response
     try {

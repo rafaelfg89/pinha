@@ -69,7 +69,7 @@ _Conta com cartão, nota fiscal de R$ 0,49, 6% de imposto e R$ 6 de armazenament
 - **Cartão** no anual e no mensal, com renovação automática.
 - **Pix** só no anual, como pagamento único que vale 12 meses. No mensal, a taxa do Pix levaria 25%. O app avisa antes de vencer, e a pessoa paga de novo.
 - **Onde se paga (decisão de 21/12/2026):** o cartão é digitado na página do Asaas, para o número nunca passar pelo nosso servidor (pagar na nossa tela exigiria a certificação PCI mais pesada, a SAQ D). O Pix é todo na nossa tela: a pessoa digita nome e CPF, que vão direto ao Asaas sem ficar gravados, e vê o QR Code e o código copia e cola aqui. Gerar outro Pix tira do ar o anterior não pago. Telas W04b, W04c, C04b e C04c no Figma.
-- **Nome: Pinha Cloud**, decidido em 21/12/2026. Substitui "Pinha Nuvem" nos três idiomas. Falta trocar no app, nos termos, no servidor e no backoffice.
+- **Nome: Pinha Cloud**, decidido em 21/12/2026. Substitui "Pinha Nuvem" nos três idiomas, já trocado no app, nos termos, no servidor e no backoffice.
 - **Período de teste:** deixar para depois. A conta gratuita já é o teste, e teste com cartão traz mais regra e reclamação.
 
 ## 5. Mapa do site

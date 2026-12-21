@@ -26,12 +26,12 @@ export function weekStats(now = new Date()): WeekStats {
     const d = new Date(monday)
     d.setDate(monday.getDate() + i)
     const day = localDay(d)
-    const r = db.getFirstSync<{ s: number }>('SELECT COALESCE(SUM(seconds), 0) AS s FROM reading_days WHERE day = ?', day)
+    const r = db.getFirstSync<{ s: number }>('SELECT COALESCE(SUM(seconds), 0) AS s FROM all_reading_days WHERE day = ?', day)
     return { day, seconds: r?.s ?? 0 }
   })
   // Sequência: dias seguidos com leitura, contando de hoje (ou ontem) para trás.
   // Um dia entra na sequência com pelo menos 60 s de leitura (regra do desktop).
-  const read = new Set(db.getAllSync<{ day: string }>('SELECT day FROM reading_days GROUP BY day HAVING SUM(seconds) >= 60').map(r => r.day))
+  const read = new Set(db.getAllSync<{ day: string }>('SELECT day FROM all_reading_days GROUP BY day HAVING SUM(seconds) >= 60').map(r => r.day))
   let streak = 0
   const cursor = new Date(now)
   if (!read.has(localDay(cursor))) cursor.setDate(cursor.getDate() - 1)
@@ -84,14 +84,14 @@ export function statsOverview(now = new Date()): StatsOverview {
     const d = new Date(monday)
     d.setDate(monday.getDate() + i)
     const day = localDay(d)
-    const r = db.getFirstSync<{ s: number; p: number }>('SELECT COALESCE(SUM(seconds), 0) AS s, COALESCE(SUM(pages), 0) AS p FROM reading_days WHERE day = ?', day)
+    const r = db.getFirstSync<{ s: number; p: number }>('SELECT COALESCE(SUM(seconds), 0) AS s, COALESCE(SUM(pages), 0) AS p FROM all_reading_days WHERE day = ?', day)
     return { day, seconds: r?.s ?? 0, pages: r?.p ?? 0 }
   })
   const lastWeekSeconds =
-    db.getFirstSync<{ s: number }>('SELECT COALESCE(SUM(seconds), 0) AS s FROM reading_days WHERE day >= ? AND day < ?', localDay(lastMonday), localDay(monday))?.s ?? 0
+    db.getFirstSync<{ s: number }>('SELECT COALESCE(SUM(seconds), 0) AS s FROM all_reading_days WHERE day >= ? AND day < ?', localDay(lastMonday), localDay(monday))?.s ?? 0
 
   // Sequência atual e recorde: dias com pelo menos 60 s (hoje ainda pode estar em aberto).
-  const readDays = db.getAllSync<{ day: string }>('SELECT day FROM reading_days GROUP BY day HAVING SUM(seconds) >= 60 ORDER BY day').map(r => r.day)
+  const readDays = db.getAllSync<{ day: string }>('SELECT day FROM all_reading_days GROUP BY day HAVING SUM(seconds) >= 60 ORDER BY day').map(r => r.day)
   const set = new Set(readDays)
   let streak = 0
   const cursor = new Date(now)
@@ -117,9 +117,9 @@ export function statsOverview(now = new Date()): StatsOverview {
 
   const reading = db.getAllSync<{ id: string; title: string; author: string | null; progress: number; s: number }>(
     `SELECT b.id, b.title, b.author, p.progress,
-            COALESCE((SELECT SUM(seconds) FROM reading_days r WHERE r.book_id = b.id AND r.day >= ?), 0) AS s
+            COALESCE((SELECT SUM(seconds) FROM all_reading_days r WHERE r.book_id = b.id AND r.day >= ?), 0) AS s
      FROM books b JOIN positions p ON p.book_id = b.id
-     WHERE b.deleted_at IS NULL AND p.progress > 0.001 AND p.progress < 0.995
+     WHERE b.deleted_at IS NULL AND b.file_uri <> '' AND p.progress > 0.001 AND p.progress < 0.995
      ORDER BY COALESCE(b.last_opened_at, 0) DESC LIMIT 5`,
     localDay(monday),
   )

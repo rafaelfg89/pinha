@@ -21,6 +21,9 @@
  * | `word_occurrence`  | —                        | união (cada ocorrência é um registro)     |
  * | `reading_day`      | aparelho + dia + livro   | um por aparelho; os totais somam          |
  * | `setting`          | chave                    | último a escrever vence                   |
+ * | `paper_book`       | —                        | último a escrever vence                   |
+ * | `paper_note`       | —                        | último a escrever vence                   |
+ * | `reading_session`  | —                        | união (cada sessão é um registro)         |
  *
  * **A chave natural é o que junta dois aparelhos offline.** O celular e o PC
  * salvam "serendipity" sem internet, cada um com seu id. No `push` do segundo,
@@ -33,7 +36,7 @@
  * conflito para sempre.
  */
 
-import { and, asc, eq, gt, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gt, inArray, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Database, Transaction } from '../db/client.ts'
 import { cloudFile, syncItem, syncState } from '../db/schema.ts'
@@ -43,6 +46,8 @@ const MAX_FUTURE_SKEW_MS = 5 * 60_000
 /** Lápides ficam seis meses. Quem ficou mais que isso sem sincronizar recomeça. */
 export const TOMBSTONE_TTL_DAYS = 180
 const MAX_RECORD_BYTES = 16 * 1024
+/** Teto de registros por conta: sobra para décadas de leitura e impede usar a conta como depósito. */
+export const MAX_ITEMS = 50_000
 export const MAX_PUSH = 500
 export const MAX_PULL = 1000
 
@@ -73,7 +78,7 @@ const SCHEMAS = {
     /** De onde veio, para "Continuar da pág. X, lida no PC". */
     platform: z.enum(['ios', 'android', 'windows', 'web']).optional(),
   }),
-  bookmark: z.object({ bookId: uuid, page, locator, label: z.string().max(200).nullish() }),
+  bookmark: z.object({ bookId: uuid, page, locator, label: z.string().max(200).nullish(), createdAt: epochMs.nullish() }),
   highlight: z.object({
     bookId: uuid,
     page,
@@ -81,6 +86,7 @@ const SCHEMAS = {
     text: z.string().min(1).max(5000),
     note: z.string().max(5000).nullish(),
     color: z.enum(['yellow', 'green', 'blue', 'pink', 'purple']).optional(),
+    createdAt: epochMs.nullish(),
   }),
   word: z.object({
     term: z.string().trim().min(1).max(200),
@@ -90,12 +96,15 @@ const SCHEMAS = {
     status: z.enum(['new', 'learning', 'known']),
     /** Quantas vezes **este aparelho** consultou. O servidor soma os aparelhos. */
     lookupCount: z.number().int().min(0).max(1_000_000),
+    createdAt: epochMs.nullish(),
   }),
   word_occurrence: z.object({
     wordId: uuid,
     bookId: uuid.nullish(),
     page,
+    locator,
     sentence: z.string().max(1000).nullish(),
+    createdAt: epochMs.nullish(),
   }),
   reading_day: z.object({
     day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -106,6 +115,32 @@ const SCHEMAS = {
   setting: z.object({
     key: z.string().regex(/^[a-z][a-z0-9_.]{0,63}$/),
     value: z.union([z.string().max(500), z.number(), z.boolean(), z.null()]),
+  }),
+  paper_book: z.object({
+    title: z.string().min(1).max(500),
+    author: z.string().max(300).nullish(),
+    pageCount: page,
+    currentPage: page,
+    status: z.enum(['reading', 'want', 'done']),
+    coverColor: z.string().regex(/^[a-z]{1,20}$/),
+    genre: z.string().max(40).nullish(),
+    isbn: z.string().max(20).nullish(),
+    rating: z.number().int().min(1).max(5).nullish(),
+    addedAt: epochMs,
+    startedAt: epochMs.nullish(),
+    finishedAt: epochMs.nullish(),
+  }),
+  paper_note: z.object({ bookId: uuid, page, text: z.string().min(1).max(5000), createdAt: epochMs }),
+  reading_session: z.object({
+    bookId: uuid,
+    mode: z.enum(['free', 'pomodoro']),
+    startedAt: epochMs,
+    endedAt: epochMs,
+    readSeconds: z.number().int().min(0).max(10 * 86_400),
+    restSeconds: z.number().int().min(0).max(10 * 86_400),
+    blocksDone: z.number().int().min(0).max(10_000),
+    startPage: page,
+    endPage: page,
   }),
 } as const
 
@@ -154,17 +189,6 @@ export type PushResult = {
 
 // ===================================================================== push
 
-/** Incrementa o relógio da conta com a linha travada: as escritas da conta ficam em fila. */
-async function nextRev(tx: Transaction, accountId: string): Promise<number> {
-  await tx.insert(syncState).values({ accountId }).onConflictDoNothing()
-  const [row] = await tx
-    .update(syncState)
-    .set({ rev: sql`${syncState.rev} + 1` })
-    .where(eq(syncState.accountId, accountId))
-    .returning({ rev: syncState.rev })
-  return row!.rev
-}
-
 /** As contagens por aparelho da palavra: idempotente, reenviar não soma duas vezes. */
 function mergeWord(existing: Data | null, incoming: Data, deviceId: string, incomingWins: boolean): Data {
   const counts = { ...((existing?.lookupCounts as Record<string, number>) ?? {}) }
@@ -172,6 +196,59 @@ function mergeWord(existing: Data | null, incoming: Data, deviceId: string, inco
   const { lookupCount: _ignored, ...fields } = incoming
   const base = incomingWins || !existing ? fields : existing
   return { ...base, lookupCounts: counts }
+}
+
+type Item = typeof syncItem.$inferSelect
+
+/** Livros e palavras vão antes: os outros registros apontam para eles, e o id pode ser trocado. */
+const PARENTS: readonly Collection[] = ['book', 'word']
+
+/**
+ * O estado dos registros de um lote, em memória. Cada fase lê do banco de uma
+ * vez e, no fim, tudo é gravado de uma vez: com o banco em outra máquina, uma
+ * consulta por mudança faria a primeira sincronização levar minutos.
+ */
+class Batch {
+  private byId = new Map<string, Item>()
+  private byKey = new Map<string, Item>()
+  readonly touched = new Set<Item>()
+
+  static id = (collection: string, id: string) => `${collection}|${id}`
+
+  async load(tx: Transaction, accountId: string, wanted: Array<{ collection: Collection; id: string; key: string | null }>) {
+    const filters = []
+    for (const collection of new Set(wanted.map((w) => w.collection))) {
+      const mine = wanted.filter((w) => w.collection === collection)
+      const keys = mine.flatMap((w) => (w.key ? [w.key] : []))
+      filters.push(
+        and(
+          eq(syncItem.collection, collection),
+          or(inArray(syncItem.id, mine.map((w) => w.id)), keys.length ? inArray(syncItem.naturalKey, keys) : undefined),
+        ),
+      )
+    }
+    if (filters.length === 0) return
+    const rows = await tx.select().from(syncItem).where(and(eq(syncItem.accountId, accountId), or(...filters)))
+    for (const row of rows) if (!this.byId.has(Batch.id(row.collection, row.id))) this.index(row)
+  }
+
+  find(collection: Collection, id: string): Item | undefined {
+    return this.byId.get(Batch.id(collection, id))
+  }
+
+  findByKey(collection: Collection, key: string): Item | undefined {
+    return this.byKey.get(Batch.id(collection, key))
+  }
+
+  save(item: Item) {
+    this.index(item)
+    this.touched.add(item)
+  }
+
+  private index(item: Item) {
+    this.byId.set(Batch.id(item.collection, item.id), item)
+    if (item.naturalKey) this.byKey.set(Batch.id(item.collection, item.naturalKey), item)
+  }
 }
 
 export async function push(
@@ -184,143 +261,150 @@ export async function push(
     throw errors.invalid('SYNC_BATCH_TOO_LARGE', `No máximo ${MAX_PUSH} mudanças por envio`)
   }
 
-  // Livros primeiro: a troca de id de um livro precisa valer para a posição
-  // e os marcadores que vêm no mesmo lote apontando para ele.
-  const ordered = [...changes].sort((a, b) => Number(b.collection === 'book') - Number(a.collection === 'book'))
-
   return db.transaction(async (tx) => {
     const result: PushResult = { rev: 0, applied: [], remapped: [], stale: [], rejected: [] }
-    const bookRemap = new Map<string, string>()
     const now = Date.now()
 
-    for (const change of ordered) {
-      const deleting = change.deletedAt !== null && change.deletedAt !== undefined
-      let data: Data = {}
+    // A linha do relógio fica travada até o fim: as escritas da conta andam em fila.
+    await tx.insert(syncState).values({ accountId }).onConflictDoNothing()
+    const [state] = await tx.select().from(syncState).where(eq(syncState.accountId, accountId)).for('update')
+    const startRev = state!.rev
+    let rev = startRev
 
-      if (!deleting) {
-        const parsed = SCHEMAS[change.collection].safeParse(change.data ?? {})
-        if (!parsed.success) {
-          result.rejected.push({ collection: change.collection, id: change.id, code: 'INVALID_DATA' })
-          continue
+    const batch = new Batch()
+    const remap: Record<'book' | 'word', Map<string, string>> = { book: new Map(), word: new Map() }
+    const droppedFiles: string[] = []
+    let room: number | null = null
+
+    for (const parents of [true, false]) {
+      const parsed: Array<{ change: IncomingChange; deleting: boolean; data: Data; key: string | null }> = []
+      for (const change of changes) {
+        if (PARENTS.includes(change.collection) !== parents) continue
+        const deleting = change.deletedAt !== null && change.deletedAt !== undefined
+        let data: Data = {}
+        if (!deleting) {
+          const checked = SCHEMAS[change.collection].safeParse(change.data ?? {})
+          if (!checked.success) {
+            result.rejected.push({ collection: change.collection, id: change.id, code: 'INVALID_DATA' })
+            continue
+          }
+          data = checked.data as Data
+          // O mesmo lote pode trazer o pai e o filho, e o pai acabou de trocar de id.
+          if (typeof data.bookId === 'string') data.bookId = remap.book.get(data.bookId) ?? data.bookId
+          if (typeof data.wordId === 'string') data.wordId = remap.word.get(data.wordId) ?? data.wordId
+          if (Buffer.byteLength(JSON.stringify(data)) > MAX_RECORD_BYTES) {
+            result.rejected.push({ collection: change.collection, id: change.id, code: 'RECORD_TOO_LARGE' })
+            continue
+          }
         }
-        data = parsed.data as Data
-        if (typeof data.bookId === 'string' && bookRemap.has(data.bookId)) {
-          data.bookId = bookRemap.get(data.bookId)
-        }
-        if (Buffer.byteLength(JSON.stringify(data)) > MAX_RECORD_BYTES) {
-          result.rejected.push({ collection: change.collection, id: change.id, code: 'RECORD_TOO_LARGE' })
-          continue
-        }
+        parsed.push({ change, deleting, data, key: deleting ? null : naturalKey(change.collection, data, deviceId) })
       }
 
-      const updatedAt = new Date(Math.min(change.updatedAt, now + MAX_FUTURE_SKEW_MS))
+      await batch.load(tx, accountId, parsed.map((p) => ({ collection: p.change.collection, id: p.change.id, key: p.key })))
 
-      let [existing] = await tx
-        .select()
-        .from(syncItem)
-        .where(
-          and(eq(syncItem.accountId, accountId), eq(syncItem.collection, change.collection), eq(syncItem.id, change.id)),
-        )
-        .limit(1)
-        .for('update')
+      for (const { change, deleting, data, key: newKey } of parsed) {
+        const { collection } = change
+        const updatedAt = new Date(Math.min(change.updatedAt, now + MAX_FUTURE_SKEW_MS))
 
-      const key = deleting ? (existing?.naturalKey ?? null) : naturalKey(change.collection, data, deviceId)
-      if (!existing && key) {
-        ;[existing] = await tx
-          .select()
-          .from(syncItem)
-          .where(
-            and(
-              eq(syncItem.accountId, accountId),
-              eq(syncItem.collection, change.collection),
-              eq(syncItem.naturalKey, key),
-            ),
-          )
-          .limit(1)
-          .for('update')
-        if (existing) {
-          result.remapped.push({ collection: change.collection, from: change.id, to: existing.id })
-          if (change.collection === 'book') bookRemap.set(change.id, existing.id)
+        let existing = batch.find(collection, change.id)
+        const key = deleting ? (existing?.naturalKey ?? null) : newKey
+        if (!existing && key) {
+          existing = batch.findByKey(collection, key)
+          if (existing) {
+            result.remapped.push({ collection, from: change.id, to: existing.id })
+            if (collection === 'book' || collection === 'word') remap[collection].set(change.id, existing.id)
+          }
         }
-      }
 
-      if (deleting && !existing) {
         // Apagar o que o servidor nunca viu: nada a fazer, e não é erro.
-        continue
-      }
+        if (deleting && !existing) continue
 
-      const incomingWins = !existing || updatedAt.getTime() > existing.clientUpdatedAt.getTime()
-
-      // Palavra e estatística juntam contadores mesmo quando o resto do
-      // registro perde — desde que o registro do servidor não seja lápide.
-      const live = existing && !existing.deletedAt ? existing : null
-      const canMerge =
-        !deleting && live !== null && (change.collection === 'word' || change.collection === 'reading_day')
-
-      if (!incomingWins && !canMerge) {
-        result.stale.push({ collection: change.collection, id: existing!.id })
-        continue
-      }
-
-      let nextData: Data
-      if (deleting) {
-        // A lápide não guarda o conteúdo: apagar é apagar.
-        nextData = {}
-      } else if (change.collection === 'word') {
-        nextData = mergeWord(live ? (live.data as Data) : null, data, deviceId, incomingWins)
-      } else if (change.collection === 'reading_day' && live) {
-        // Contador do aparelho: só cresce. A ordem de chegada não importa.
-        const old = live.data as Data
-        nextData = {
-          ...data,
-          seconds: Math.max(Number(old.seconds ?? 0), Number(data.seconds)),
-          pages: Math.max(Number(old.pages ?? 0), Number(data.pages)),
+        if (!existing) {
+          if (room === null) {
+            const [row] = await tx.select({ n: count() }).from(syncItem).where(eq(syncItem.accountId, accountId))
+            room = MAX_ITEMS - row!.n
+          }
+          if (room <= 0) {
+            result.rejected.push({ collection, id: change.id, code: 'TOO_MANY_RECORDS' })
+            continue
+          }
+          room--
         }
-      } else {
-        nextData = data
-      }
 
-      const rev = await nextRev(tx, accountId)
-      const targetId = existing?.id ?? change.id
+        const incomingWins = !existing || updatedAt.getTime() > existing.clientUpdatedAt.getTime()
 
-      if (deleting && change.collection === 'book' && existing) {
+        // Palavra e estatística juntam contadores mesmo quando o resto do
+        // registro perde — desde que o registro do servidor não seja lápide.
+        const live = existing && !existing.deletedAt ? existing : null
+        const canMerge = !deleting && live !== null && (collection === 'word' || collection === 'reading_day')
+
+        if (!incomingWins && !canMerge) {
+          result.stale.push({ collection, id: existing!.id })
+          continue
+        }
+
+        let nextData: Data
+        if (deleting) {
+          // A lápide não guarda o conteúdo: apagar é apagar.
+          nextData = {}
+        } else if (collection === 'word') {
+          nextData = mergeWord(live ? (live.data as Data) : null, data, deviceId, incomingWins)
+        } else if (collection === 'reading_day' && live) {
+          // Contador do aparelho: só cresce. A ordem de chegada não importa.
+          const old = live.data as Data
+          nextData = {
+            ...data,
+            seconds: Math.max(Number(old.seconds ?? 0), Number(data.seconds)),
+            pages: Math.max(Number(old.pages ?? 0), Number(data.pages)),
+          }
+        } else {
+          nextData = data
+        }
+
         // Tirar o livro da biblioteca sincronizada tira o arquivo da nuvem e
         // devolve a cota. A coleta apaga os bytes depois.
-        const md5 = (existing.data as Data).md5
-        if (typeof md5 === 'string') {
-          await tx.delete(cloudFile).where(and(eq(cloudFile.accountId, accountId), eq(cloudFile.md5, md5)))
-        }
-      }
+        const md5 = deleting && collection === 'book' ? (existing!.data as Data).md5 : null
+        if (typeof md5 === 'string') droppedFiles.push(md5)
 
-      const values = {
-        rev,
-        data: nextData,
-        naturalKey: key,
-        clientUpdatedAt: incomingWins ? updatedAt : existing!.clientUpdatedAt,
-        deletedAt: deleting && incomingWins ? new Date(change.deletedAt!) : incomingWins ? null : existing!.deletedAt,
-        deviceId,
-        serverUpdatedAt: new Date(),
+        rev++
+        const item: Item = existing ?? ({ accountId, collection, id: change.id } as Item)
+        Object.assign(item, {
+          rev,
+          data: nextData,
+          naturalKey: key,
+          clientUpdatedAt: incomingWins ? updatedAt : existing!.clientUpdatedAt,
+          deletedAt: deleting ? new Date(change.deletedAt!) : null,
+          deviceId,
+          serverUpdatedAt: new Date(),
+        } satisfies Partial<Item>)
+        batch.save(item)
+        result.applied.push({ collection, id: item.id, rev })
       }
-
-      if (existing) {
-        await tx
-          .update(syncItem)
-          .set(values)
-          .where(
-            and(eq(syncItem.accountId, accountId), eq(syncItem.collection, change.collection), eq(syncItem.id, targetId)),
-          )
-      } else {
-        await tx.insert(syncItem).values({ accountId, collection: change.collection, id: targetId, ...values })
-      }
-
-      result.applied.push({ collection: change.collection, id: targetId, rev })
-      result.rev = rev
     }
 
-    if (result.rev === 0) {
-      const [state] = await tx.select({ rev: syncState.rev }).from(syncState).where(eq(syncState.accountId, accountId))
-      result.rev = state?.rev ?? 0
+    if (droppedFiles.length) {
+      await tx.delete(cloudFile).where(and(eq(cloudFile.accountId, accountId), inArray(cloudFile.md5, droppedFiles)))
     }
+    if (batch.touched.size) {
+      await tx
+        .insert(syncItem)
+        .values([...batch.touched])
+        .onConflictDoUpdate({
+          target: [syncItem.accountId, syncItem.collection, syncItem.id],
+          set: {
+            rev: sql`excluded.rev`,
+            data: sql`excluded.data`,
+            naturalKey: sql`excluded.natural_key`,
+            clientUpdatedAt: sql`excluded.client_updated_at`,
+            deletedAt: sql`excluded.deleted_at`,
+            deviceId: sql`excluded.device_id`,
+            serverUpdatedAt: sql`excluded.server_updated_at`,
+          },
+        })
+      await tx.update(syncState).set({ rev }).where(eq(syncState.accountId, accountId))
+    }
+
+    result.rev = rev
     return result
   })
 }

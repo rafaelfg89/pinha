@@ -91,6 +91,7 @@ interface WordRow {
   translation: string | null
   status: string
   lookup_count: number
+  other_lookups: number
   created_at: number
   entry: string | null
   title: string | null
@@ -112,14 +113,14 @@ const toWord = (r: WordRow): SavedWord => ({
   ipa: r.ipa,
   translation: r.translation,
   status: r.status === 'learning' || r.status === 'known' ? r.status : 'new',
-  lookupCount: r.lookup_count,
+  lookupCount: r.lookup_count + r.other_lookups,
   createdAt: r.created_at,
   firstMeaning: parseEntry(r.entry)?.meanings[0]?.definitions[0]?.definition ?? null,
   bookTitle: r.title,
   page: r.page,
 })
 
-const WORD_SELECT = `SELECT v.id, v.term, v.ipa, v.translation, v.status, v.lookup_count, v.created_at, v.entry, b.title, o.page
+const WORD_SELECT = `SELECT v.id, v.term, v.ipa, v.translation, v.status, v.lookup_count, v.other_lookups, v.created_at, v.entry, b.title, o.page
   FROM vocabulary v
   LEFT JOIN occurrences o ON o.id = (SELECT id FROM occurrences WHERE vocab_id = v.id ORDER BY created_at DESC LIMIT 1)
   LEFT JOIN books b ON b.id = o.book_id`

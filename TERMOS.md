@@ -1,6 +1,6 @@
 # Termos de uso — Pinha Book
 
-_Última atualização: 21 de dezembro de 2026_
+_Última atualização: 22 de dezembro de 2026_
 
 Estes termos valem para quem cria uma conta no Pinha Book, feito pelo Studio Araucaria. Ao aceitar, você concorda com eles e com a Política de privacidade.
 
@@ -20,6 +20,11 @@ Estes termos valem para quem cria uma conta no Pinha Book, feito pelo Studio Ara
 
 - Os livros continuam sendo seus. Você responde por ter o direito de usar os arquivos que abre ou envia.
 - Não use o Pinha Book para distribuir obras sem autorização.
+
+## Sua leitura em todos os aparelhos
+
+- Quando você aceita estes termos, o app guarda na sua conta a lista de livros, a página onde você parou, marcadores, trechos, notas, palavras salvas, metas e tempo de leitura, para você continuar em qualquer aparelho. Os arquivos dos livros não vão.
+- Usamos isso só para mostrar a sua leitura a você. Você pode desligar em Ajustes › Conta.
 
 ## Dados de leitura
 
@@ -50,7 +55,7 @@ Valem as leis do Brasil. Dúvidas: escreva para [contato@studioaraucaria.com](ma
 
 # Terms of Use — Pinha Book
 
-_Last updated: December 21, 2026_
+_Last updated: December 22, 2026_
 
 These terms apply to anyone who creates an account on Pinha Book, made by Studio Araucaria. By accepting, you agree to them and to the Privacy Policy.
 
@@ -70,6 +75,11 @@ These terms apply to anyone who creates an account on Pinha Book, made by Studio
 
 - Your books remain yours. You are responsible for having the right to use the files you open or upload.
 - Do not use Pinha Book to distribute works without permission.
+
+## Your reading on all your devices
+
+- When you accept these terms, the app keeps in your account the list of books, the page where you stopped, bookmarks, passages, notes, saved words, goals and reading time, so you can continue on any device. The book files are not sent.
+- We use this only to show your reading to you. You can turn it off in Settings › Account.
 
 ## Reading data
 
@@ -100,7 +110,7 @@ The laws of Brazil apply. Questions: write to [contato@studioaraucaria.com](mail
 
 # Términos de uso — Pinha Book
 
-_Última actualización: 21 de diciembre de 2026_
+_Última actualización: 22 de diciembre de 2026_
 
 Estos términos valen para quien crea una cuenta en Pinha Book, hecho por Studio Araucaria. Al aceptar, estás de acuerdo con ellos y con la Política de privacidad.
 
@@ -120,6 +130,11 @@ Estos términos valen para quien crea una cuenta en Pinha Book, hecho por Studio
 
 - Tus libros siguen siendo tuyos. Eres responsable de tener derecho a usar los archivos que abres o subes.
 - No uses Pinha Book para distribuir obras sin autorización.
+
+## Tu lectura en todos tus dispositivos
+
+- Cuando aceptas estos términos, la app guarda en tu cuenta la lista de libros, la página donde te quedaste, marcadores, fragmentos, notas, palabras guardadas, metas y tiempo de lectura, para que sigas en cualquier dispositivo. Los archivos de los libros no se envían.
+- Usamos esto solo para mostrarte tu lectura. Puedes desactivarlo en Ajustes › Cuenta.
 
 ## Datos de lectura
 

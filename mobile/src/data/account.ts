@@ -248,7 +248,14 @@ export function acceptTerms(): void {
 }
 
 /** Registra o aceite na conta. Vem antes de qualquer envio: sem ele, o servidor não conhece a resposta. */
-export async function syncTerms(token: string): Promise<void> {
+export function syncTerms(token: string): Promise<void> {
+  // A sincronização e os dados compartilhados pedem ao mesmo tempo: um envio basta.
+  sendingTerms ??= sendTerms(token).finally(() => (sendingTerms = null))
+  return sendingTerms
+}
+let sendingTerms: Promise<void> | null = null
+
+async function sendTerms(token: string): Promise<void> {
   const id = state.account?.id
   if (!id || !state.termsAccepted || readAcceptances()[id]?.synced) return
   await request('POST', '/v1/me/terms', { token, body: { version: TERMS_VERSION } })

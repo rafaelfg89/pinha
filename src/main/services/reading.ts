@@ -127,13 +127,8 @@ export function statsSummary(): StatsSummary {
 
   const byDay = new Map<string, DayStat>()
   const rows = db
-    // Digital e papel somam no mesmo dia: metas, sequência e gráfico contam os dois.
-    .prepare(
-      `SELECT day, SUM(seconds) AS seconds, SUM(pages) AS pages FROM (
-         SELECT day, seconds, pages FROM reading_days
-         UNION ALL SELECT day, seconds, pages FROM paper_reading_days
-       ) GROUP BY day`
-    )
+    // Digital, papel e outros aparelhos somam no mesmo dia: metas, sequência e gráfico contam todos.
+    .prepare('SELECT day, SUM(seconds) AS seconds, SUM(pages) AS pages FROM all_reading_days GROUP BY day')
     .all() as unknown as DayStat[]
   for (const r of rows) byDay.set(r.day, { day: r.day, seconds: Number(r.seconds), pages: Number(r.pages) })
 
@@ -192,10 +187,10 @@ export function statsSummary(): StatsSummary {
   const weekDays = week.map((w) => w.day)
   const perBook = db
     .prepare(
-      `SELECT r.document_id AS documentId, d.title, SUM(r.seconds) AS seconds
-       FROM reading_days r JOIN documents d ON d.id = r.document_id
+      `SELECT r.book_id AS documentId, d.title, SUM(r.seconds) AS seconds
+       FROM all_reading_days r JOIN documents d ON d.id = r.book_id
        WHERE r.day >= ? AND r.day <= ? AND d.deleted_at IS NULL
-       GROUP BY r.document_id ORDER BY seconds DESC`
+       GROUP BY r.book_id ORDER BY seconds DESC`
     )
     .all(weekDays[0], weekDays[6]) as unknown as StatsSummary['perBook']
 

@@ -142,10 +142,15 @@ try {
   const token = session.accessToken
   const accountId = session.account.id
 
-  // 5. Cloud requires a subscription
+  // 5. Reading data is free but needs the terms; book files require a subscription
   {
-    const r = await call('POST', '/v1/sync/push', { token, body: { ...device('b'), changes: [] } })
-    record('cloud gated', 'POST /v1/sync/push without subscription', '402 CLOUD_REQUIRED', code(r), r.json?.error?.code === 'CLOUD_REQUIRED')
+    const before = await call('POST', '/v1/sync/push', { token, body: { ...device('b'), changes: [] } })
+    record('sync needs terms', 'POST /v1/sync/push before accepting the terms', '403 TERMS_REQUIRED', code(before), before.json?.error?.code === 'TERMS_REQUIRED')
+    await call('POST', '/v1/me/terms', { token, body: { version: '2026-12-22' } })
+    const free = await call('POST', '/v1/sync/push', { token, body: { ...device('b'), changes: [] } })
+    record('sync is free', 'POST /v1/sync/push without subscription', '200', code(free), free.status === 200)
+    const file = await call('POST', '/v1/uploads', { token, body: { md5: 'a'.repeat(32), sizeBytes: 10, format: 'pdf' } })
+    record('files gated', 'POST /v1/uploads without subscription', '402 CLOUD_REQUIRED', code(file), file.json?.error?.code === 'CLOUD_REQUIRED')
   }
 
   // 6. Subscription via a StoreKit 2 transaction signed by the test chain
@@ -304,9 +309,9 @@ try {
     const noAccount = await call('POST', '/v1/events', { body: { ...books, events: [book()] } })
     const withAccount = await call('POST', '/v1/events', { token, body: { ...books, events: [book()] } })
     record('reading data needs an account', 'POST /v1/events book_reading_updated without / with session', '0 accepted / 1 accepted', `${noAccount.json?.data?.accepted} accepted / ${withAccount.json?.data?.accepted} accepted`, noAccount.json?.data?.accepted === 0 && withAccount.json?.data?.accepted === 1)
-    const terms = await call('POST', '/v1/me/terms', { token, body: { version: '2026-12-21' } })
+    const terms = await call('POST', '/v1/me/terms', { token, body: { version: '2026-12-22' } })
     const me = await call('GET', '/v1/me', { token })
-    record('terms acceptance', 'POST /v1/me/terms, GET /v1/me', '204, termsVersion=2026-12-21', `${code(terms)}, termsVersion=${me.json?.data?.termsVersion}`, terms.status === 204 && me.json?.data?.termsVersion === '2026-12-21')
+    record('terms acceptance', 'POST /v1/me/terms, GET /v1/me', '204, termsVersion=2026-12-22', `${code(terms)}, termsVersion=${me.json?.data?.termsVersion}`, terms.status === 204 && me.json?.data?.termsVersion === '2026-12-22')
     record('analytics user from session', 'same batch, user_id stored', 'the session account, not the body', row?.userId === accountId ? 'session account' : String(row?.userId), row?.userId === accountId)
   }
 

@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { SyncCollection } from '@shared/syncEngine'
 import type { AccountState, ActiveSession, FolioApi, SessionBoundaryEvent } from '@shared/types'
 
 const call =
@@ -93,6 +94,11 @@ const api: FolioApi = {
     const listener = (_e: unknown, s: AccountState): void => cb(s)
     ipcRenderer.on('account:changed', listener)
     return () => ipcRenderer.removeListener('account:changed', listener)
+  },
+  onSync(cb) {
+    const listener = (_e: unknown, changed: SyncCollection[]): void => cb(changed)
+    ipcRenderer.on('sync:changed', listener)
+    return () => ipcRenderer.removeListener('sync:changed', listener)
   },
   onOpenDocument(cb) {
     const listener = (_e: unknown, id: string): void => cb(id)

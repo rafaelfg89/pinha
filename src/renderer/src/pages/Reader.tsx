@@ -307,6 +307,30 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docId, attempt])
 
+  // O livro ficou aberto aqui e a leitura seguiu em outro aparelho: oferece ir para lá, sem puxar a página.
+  useEffect(
+    () =>
+      window.folio.onSync((changed) => {
+        if (!docId || !changed.includes('position')) return
+        void window.folio.library.get(docId).then((d) => {
+          const viewer = viewerRef.current
+          const page = d?.position?.page
+          if (!viewer || !page || !restoredRef.current || pendingSave.current || page === viewer.currentPageNumber) return
+          toast({
+            message: t('reader.elsewhere', { page }),
+            duration: 12000,
+            action: {
+              label: t('reader.elsewhere.go'),
+              onClick: () => {
+                if (viewerRef.current) viewerRef.current.currentPageNumber = page
+              }
+            }
+          })
+        })
+      }),
+    [docId, t, toast]
+  )
+
   // ---------- Tempo de leitura ----------
   useEffect(() => {
     if (!docId) return
@@ -692,9 +716,9 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
               {error?.kind === 'missing' && doc ? (
                 <ReaderState
                   art={lanternArt}
-                  title={t('reader.missing.title')}
+                  title={t(doc.filePath ? 'reader.missing.title' : 'finished.elsewhere')}
                   path={doc.filePath}
-                  body={t('reader.missing.desc')}
+                  body={doc.filePath ? t('reader.missing.desc') : t('reader.elsewhere.add', { title: doc.title })}
                   action={t('reader.missing.locate')}
                   arrow
                   onAction={async () => {

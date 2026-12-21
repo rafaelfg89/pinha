@@ -1,6 +1,7 @@
 import type { BoundaryKind, TimerClock, TimerPlan } from './timer'
 import type { ScreenName } from './telemetry'
 import type { BookMatch, Genre, LookupErrorCode } from './bookLookup'
+import type { SyncCollection } from './syncEngine'
 // Contrato entre main e renderer. Tudo que atravessa o IPC está tipado aqui.
 
 export interface ReadingPosition {
@@ -164,6 +165,8 @@ export interface Settings {
   shareBooks: boolean
   shareHabits: boolean
   shareUsage: boolean
+  /** Dados de leitura iguais em todos os aparelhos da conta (Ajustes › Conta). */
+  syncReading: boolean
 }
 
 // ---------- Conta ----------
@@ -274,6 +277,8 @@ export interface FinishedBook {
   coverColor: CoverColor | null
   coverImage: string | null
   pages: number | null
+  /** Falso quando o livro digital só existe em outro aparelho da pessoa. */
+  onDevice: boolean
 }
 
 /** Sessão de leitura em andamento (uma por vez), guardada para sobreviver ao app fechado. */
@@ -426,6 +431,8 @@ export interface FolioApi {
   }
   appVersion(): Promise<string>
   onAccountChange(cb: (state: AccountState) => void): () => void
+  /** Chegou leitura de outro aparelho: diz quais coleções mudaram. */
+  onSync(cb: (changed: SyncCollection[]) => void): () => void
   onOpenDocument(cb: (documentId: string) => void): () => void
   /** Erro inesperado no processo principal: o app mostra um aviso próprio, nunca a caixa do sistema. */
   onAppError(cb: () => void): () => void

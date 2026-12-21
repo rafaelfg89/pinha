@@ -11,7 +11,8 @@ const DEFAULTS: Settings = {
   // Ligado de fábrica; só passa a valer com conta e termos aceitos (services/telemetry.ts).
   shareBooks: true,
   shareHabits: true,
-  shareUsage: true
+  shareUsage: true,
+  syncReading: true
 }
 
 export function getRaw(key: string): string | null {
@@ -53,7 +54,7 @@ function sanitize(p: Partial<Settings>): Partial<Settings> {
   if (p.language === 'system' || p.language === 'pt-BR' || p.language === 'en' || p.language === 'es') out.language = p.language
   if (p.translateTo === 'auto' || p.translateTo === 'pt-BR' || p.translateTo === 'es' || p.translateTo === 'none')
     out.translateTo = p.translateTo
-  for (const key of ['shareBooks', 'shareHabits', 'shareUsage'] as const) if (typeof p[key] === 'boolean') out[key] = p[key]
+  for (const key of ['shareBooks', 'shareHabits', 'shareUsage', 'syncReading'] as const) if (typeof p[key] === 'boolean') out[key] = p[key]
   return out
 }
 

@@ -8,6 +8,7 @@ import { registerIpc } from './ipc'
 import { initAccount } from './services/account'
 import { disposeTelemetry, initTelemetry, resetTelemetry } from './services/telemetry'
 import { importPaths } from './services/library'
+import { finishSync, initSync } from './services/sync'
 import { getRaw, getSettings, setRaw } from './services/settings'
 
 // Em produção o renderer é servido por app://folio/ (fetch e workers do pdf.js funcionam; file:// não).
@@ -43,6 +44,7 @@ function migrateFromFolio(oldDir: string, newDir: string): void {
 const isDev = !app.isPackaged && !!process.env['ELECTRON_RENDERER_URL']
 let win: BrowserWindow | null = null
 let pendingPdf: string | null = null
+let closing = false
 
 // Sem a caixa de erro nativa do Electron: o erro vai para o log e o app mostra o próprio aviso.
 process.on('uncaughtException', (err) => {
@@ -57,6 +59,8 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on('second-instance', (_e, argv) => {
+    // Abriu de novo antes de o app terminar de fechar: volta assim que este sair.
+    if (closing) app.relaunch()
     if (!win) return
     if (win.isMinimized()) win.restore()
     win.focus()
@@ -108,6 +112,7 @@ function start(): void {
     if (win && !win.isDestroyed()) win.webContents.send('account:changed', state)
   })
   initTelemetry()
+  initSync(() => win)
   nativeTheme.on('updated', applyTheme)
 
   createWindow()
@@ -193,8 +198,11 @@ function createWindow(): void {
 }
 
 app.on('window-all-closed', () => {
+  closing = true
   disposeSessions()
   disposeTelemetry()
-  closeDb()
-  app.quit()
+  void finishSync().finally(() => {
+    closeDb()
+    app.quit()
+  })
 })

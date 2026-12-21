@@ -98,16 +98,16 @@ Projeto `pinha-book`, configurado em 21/12/2026 com nome, e-mail de suporte, lin
 |---|---|---|
 | Web, "Pinha Book servidor" | `172176408721-vvttqcm3iroc5h10dvmrr75a9fj7lfm6.apps.googleusercontent.com` | `GOOGLE_CLIENT_IDS` na API e `webClientId` no app |
 | Android, "desenvolvimento" | `172176408721-9qja…` (pacote `com.studioaraucaria.pinhabook`, SHA-1 `5E:8F:…:F6:25`) | só no Google Cloud |
+| Android, "envio (EAS)" | SHA-1 `38:D1:…:1B:B7`, da chave guardada no Expo | só no Google Cloud |
+| Android, "Play (atual)", "(anterior)" e "(pos-quantica)" | SHA-1 `D4:E6:…`, `BC:B2:…` e `10:E5:…`. O Play assina com uma ou outra conforme o aparelho, então as três são necessárias | só no Google Cloud |
 
 O identificador é público. O segredo da credencial web não é usado: o servidor só confere a assinatura do token.
 
 Falta criar, na ordem:
 
-1. **Android da loja:** mesmo pacote, com o SHA-1 que o Play mostra depois do primeiro envio. Sem ele, o login **falha no app baixado da loja**.
-2. **Android de envio:** SHA-1 da chave do EAS, para testar o pacote antes da loja.
-3. **Desktop** → `GOOGLE_DESKTOP_CLIENT_ID` e `_SECRET`, para o login no Windows. A API sobe sem ela.
-4. **Web, "Backoffice"**, com a origem do backoffice → `GOOGLE_BACKOFFICE_CLIENT_IDS` e `VITE_GOOGLE_CLIENT_ID`.
-5. **iOS**, junto com a conta da Apple.
+1. **Desktop** → `GOOGLE_DESKTOP_CLIENT_ID` e `_SECRET`, para o login no Windows. A API sobe sem ela.
+2. **Web, "Backoffice"**, com a origem do backoffice → `GOOGLE_BACKOFFICE_CLIENT_IDS` e `VITE_GOOGLE_CLIENT_ID`.
+3. **iOS**, junto com a conta da Apple.
 
 Antes do lançamento:
 
