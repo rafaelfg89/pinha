@@ -4,6 +4,7 @@ release/
 release-*/
 dist/
 *.log
+.env
 .DS_Store
 # gerado pelo postinstall (scripts/copy-pdfjs-assets.mjs)
 src/renderer/public/pdfjs/

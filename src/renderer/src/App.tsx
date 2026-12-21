@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FolderPlus } from 'lucide-react'
-import { AppProvider, useApp } from './app-context'
+import { AppProvider, useApp, type Route } from './app-context'
 import { Sidebar } from './components/Sidebar'
 import { Splash } from './components/Splash'
 import { DialogProvider, useDialog } from './components/Dialog'
@@ -18,8 +18,26 @@ import { PaperBookPage } from './pages/PaperBook'
 import { PaperNotesPage } from './pages/PaperNotes'
 import { SessionPage } from './pages/Session'
 import { FinishedPage } from './pages/Finished'
+import { SignInPage } from './pages/SignIn'
+import { TermsPage } from './pages/Terms'
+import { startAccountMirror, useAccount } from './lib/account'
+import type { ScreenName } from '@shared/telemetry'
 import { invalidate } from './lib/store'
 import { playChime, startSessionMirror } from './lib/session'
+
+const SCREEN_NAMES: Record<Route['name'], ScreenName> = {
+  home: 'home',
+  library: 'library',
+  reader: 'reader',
+  saved: 'saved_words',
+  stats: 'stats',
+  settings: 'settings',
+  signIn: 'login',
+  paper: 'paper_book',
+  paperNotes: 'paper_notes',
+  session: 'reading_session',
+  finished: 'finished'
+}
 
 function Shell(): React.ReactNode {
   const { route, openBook, go, toast } = useApp()
@@ -32,6 +50,14 @@ function Shell(): React.ReactNode {
   useBackgroundProcessing(docs)
 
   const dialog = useDialog()
+
+  // Conta: com alguém dentro e sem o aceite, só a tela dos termos aparece.
+  useEffect(() => startAccountMirror(), [])
+  const account = useAccount()
+  const needsTerms = !!account?.account && !account.termsAccepted
+  useEffect(() => {
+    if (!needsTerms) void window.folio.sharing.screenViewed(SCREEN_NAMES[route.name])
+  }, [route.name, needsTerms])
 
   // Sessão de leitura no papel: espelho do estado e avisos de troca de fase (som + aviso do app).
   useEffect(() => startSessionMirror(), [])
@@ -117,8 +143,10 @@ function Shell(): React.ReactNode {
           </>
         )}
       </header>
-      {!docs || !settings ? (
+      {!docs || !settings || !account ? (
         <Splash />
+      ) : needsTerms ? (
+        <TermsPage />
       ) : (
         <div className="shell">
           <Sidebar />
@@ -128,7 +156,8 @@ function Shell(): React.ReactNode {
             {route.name === 'reader' && <Reader key={`${route.docId}-${route.nonce ?? ''}`} docId={route.docId} page={route.page} docs={docs} />}
             {route.name === 'saved' && <Saved initialTab={route.tab} initialTerm={route.term} />}
             {route.name === 'stats' && <Stats docs={docs} />}
-            {route.name === 'settings' && <SettingsPage />}
+            {route.name === 'settings' && <SettingsPage section={route.section} />}
+            {route.name === 'signIn' && <SignInPage />}
             {route.name === 'paper' && <PaperBookPage key={route.id} id={route.id} />}
             {route.name === 'paperNotes' && <PaperNotesPage key={route.id} id={route.id} />}
             {route.name === 'session' && <SessionPage key={route.bookId} bookId={route.bookId} />}

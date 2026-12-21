@@ -3,8 +3,10 @@ import appIconUrl from '../assets/app-icon.png'
 import { useApp, type Route } from '../app-context'
 import { useQuery } from '../lib/store'
 import { useI18n } from '../i18n'
+import { useAccount } from '../lib/account'
+import { Avatar } from './Avatar'
 
-type NavTarget = Exclude<Route['name'], 'reader' | 'paper' | 'paperNotes' | 'session' | 'finished'>
+type NavTarget = Exclude<Route['name'], 'reader' | 'paper' | 'paperNotes' | 'session' | 'finished' | 'signIn'>
 
 // O leitor não tem item próprio: abrir um livro mantém "Biblioteca" ativa (Figma › DK2).
 const ITEMS: { name: NavTarget; label: string; icon: React.ReactNode }[] = [
@@ -23,6 +25,9 @@ export function Sidebar(): React.ReactNode {
   // Leitor, livro de papel, sessão, notas e concluídos moram dentro da Biblioteca.
   const activeName: Route['name'] = ['reader', 'paper', 'paperNotes', 'session', 'finished'].includes(route.name) ? 'library' : route.name
   const streak = stats?.streak ?? 0
+  const state = useAccount()
+  const { data: settings } = useQuery('settings', () => window.folio.settings.get())
+  const name = settings?.userName || state?.account?.email?.split('@')[0]
 
   return (
     <nav className="app-sidebar" aria-label={t('nav.main')}>
@@ -45,6 +50,23 @@ export function Sidebar(): React.ReactNode {
       <p className="sidebar-note t-caption">
         {streak >= 2 ? t('nav.streak', { count: streak }) : streak === 1 ? t('nav.streakToday') : t('nav.streakNone')}
       </p>
+      {/* A conta, no pé da barra. Enquanto a entrada não abre, o convite não aparece aqui. */}
+      {state?.account ? (
+        <button className="sidebar-account" aria-label={`${t('nav.account')}: ${name ?? ''}`} onClick={() => go({ name: 'settings', section: 'account' })}>
+          <Avatar name={name} size={36} />
+          <span className="col" style={{ minWidth: 0 }}>
+            <span className="t-label ellipsis">{name ?? t('nav.account')}</span>
+            <span className="t-caption c-secondary ellipsis">{t(`account.plan.${state.account.plan}`)}</span>
+          </span>
+        </button>
+      ) : (
+        state?.available && (
+          <button className="sidebar-account" onClick={() => go({ name: 'signIn' })}>
+            <Avatar size={36} />
+            <span className="t-label">{t('nav.signIn')}</span>
+          </button>
+        )
+      )}
     </nav>
   )
 }

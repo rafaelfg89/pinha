@@ -4,6 +4,8 @@ import { useI18n } from './i18n'
 
 export type SavedTab = 'words' | 'pages' | 'quotes'
 
+export type SettingsSection = 'account' | 'appearance' | 'goals' | 'dictionary' | 'library' | 'privacy' | 'about'
+
 export type Route =
   | { name: 'home' }
   | { name: 'library' }
@@ -14,7 +16,8 @@ export type Route =
   | { name: 'paperNotes'; id: string }
   | { name: 'session'; bookId: string }
   | { name: 'finished' }
-  | { name: 'settings' }
+  | { name: 'settings'; section?: SettingsSection }
+  | { name: 'signIn' }
 
 export interface ToastInput {
   message: string

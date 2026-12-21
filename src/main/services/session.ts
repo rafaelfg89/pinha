@@ -264,9 +264,9 @@ export function stopSession(): void {
 }
 
 /** Grava a sessão encerrada com a página onde a pessoa parou, a nota e, se for o caso, o fim do livro. */
-export function finishSession(input: FinishSessionInput): void {
+export function finishSession(input: FinishSessionInput): { readSeconds: number; pages: number } | null {
   const s = state
-  if (!s) return
+  if (!s) return null
   const book = getPaperBook(s.bookId)
   const end = s.endedAt ?? Date.now()
   const snap = snapshot(s.plan, s.clock, end)
@@ -292,6 +292,7 @@ export function finishSession(input: FinishSessionInput): void {
   }
   if (input.finishedBook) setPaperStatus(s.bookId, 'done')
   commit(null)
+  return { readSeconds: snap.readSeconds, pages: s.startPage !== null && endPage !== null ? Math.max(0, endPage - s.startPage) : 0 }
 }
 
 /** Descarta a sessão sem gravar tempo. */

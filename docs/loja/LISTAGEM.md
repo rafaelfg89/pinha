@@ -47,7 +47,7 @@ Tudo o que vai no Partner Center, pronto para copiar. Os campos seguem a ordem d
 | O app compartilha a localização do usuário | Não |
 | O app permite compras digitais | Não (por enquanto) |
 | O app acessa a internet | Sim — consulta de dicionário e tradução |
-| Coleta ou compartilha dados pessoais | Não |
+| Coleta ou compartilha dados pessoais | Sim, com conta: e-mail, livros lidos, hábitos de leitura e uso do app (ver PRIVACIDADE.md) |
 
 Resultado esperado: **Livre (L) / 3+ / Everyone**. O conteúdo dos PDFs é do próprio usuário e não entra na classificação.
 
@@ -72,7 +72,7 @@ Resultado esperado: **Livre (L) / 3+ / Everyone**. O conteúdo dos PDFs é do pr
 >
 > Encontrou uma palavra que não conhece? Selecione-a e veja, sem sair da página, a pronúncia com áudio, o significado em inglês, a tradução para o português e outros trechos dos seus livros onde ela aparece. Salve a palavra com um clique e ela vai para a sua coleção, ligada à página onde você a encontrou.
 >
-> Tudo fica no seu computador: sem conta, sem anúncios e sem rastreamento.
+> Comece sem conta ou entre com Google ou Apple para ter a sua, gratuita.
 
 **Recursos** (um por linha, até 20, cada um com até 200 caracteres):
 
@@ -86,7 +86,7 @@ Resultado esperado: **Livre (L) / 3+ / Everyone**. O conteúdo dos PDFs é do pr
 8. Estatísticas de leitura: dias seguidos, minutos e páginas.
 9. Tema claro e escuro.
 10. Abre PDFs direto pelo Explorador de Arquivos.
-11. Funciona sem conta e guarda tudo no seu computador.
+11. Conta gratuita com Google ou Apple.
 
 **Palavras-chave** (até 7): `leitor de pdf`, `pdf`, `livros`, `dicionário`, `inglês`, `vocabulário`, `leitura`
 
@@ -128,7 +128,7 @@ Resultado esperado: **Livre (L) / 3+ / Everyone**. O conteúdo dos PDFs é do pr
 >
 > Found a word you don't know? Select it to see, without leaving the page, its pronunciation with audio, the English definition, a Portuguese translation and other passages in your books where it appears. Save it with one click and it joins your collection, linked to the page where you found it.
 >
-> Everything stays on your computer: no account, no ads, no tracking.
+> Start without an account, or sign in with Google or Apple to get your free one.
 
 **Features:**
 
@@ -142,7 +142,7 @@ Resultado esperado: **Livre (L) / 3+ / Everyone**. O conteúdo dos PDFs é do pr
 8. Reading statistics: streaks, minutes and pages.
 9. Light and dark themes.
 10. Opens PDFs straight from File Explorer.
-11. Works without an account and keeps everything on your computer.
+11. Free account with Google or Apple.
 
 **Keywords:** `pdf reader`, `pdf`, `books`, `dictionary`, `vocabulary`, `english`, `reading`
 
@@ -166,7 +166,7 @@ Screenshot captions: _Pick up exactly where you left off_ · _Pronunciation, mea
 >
 > ¿Una palabra que no conoces? Selecciónala y, sin salir de la página, verás la pronunciación con audio, la definición en inglés, la traducción al español y otros pasajes de tus libros donde aparece. Guárdala con un clic y pasará a tu colección, enlazada a la página donde la encontraste.
 >
-> La app está en español, inglés y portugués. Todo se queda en tu ordenador: sin cuenta, sin anuncios y sin rastreo.
+> La app está en español, inglés y portugués. Empieza sin cuenta o entra con Google o Apple para tener la tuya, gratuita.
 
 **Funciones:**
 
@@ -180,7 +180,7 @@ Screenshot captions: _Pick up exactly where you left off_ · _Pronunciation, mea
 8. Estadísticas de lectura: rachas, minutos y páginas.
 9. Tema claro y oscuro.
 10. Abre PDF directamente desde el Explorador de archivos.
-11. Funciona sin cuenta y guarda todo en tu ordenador.
+11. Cuenta gratuita con Google o Apple.
 
 **Palabras clave:** `lector de pdf`, `pdf`, `libros`, `diccionario`, `inglés`, `vocabulario`, `lectura`
 
@@ -194,5 +194,5 @@ Leyendas de las capturas: _Vuelve justo donde lo dejaste_ · _Pronunciación, de
 
 - Certificação: até 3 dias úteis. O Partner Center mostra o relatório se algo for recusado.
 - Atualizações: subir a `version` no `package.json`, rodar `npm run dist:store` e criar uma nova submissão com o novo `.appx`.
-- **Quando entrar analytics (versão 0.2):** trocar "sem rastreamento" nas descrições por "sem anúncios; estatísticas de uso anônimas só com sua permissão", e atualizar a política de privacidade. Ver [DADOS-E-RASTREAMENTO.md](../DADOS-E-RASTREAMENTO.md).
+- **Com a versão que tem conta e dados compartilhados:** a política de privacidade e as respostas acima já consideram a coleta. Confira também a declaração de dados pessoais em Propriedades antes de enviar.
 - **Quando a assinatura existir:** atualizar a política de privacidade, a classificação etária ("permite compras digitais": sim) e marcar em Propriedades o uso de sistema de pagamento de terceiros, se o pagamento no Windows não for pela Microsoft.

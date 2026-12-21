@@ -151,6 +151,17 @@ const MIGRATIONS: string[] = [
     updated_at INTEGER NOT NULL,
     PRIMARY KEY (book_id, day)
   );
+  `,
+  // 3: fila do que será enviado ao servidor (só com conta, termos aceitos e o grupo ligado).
+  `
+  CREATE TABLE event_queue (
+    id TEXT PRIMARY KEY,
+    ts INTEGER NOT NULL,
+    sharing_group TEXT NOT NULL,
+    name TEXT NOT NULL,
+    props TEXT NOT NULL
+  );
+  CREATE INDEX event_queue_ts ON event_queue(ts);
   `
 ]
 

@@ -1,4 +1,5 @@
 import type { BoundaryKind, TimerClock, TimerPlan } from './timer'
+import type { ScreenName } from './telemetry'
 // Contrato entre main e renderer. Tudo que atravessa o IPC está tipado aqui.
 
 export interface ReadingPosition {
@@ -158,7 +159,36 @@ export interface Settings {
   dailyGoalMinutes: number
   language: LanguageSetting
   translateTo: TranslateTarget
+  /** Dados compartilhados com o Pinha Book (Ajustes › Privacidade). */
+  shareBooks: boolean
+  shareHabits: boolean
+  shareUsage: boolean
 }
+
+// ---------- Conta ----------
+
+export type SignInProvider = 'google' | 'apple'
+
+export interface AccountInfo {
+  id: string
+  /** A Apple pode esconder o e-mail. */
+  email: string | null
+  providers: SignInProvider[]
+  createdAt: number
+  plan: 'free' | 'cloud'
+}
+
+export interface AccountState {
+  /** Falso enquanto o app não tem o endereço do servidor (a entrada ainda não abriu). */
+  available: boolean
+  /** Entrada em andamento no navegador. */
+  signingIn: SignInProvider | null
+  account: AccountInfo | null
+  /** Com conta e sem aceite, o app mostra só a tela dos termos. */
+  termsAccepted: boolean
+}
+
+export type SignInResult = { ok: true; newAccount: boolean } | { ok: false; reason: 'cancelled' | 'network' | 'unavailable' | 'failed' }
 
 
 // ---------- Leitura no papel ----------
@@ -357,6 +387,26 @@ export interface FolioApi {
     set(patch: Partial<Settings>): Promise<Settings>
     openDataFolder(): Promise<void>
   }
+  account: {
+    get(): Promise<AccountState>
+    /** Abre o navegador e espera a volta. */
+    signIn(provider: SignInProvider): Promise<SignInResult>
+    cancelSignIn(): Promise<void>
+    acceptTerms(): Promise<AccountState>
+    /** Sai da conta; se ela acabou de nascer, é apagada. */
+    declineTerms(): Promise<void>
+    signOut(): Promise<void>
+    remove(): Promise<void>
+    /** Salva em JSON tudo o que o servidor tem. Falso se a pessoa desistiu de salvar. */
+    exportData(): Promise<boolean>
+  }
+  sharing: {
+    screenViewed(screen: ScreenName): Promise<void>
+    /** Apaga do servidor o que este computador já enviou. */
+    forget(): Promise<void>
+  }
+  appVersion(): Promise<string>
+  onAccountChange(cb: (state: AccountState) => void): () => void
   onOpenDocument(cb: (documentId: string) => void): () => void
   /** Erro inesperado no processo principal: o app mostra um aviso próprio, nunca a caixa do sistema. */
   onAppError(cb: () => void): () => void

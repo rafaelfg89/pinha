@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { ActiveSession, FolioApi, SessionBoundaryEvent } from '@shared/types'
+import type { AccountState, ActiveSession, FolioApi, SessionBoundaryEvent } from '@shared/types'
 
 const call =
   (channel: string) =>
@@ -70,6 +70,23 @@ const api: FolioApi = {
     discard: call('session:discard')
   },
   settings: { get: call('settings:get'), set: call('settings:set'), openDataFolder: call('settings:openDataFolder') },
+  account: {
+    get: call('account:get'),
+    signIn: call('account:signIn'),
+    cancelSignIn: call('account:cancelSignIn'),
+    acceptTerms: call('account:acceptTerms'),
+    declineTerms: call('account:declineTerms'),
+    signOut: call('account:signOut'),
+    remove: call('account:remove'),
+    exportData: call('account:exportData')
+  },
+  sharing: { screenViewed: call('sharing:screenViewed'), forget: call('sharing:forget') },
+  appVersion: call('app:version'),
+  onAccountChange(cb) {
+    const listener = (_e: unknown, s: AccountState): void => cb(s)
+    ipcRenderer.on('account:changed', listener)
+    return () => ipcRenderer.removeListener('account:changed', listener)
+  },
   onOpenDocument(cb) {
     const listener = (_e: unknown, id: string): void => cb(id)
     ipcRenderer.on('app:open-document', listener)

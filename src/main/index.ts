@@ -5,6 +5,8 @@ import { pathToFileURL } from 'node:url'
 import { closeDb, openDb } from './db'
 import { disposeSessions, initSessions, sessionWindowReady } from './services/session'
 import { registerIpc } from './ipc'
+import { initAccount } from './services/account'
+import { disposeTelemetry, initTelemetry, resetTelemetry } from './services/telemetry'
 import { importPaths } from './services/library'
 import { getRaw, getSettings, setRaw } from './services/settings'
 
@@ -101,6 +103,11 @@ function start(): void {
 
   registerIpc(() => win, applyTheme)
   initSessions(() => win)
+  initAccount((state) => {
+    if (!state.account) resetTelemetry()
+    if (win && !win.isDestroyed()) win.webContents.send('account:changed', state)
+  })
+  initTelemetry()
   nativeTheme.on('updated', applyTheme)
 
   createWindow()
@@ -187,6 +194,7 @@ function createWindow(): void {
 
 app.on('window-all-closed', () => {
   disposeSessions()
+  disposeTelemetry()
   closeDb()
   app.quit()
 })

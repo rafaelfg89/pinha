@@ -6,8 +6,10 @@ import * as vocab from './services/vocabulary'
 import * as settings from './services/settings'
 import * as paper from './services/paper'
 import * as session from './services/session'
-import { readFile, stat } from 'node:fs/promises'
-import { extname } from 'node:path'
+import * as account from './services/account'
+import * as telemetry from './services/telemetry'
+import { readFile, stat, writeFile } from 'node:fs/promises'
+import { extname, join } from 'node:path'
 import { t } from './i18n'
 import type {
   BookNote,
@@ -20,6 +22,7 @@ import type {
   ReadingPosition,
   SaveWordInput,
   Settings,
+  SignInProvider,
   VocabStatus
 } from '@shared/types'
 import type { TimerPlan } from '@shared/timer'
@@ -35,6 +38,12 @@ const int = (v: unknown, name = 'número'): number => {
 
 function handle(channel: string, fn: (...args: any[]) => unknown): void {
   ipcMain.handle(channel, (_e, ...args) => fn(...args))
+}
+
+function progressBucket(p: number): string {
+  if (p <= 0) return '0'
+  if (p >= 100) return '100'
+  return p <= 25 ? '1-25' : p <= 50 ? '26-50' : p <= 75 ? '51-75' : '76-99'
 }
 
 export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () => void): void {
@@ -64,7 +73,13 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
     return lib.importPaths(await lib.findPdfs(r.filePaths[0]))
   })
   handle('library:updateMeta', (id, meta: DocMetaUpdate) => lib.updateMeta(str(id), meta ?? {}))
-  handle('library:markOpened', (id) => lib.markOpened(str(id)))
+  handle('library:markOpened', (id) => {
+    const doc = lib.getDocument(str(id))
+    lib.markOpened(id)
+    if (!doc) return
+    const progress = doc.position && doc.pageCount ? Math.round((doc.position.page / doc.pageCount) * 100) : 0
+    telemetry.track('book_opened', { format: 'pdf', source: 'library', resumed: !!doc.position, progress_bucket: progressBucket(progress) })
+  })
   // A confirmação é um aviso do próprio app (renderer); aqui só tira da biblioteca.
   handle('library:remove', (id) => {
     const doc = lib.getDocument(str(id))
@@ -103,7 +118,16 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
   handle('index:finish', (id) => reading.indexFinish(str(id)))
 
   // Dicionário
-  handle('dictionary:lookup', (word) => dict.lookup(str(word, 'palavra').slice(0, 64)))
+  handle('dictionary:lookup', async (word) => {
+    const entry = await dict.lookup(str(word, 'palavra').slice(0, 64))
+    // Só o fato de consultar; a palavra não vai junto.
+    telemetry.track('word_looked_up', {
+      kind: 'word',
+      result: entry.status === 'ok' ? 'found' : entry.status === 'offline' ? 'error' : 'not_found',
+      from_cache: entry.fromCache
+    })
+    return entry
+  })
   handle('dictionary:contexts', (word) => dict.contexts(str(word, 'palavra').slice(0, 64)))
   handle('dictionary:translate', (text) => dict.translateText(str(text, 'texto')))
   handle('dictionary:clearCache', () => dict.clearDictionaryCache())
@@ -111,7 +135,11 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
   // Vocabulário
   handle('vocab:list', () => vocab.listVocab())
   handle('vocab:get', (term) => vocab.getVocab(str(term)))
-  handle('vocab:save', (input: SaveWordInput) => vocab.saveWord(input))
+  handle('vocab:save', (input: SaveWordInput) => {
+    const saved = vocab.saveWord(input)
+    telemetry.track('word_saved', { kind: /\s/.test(saved.term) ? 'phrase' : 'word' })
+    return saved
+  })
   handle('vocab:setStatus', (id, status: VocabStatus) => vocab.setVocabStatus(str(id), status))
   handle('vocab:remove', (id) => vocab.removeVocab(str(id)))
 
@@ -132,8 +160,10 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
   // Ajustes
   handle('settings:get', () => settings.getSettings())
   handle('settings:set', (patch: Partial<Settings>) => {
+    const before = settings.getSettings()
     const next = settings.setSettings(patch ?? {})
     if (patch?.theme) onTheme()
+    telemetry.sharingChanged(before, next)
     return next
   })
   handle('settings:openDataFolder', () => shell.openPath(app.getPath('userData')))
@@ -180,6 +210,56 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
   handle('session:skipRest', () => session.skipRest())
   handle('session:setSound', (on) => session.setSessionSound(!!on))
   handle('session:stop', () => session.stopSession())
-  handle('session:finish', (input: FinishSessionInput) => session.finishSession(input ?? { endPage: null, note: '', finishedBook: false }))
+  handle('session:finish', (input: FinishSessionInput) => {
+    const done = session.finishSession(input ?? { endPage: null, note: '', finishedBook: false })
+    if (done) telemetry.track('reading_session_ended', { format: 'paper', minutes: done.readSeconds / 60, pages_read: done.pages })
+  })
   handle('session:discard', () => session.discardSession())
+
+  // Conta e dados compartilhados
+  let entered: { method: SignInProvider; newAccount: boolean } | null = null
+  const trackEntry = (): void => {
+    if (!entered || !account.accountState().termsAccepted) return
+    telemetry.track(entered.newAccount ? 'signup_completed' : 'login_completed', { method: entered.method })
+    entered = null
+    telemetry.onTermsAccepted()
+  }
+  handle('account:get', () => account.accountState())
+  handle('account:signIn', async (provider) => {
+    if (provider !== 'google' && provider !== 'apple') throw new Error('provedor inválido')
+    const result = await account.signIn(provider)
+    if (result.ok) {
+      entered = { method: provider, newAccount: result.newAccount }
+      trackEntry()
+      const win = getWindow()
+      if (win?.isMinimized()) win.restore()
+      win?.focus()
+    }
+    return result
+  })
+  handle('account:cancelSignIn', () => account.cancelSignIn())
+  handle('account:acceptTerms', () => {
+    const state = account.acceptTerms()
+    // Aceite pedido de novo (termos novos) sem uma entrada nesta abertura do app.
+    if (entered) trackEntry()
+    else telemetry.onTermsAccepted()
+    return state
+  })
+  handle('account:declineTerms', () => account.declineTerms())
+  handle('account:signOut', () => account.signOut())
+  handle('account:remove', () => account.deleteAccount())
+  handle('account:exportData', async () => {
+    const data = await account.exportAccountData()
+    const r = await dialog.showSaveDialog(getWindow()!, {
+      title: t('privacy.export.saveTitle'),
+      defaultPath: join(app.getPath('documents'), t('privacy.export.fileName')),
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    })
+    if (r.canceled || !r.filePath) return false
+    await writeFile(r.filePath, data, 'utf8')
+    return true
+  })
+  handle('sharing:screenViewed', (screen) => telemetry.track('screen_viewed', { screen }))
+  handle('sharing:forget', () => telemetry.forgetSentData())
+  handle('app:version', () => app.getVersion())
 }
