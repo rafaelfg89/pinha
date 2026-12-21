@@ -2,7 +2,7 @@
 
 React Native com [Expo](https://docs.expo.dev) SDK 58 e Expo Router. Segue o app desktop (Electron) e as telas do Figma, página **07 · Mobile**.
 
-> **Estado atual:** as cinco abas, a importação de livros e o leitor funcionam (PDF, EPUB, MOBI, AZW3, FB2, CBZ e TXT), com posição salva, tempo de leitura, dicionário e palavras salvas. A conta está pronta por dentro (estado, termos, perfil e dados compartilhados), mas falta ligar os SDKs do Google e da Apple em `signIn` (`src/data/account.ts`); até lá os botões avisam que a entrada ainda não abriu. Nuvem ainda não.
+> **Estado atual:** as cinco abas, a importação de livros e o leitor funcionam (PDF, EPUB, MOBI, AZW3, FB2, CBZ e TXT), com posição salva, tempo de leitura, dicionário e palavras salvas. A conta entra com o Google no Android, pelo módulo próprio `modules/google-sign-in` (Credential Manager), quando o pacote tem o endereço da API e a credencial do Google (`.env.example`). No iOS faltam os dois provedores (`signIn` em `src/data/account.ts`). Nuvem ainda não.
 
 ## Rodar
 

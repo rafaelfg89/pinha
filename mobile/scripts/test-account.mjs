@@ -1,7 +1,7 @@
 // Conta, termos e dados compartilhados (src/data/{account,telemetry,telemetryEvents}.ts):
 //   npm run test:account
 // Roda o código do app com o banco de verdade (node:sqlite, com as migrações) e um servidor
-// de mentira que segue o contrato da API. O login com Google e Apple não entra aqui.
+// de mentira que segue o contrato da API. A folha do Google é trocada por uma resposta pronta.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -17,6 +17,8 @@ const db = new DatabaseSync(':memory:')
 const kv = new Map()
 const vault = new Map()
 const appStateListeners = new Set()
+/** A folha de login do Google: devolve o token ou rejeita com o `code` do módulo Kotlin. */
+const google = { calls: [], signOuts: 0, error: null }
 globalThis.__stubs = {
   sqlite: {
     openDatabaseSync: () => ({
@@ -46,9 +48,23 @@ globalThis.__stubs = {
     },
   },
   constants: { default: { expoConfig: { version: '0.1.0' } } },
+  expo: {
+    requireOptionalNativeModule: name =>
+      name !== 'GoogleSignIn'
+        ? null
+        : {
+            signIn: async (webClientId, nonce) => {
+              google.calls.push({ webClientId, nonce })
+              if (google.error) throw Object.assign(new Error(google.error), { code: google.error })
+              return `token-${nonce}`
+            },
+            signOut: async () => void google.signOuts++,
+          },
+  },
   localization: { getLocales: () => [{ languageTag: 'pt-BR' }] },
 }
 const STUBS = {
+  expo: ['expo', 'requireOptionalNativeModule'],
   'expo-sqlite': ['sqlite', 'openDatabaseSync'],
   'expo-sqlite/kv-store': ['kv', 'Storage'],
   'expo-secure-store': ['secure', 'WHEN_UNLOCKED_THIS_DEVICE_ONLY', 'getItem', 'setItem'],
@@ -62,7 +78,7 @@ const STUBS = {
 const stubs = {
   name: 'stubs',
   setup(b) {
-    b.onResolve({ filter: /^expo-|^react-native$/ }, a => (a.path in STUBS ? { path: a.path, namespace: 'stub' } : null))
+    b.onResolve({ filter: /^expo(-|$)|^react-native$/ }, a => (a.path in STUBS ? { path: a.path, namespace: 'stub' } : null))
     b.onLoad({ filter: /.*/, namespace: 'stub' }, a => {
       const [name, ...keys] = STUBS[a.path]
       return { contents: keys.map(k => `export ${k === 'default' ? 'default' : `const ${k} =`} globalThis.__stubs.${name}.${k}`).join('\n') || 'export {}' }
@@ -73,7 +89,7 @@ const stubs = {
 const dir = mkdtempSync(join(tmpdir(), 'pinha-account-'))
 /** Cada carga é uma abertura do app: a memória zera, o que está gravado fica. */
 let opens = 0
-async function openApp() {
+async function openApp(webClientId = 'web.test') {
   const outfile = join(dir, `app-${++opens}.mjs`)
   await build({
     stdin: {
@@ -95,14 +111,14 @@ export { messages } from '@/i18n/messages'`,
     jsx: 'automatic',
     logLevel: 'error',
     plugins: [stubs],
-    define: { __DEV__: 'true', 'process.env.EXPO_PUBLIC_API_URL': '"http://api.test"' },
+    define: { __DEV__: 'true', 'process.env.EXPO_PUBLIC_API_URL': '"http://api.test"', 'process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID': JSON.stringify(webClientId) },
     banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
   })
   return import(pathToFileURL(outfile).href)
 }
 
 // ---------- Servidor de mentira ----------
-const server = { calls: [], events: [], refresh: null, down: false, rejectEvents: 0 }
+const server = { calls: [], events: [], refresh: null, down: false, rejectEvents: 0, rejectSignIn: false }
 const person = { termsVersion: null, id: 'acc-1', email: 'leitora@example.com', providers: ['google'], createdAt: '2026-12-01T12:00:00.000Z', cloud: { mode: 'none' } }
 globalThis.fetch = async (url, { method, body, headers }) => {
   if (server.down) throw new TypeError('sem rede')
@@ -112,6 +128,7 @@ globalThis.fetch = async (url, { method, body, headers }) => {
   const send = (status, value) => new Response(value === undefined ? null : JSON.stringify(value), { status })
   const pair = () => ({ accessToken: 'access', refreshToken: (server.refresh = `refresh-${randomUUID()}`), expiresIn: 900 })
   if (route === 'POST /v1/auth/refresh') return json.refreshToken === server.refresh ? send(200, { data: pair() }) : send(401, { error: { code: 'SESSION_INVALID' } })
+  if (route === 'POST /v1/auth/google') return server.rejectSignIn ? send(401, { error: { code: 'TOKEN_INVALID' } }) : send(200, { data: session(false) })
   if (route === 'GET /v1/me') return send(200, { data: person })
   if (route === 'GET /v1/me/export') return send(200, { data: { account: person } })
   if (route === 'POST /v1/events') {
@@ -159,7 +176,10 @@ try {
   await settle()
   assert.equal(queue().length, 0)
   assert.equal(server.calls.length, 0, 'sem conta, o servidor nunca é chamado')
-  assert.deepEqual(await app.account.signIn('google'), { ok: false, reason: 'unavailable' })
+  assert.deepEqual(app.account.signInProviders, ['google'], 'no Android, só o Google')
+  assert.deepEqual(await app.account.signIn('apple'), { ok: false, reason: 'unavailable' })
+  assert.deepEqual(await (await openApp('')).account.signIn('google'), { ok: false, reason: 'unavailable' }, 'sem credencial no pacote, a entrada não abre')
+  assert.equal(google.calls.length, 0)
 
   // ---------- Entrou, ainda sem aceite ----------
   app.account.openSession(session(true), 'google')
@@ -282,6 +302,33 @@ try {
   await settle()
   assert.equal(person.termsVersion, app.events.TERMS_VERSION)
   await app.account.signOut()
+
+  // ---------- Entrar com o Google ----------
+  google.error = 'CANCELLED'
+  assert.deepEqual(await app.account.signIn('google'), { ok: false, reason: 'cancelled' })
+  google.error = 'FAILED'
+  assert.deepEqual(await app.account.signIn('google'), { ok: false, reason: 'failed' })
+  assert.equal(called('POST /v1/auth/google').length, 0, 'sem token, o servidor não é chamado')
+  google.error = null
+  server.down = true
+  assert.deepEqual(await app.account.signIn('google'), { ok: false, reason: 'network' })
+  server.down = false
+  server.rejectSignIn = true
+  assert.deepEqual(await app.account.signIn('google'), { ok: false, reason: 'failed' })
+  server.rejectSignIn = false
+  assert.equal(app.account.accountState().account, null, 'entrada recusada não deixa conta')
+  assert.deepEqual(await app.account.signIn('google'), { ok: true })
+  const sheet = google.calls.at(-1)
+  const entered = called('POST /v1/auth/google').at(-1).body
+  assert.equal(sheet.webClientId, 'web.test')
+  assert.equal(entered.nonce, sheet.nonce, 'o servidor confere o nonce que foi para o Google')
+  assert.equal(entered.idToken, `token-${sheet.nonce}`)
+  assert.equal(entered.device.platform, 'android')
+  assert.equal(new Set(google.calls.map(c => c.nonce)).size, google.calls.length, 'cada pedido tem o próprio nonce')
+  assert.equal(app.account.accountState().account.email, 'leitora@example.com')
+  const forgotten = google.signOuts
+  await app.account.signOut()
+  assert.equal(google.signOuts, forgotten + 1, 'ao sair, o aparelho esquece a escolha da conta Google')
 
   // ---------- Recusar os termos ----------
   kv.delete('terms_acceptance')

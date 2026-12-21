@@ -1,7 +1,10 @@
+import { randomUUID } from 'expo-crypto'
 import * as SecureStore from 'expo-secure-store'
 import { Storage } from 'expo-sqlite/kv-store'
 import { useSyncExternalStore } from 'react'
-import { ApiError, device, request } from './api'
+import { Platform } from 'react-native'
+import { GoogleSignIn } from '../../modules/google-sign-in'
+import { ApiError, apiAvailable, device, request } from './api'
 import { TERMS_VERSION } from './telemetryEvents'
 
 // Conta do Pinha Book: mesmo estado e mesmas regras do desktop
@@ -131,6 +134,7 @@ function clearLocal(): void {
   storeSecret('')
   Storage.removeItemSync(NEW_ACCOUNT_KEY)
   setAccount(null)
+  void GoogleSignIn?.signOut().catch(() => {})
 }
 
 /** Ao abrir o app: recupera a sessão do cofre. Sem ela (outro aparelho, backup), é só entrar de novo. */
@@ -184,14 +188,35 @@ async function renew(): Promise<string | null> {
 
 // ---------- Entrar ----------
 
+/** A credencial web do Google: o servidor só aceita tokens emitidos para ela. É pública. */
+const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? ''
+
+/** A Apple só aparece no iPhone e no iPad, onde a App Store a exige junto do Google. */
+export const signInProviders: readonly SignInProvider[] = Platform.OS === 'ios' ? ['apple', 'google'] : ['google']
+
 /**
- * Entrar com Google ou Apple. Falta ligar os SDKs dos provedores, que dependem das
- * credenciais: o token deles vai para `/v1/auth/google` ou `/v1/auth/apple`, com
- * `device()`, e a resposta para `openSession`. Daí em diante (termos, perfil,
- * compartilhamento) já está pronto.
+ * Entrar com o Google no Android. No iOS faltam os SDKs dos dois provedores; quando
+ * chegarem, o token vai para `/v1/auth/google` ou `/v1/auth/apple`, e daí em diante
+ * (sessão, termos, perfil) é tudo igual.
  */
-export async function signIn(_provider: SignInProvider): Promise<SignInResult> {
-  return { ok: false, reason: 'unavailable' }
+export async function signIn(provider: SignInProvider): Promise<SignInResult> {
+  if (provider !== 'google' || !GoogleSignIn || !GOOGLE_WEB_CLIENT_ID || !apiAvailable()) return { ok: false, reason: 'unavailable' }
+  // O servidor recusa o token se o nonce não for o deste pedido.
+  const nonce = randomUUID()
+  let idToken: string
+  try {
+    idToken = await GoogleSignIn.signIn(GOOGLE_WEB_CLIENT_ID, nonce)
+  } catch (err) {
+    if ((err as { code?: string }).code === 'CANCELLED') return { ok: false, reason: 'cancelled' }
+    if (__DEV__) console.warn(err)
+    return { ok: false, reason: 'failed' }
+  }
+  try {
+    openSession(await request<ServerSession>('POST', '/v1/auth/google', { body: { idToken, nonce, device: device() } }), 'google')
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, reason: err instanceof ApiError && err.status === 0 ? 'network' : 'failed' }
+  }
 }
 
 /** A entrada que ainda não foi medida: só é contada depois do aceite dos termos. */
