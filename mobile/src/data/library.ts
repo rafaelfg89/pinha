@@ -6,6 +6,7 @@ import * as FS from 'expo-file-system/legacy'
 import { formatFromBytes, formatFromFileName, FORMATS, PICKER_MIME_TYPES, type BookFormat } from '@/lib/formats'
 import { getDb } from './db'
 import { notify } from './live'
+import { removeText } from './textIndex'
 
 export interface Book {
   id: string
@@ -14,6 +15,8 @@ export interface Book {
   format: BookFormat
   fileUri: string
   size: number
+  /** Páginas (PDF) ou "páginas" aproximadas do e-book, como o leitor informou. */
+  pageCount: number | null
   addedAt: number
   lastOpenedAt: number | null
   progress: number
@@ -28,6 +31,7 @@ interface Row {
   format: BookFormat
   file_uri: string
   size: number
+  page_count: number | null
   added_at: number
   last_opened_at: number | null
   progress: number | null
@@ -42,6 +46,7 @@ const toBook = (r: Row): Book => ({
   format: r.format,
   fileUri: r.file_uri,
   size: r.size,
+  pageCount: r.page_count,
   addedAt: r.added_at,
   lastOpenedAt: r.last_opened_at,
   progress: r.progress ?? 0,
@@ -54,7 +59,7 @@ const SELECT = `SELECT b.*, p.progress, p.page, p.updated_at FROM books b LEFT J
 /** Mais recentes primeiro: lidos por último, depois adicionados por último. */
 export function listBooks(): Book[] {
   return getDb()
-    .getAllSync<Row>(`${SELECT} ORDER BY COALESCE(b.last_opened_at, 0) DESC, b.added_at DESC`)
+    .getAllSync<Row>(`${SELECT} WHERE b.deleted_at IS NULL ORDER BY COALESCE(b.last_opened_at, 0) DESC, b.added_at DESC`)
     .map(toBook)
 }
 
@@ -71,9 +76,34 @@ export function markOpened(id: string): void {
 export function removeBook(id: string): void {
   const b = getBook(id)
   getDb().runSync('DELETE FROM books WHERE id = ?', id)
+  removeText(id)
   // Se o arquivo já não existe, tudo bem: o registro saiu do mesmo jeito.
   if (b) void FS.deleteAsync(b.fileUri, { idempotent: true }).catch(() => {})
   notify('books', 'stats')
+}
+
+/**
+ * Tira da biblioteca sem apagar nada (como o desktop): o toast oferece
+ * "Desfazer", e importar o mesmo arquivo de novo devolve o livro com o progresso.
+ * O que fica escondido por mais de 30 dias é apagado de vez (purgeRemoved).
+ */
+export function hideBook(id: string): () => void {
+  getDb().runSync('UPDATE books SET deleted_at = ? WHERE id = ?', Date.now(), id)
+  notify('books', 'stats')
+  return () => {
+    getDb().runSync('UPDATE books SET deleted_at = NULL WHERE id = ?', id)
+    notify('books', 'stats')
+  }
+}
+
+export function purgeRemoved(days = 30): void {
+  const limit = Date.now() - days * 86_400_000
+  for (const r of getDb().getAllSync<{ id: string }>('SELECT id FROM books WHERE deleted_at IS NOT NULL AND deleted_at < ?', limit)) removeBook(r.id)
+}
+
+/** Livros que têm palavras salvas (filtro "Com palavras salvas"). */
+export function booksWithWords(): Set<string> {
+  return new Set(getDb().getAllSync<{ book_id: string }>('SELECT DISTINCT book_id FROM occurrences WHERE book_id IS NOT NULL').map(r => r.book_id))
 }
 
 export async function fileExists(b: Book): Promise<boolean> {
@@ -154,7 +184,7 @@ export async function importFromPicker(): Promise<ImportResult | null> {
   const db = getDb()
   const dir = await booksDir()
   for (const asset of res.assets) {
-    const tmp = `${dir}importando-${randomUUID()}`
+    const tmp = `${dir}importing-${randomUUID()}`
     await FS.copyAsync({ from: asset.uri, to: tmp })
     const format = await detectFormat(tmp, asset.name)
     if (!format) {
@@ -165,7 +195,15 @@ export async function importFromPicker(): Promise<ImportResult | null> {
     const info = await FS.getInfoAsync(tmp, { md5: true })
     const size = info.exists ? info.size : (asset.size ?? 0)
     const fingerprint = (info.exists && info.md5) || `${asset.name}:${size}`
-    if (db.getFirstSync('SELECT id FROM books WHERE fingerprint = ?', fingerprint)) {
+    const existing = db.getFirstSync<{ id: string; deleted_at: number | null }>('SELECT id, deleted_at FROM books WHERE fingerprint = ?', fingerprint)
+    if (existing?.deleted_at) {
+      // estava fora da biblioteca: volta com o progresso de antes
+      db.runSync('UPDATE books SET deleted_at = NULL WHERE id = ?', existing.id)
+      await FS.deleteAsync(tmp, { idempotent: true })
+      out.added++
+      continue
+    }
+    if (existing) {
       await FS.deleteAsync(tmp, { idempotent: true })
       out.duplicates++
       continue

@@ -1,0 +1,269 @@
+import * as SecureStore from 'expo-secure-store'
+import { Storage } from 'expo-sqlite/kv-store'
+import { useSyncExternalStore } from 'react'
+import { ApiError, device, request } from './api'
+import { TERMS_VERSION } from './telemetryEvents'
+
+// Conta do Pinha Book: mesmo estado e mesmas regras do desktop
+// (src/main/services/account.ts). O token de renovação fica no cofre do aparelho
+// (Keychain/Keystore); o de acesso vive só na memória.
+
+const ACCOUNT_KEY = 'account'
+const TERMS_KEY = 'terms_acceptance'
+const NEW_ACCOUNT_KEY = 'account_created_now'
+const REFRESH_KEY = 'account_refresh'
+
+export type SignInProvider = 'google' | 'apple'
+
+export interface AccountInfo {
+  id: string
+  /** A Apple pode esconder o e-mail. */
+  email: string | null
+  providers: SignInProvider[]
+  createdAt: number
+  plan: 'free' | 'cloud'
+}
+
+export interface AccountState {
+  account: AccountInfo | null
+  /** Com conta e sem aceite, o app mostra só a tela dos termos. */
+  termsAccepted: boolean
+}
+
+interface ServerAccount {
+  id: string
+  email: string | null
+  providers: SignInProvider[]
+  createdAt: string
+  /** Última versão dos termos aceita nesta conta, em qualquer aparelho. */
+  termsVersion?: string | null
+  cloud?: { mode: 'full' | 'read_only' | 'none' }
+}
+interface TokenPair {
+  accessToken: string
+  refreshToken: string
+  expiresIn: number
+}
+/** Resposta de `POST /v1/auth/google`, `/v1/auth/apple` e `/v1/auth/handoff`. */
+export type ServerSession = TokenPair & { account: ServerAccount; newAccount: boolean }
+
+export type SignInResult = { ok: true } | { ok: false; reason: 'cancelled' | 'network' | 'unavailable' | 'failed' }
+
+let refreshToken: string | null = null
+let access: { token: string; expiresAt: number } | null = null
+let refreshing: Promise<string | null> | null = null
+
+// ---------- Estado ----------
+
+function readJson<T>(key: string): T | null {
+  try {
+    return JSON.parse(Storage.getItemSync(key) || 'null') as T | null
+  } catch {
+    return null
+  }
+}
+
+/** `synced`: o servidor já sabe deste aceite. */
+type Acceptances = Record<string, { version: string; acceptedAt: number; synced: boolean }>
+const readAcceptances = (): Acceptances => readJson<Acceptances>(TERMS_KEY) ?? {}
+
+function writeAcceptance(accountId: string, version: string, synced: boolean): void {
+  Storage.setItemSync(TERMS_KEY, JSON.stringify({ ...readAcceptances(), [accountId]: { version, acceptedAt: Date.now(), synced } }))
+}
+
+/** O aceite é da conta: feito em outro aparelho, vale aqui. As versões são datas AAAA-MM-DD. */
+function applyServerTerms(a: ServerAccount): void {
+  if (a.termsVersion && a.termsVersion >= TERMS_VERSION) writeAcceptance(a.id, TERMS_VERSION, true)
+}
+
+function buildState(account: AccountInfo | null): AccountState {
+  return { account, termsAccepted: !!account && readAcceptances()[account.id]?.version === TERMS_VERSION }
+}
+
+let state = buildState(readJson<AccountInfo>(ACCOUNT_KEY))
+const listeners = new Set<() => void>()
+
+export const accountState = (): AccountState => state
+
+export function onAccountChange(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+export const useAccount = (): AccountState => useSyncExternalStore(onAccountChange, accountState)
+
+function setAccount(account: AccountInfo | null): void {
+  Storage.setItemSync(ACCOUNT_KEY, JSON.stringify(account))
+  state = buildState(account)
+  for (const l of listeners) l()
+}
+
+function toInfo(a: ServerAccount): AccountInfo {
+  return {
+    id: a.id,
+    email: a.email,
+    providers: a.providers,
+    createdAt: Date.parse(a.createdAt) || Date.now(),
+    plan: a.cloud?.mode === 'full' ? 'cloud' : 'free',
+  }
+}
+
+/** Escrita síncrona: sair logo depois de renovar nunca deixa um token velho no cofre. */
+function storeSecret(value: string): void {
+  try {
+    SecureStore.setItem(REFRESH_KEY, value, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY })
+  } catch {
+    // Sem cofre, a sessão vale só até fechar o app: melhor entrar de novo que guardar em claro.
+  }
+}
+
+function storeTokens(pair: TokenPair): void {
+  access = { token: pair.accessToken, expiresAt: Date.now() + (pair.expiresIn - 30) * 1000 }
+  refreshToken = pair.refreshToken
+  storeSecret(pair.refreshToken)
+}
+
+function clearLocal(): void {
+  access = null
+  refreshToken = null
+  storeSecret('')
+  Storage.removeItemSync(NEW_ACCOUNT_KEY)
+  setAccount(null)
+}
+
+/** Ao abrir o app: recupera a sessão do cofre. Sem ela (outro aparelho, backup), é só entrar de novo. */
+export function initAccount(): void {
+  if (!state.account || refreshToken) return
+  try {
+    refreshToken = SecureStore.getItem(REFRESH_KEY) || null
+  } catch {
+    refreshToken = null
+  }
+  if (refreshToken) void refreshAccount()
+  else clearLocal()
+}
+
+/** Atualiza plano e e-mail em segundo plano. Sem internet, fica o que já se sabia. */
+async function refreshAccount(): Promise<void> {
+  const token = await accessToken()
+  if (!token) return
+  try {
+    const me = await request<ServerAccount>('GET', '/v1/me', { token })
+    if (!me || me.id !== state.account?.id) return
+    applyServerTerms(me)
+    setAccount(toInfo(me))
+  } catch {
+    // tenta na próxima abertura
+  }
+}
+
+/** Token de acesso válido, renovando se preciso. Null sem conta ou sem internet. */
+export async function accessToken(): Promise<string | null> {
+  if (!refreshToken) return null
+  if (access && access.expiresAt > Date.now()) return access.token
+  // O token de renovação é de uso único: dois pedidos ao mesmo tempo derrubariam a sessão.
+  refreshing ??= renew().finally(() => (refreshing = null))
+  return refreshing
+}
+
+async function renew(): Promise<string | null> {
+  const current = refreshToken
+  if (!current) return null
+  try {
+    const pair = await request<TokenPair>('POST', '/v1/auth/refresh', { body: { refreshToken: current, device: device() } })
+    if (refreshToken !== current) return null // saiu da conta enquanto esperava
+    storeTokens(pair)
+    return pair.accessToken
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401 && refreshToken === current) clearLocal()
+    return null
+  }
+}
+
+// ---------- Entrar ----------
+
+/**
+ * Entrar com Google ou Apple. Falta ligar os SDKs dos provedores, que dependem das
+ * credenciais: o token deles vai para `/v1/auth/google` ou `/v1/auth/apple`, com
+ * `device()`, e a resposta para `openSession`. Daí em diante (termos, perfil,
+ * compartilhamento) já está pronto.
+ */
+export async function signIn(_provider: SignInProvider): Promise<SignInResult> {
+  return { ok: false, reason: 'unavailable' }
+}
+
+/** A entrada que ainda não foi medida: só é contada depois do aceite dos termos. */
+let entry: { method: SignInProvider; newAccount: boolean } | null = null
+export function takeEntry(): typeof entry {
+  const e = entry
+  entry = null
+  return e
+}
+
+/** Abre a sessão com a resposta do servidor. Sem aceite, o app vai para a tela dos termos. */
+export function openSession(session: ServerSession, method: SignInProvider): void {
+  storeTokens(session)
+  entry = { method, newAccount: session.newAccount }
+  if (session.newAccount) Storage.setItemSync(NEW_ACCOUNT_KEY, session.account.id)
+  else Storage.removeItemSync(NEW_ACCOUNT_KEY)
+  applyServerTerms(session.account)
+  setAccount(toInfo(session.account))
+}
+
+// ---------- Termos, sair e excluir ----------
+
+export function acceptTerms(): void {
+  const { account } = state
+  if (!account) return
+  writeAcceptance(account.id, TERMS_VERSION, false)
+  Storage.removeItemSync(NEW_ACCOUNT_KEY)
+  setAccount(account)
+}
+
+/** Registra o aceite na conta. Vem antes de qualquer envio: sem ele, o servidor não conhece a resposta. */
+export async function syncTerms(token: string): Promise<void> {
+  const id = state.account?.id
+  if (!id || !state.termsAccepted || readAcceptances()[id]?.synced) return
+  await request('POST', '/v1/me/terms', { token, body: { version: TERMS_VERSION } })
+  writeAcceptance(id, TERMS_VERSION, true)
+}
+
+/**
+ * Não aceitou: sai da conta. Se ela nasceu nesta entrada, é apagada, porque ninguém aceitou
+ * mantê-la. Pelo navegador da Apple `newAccount` vem sempre falso, e aí a conta só fecha:
+ * na dúvida, nunca apagar uma conta que já podia existir.
+ */
+export async function declineTerms(): Promise<void> {
+  if (state.account && Storage.getItemSync(NEW_ACCOUNT_KEY) === state.account.id) {
+    try {
+      return await deleteAccount()
+    } catch {
+      // sem internet: ao menos sai
+    }
+  }
+  await signOut()
+}
+
+export async function signOut(): Promise<void> {
+  const token = refreshToken
+  clearLocal()
+  if (token) await request('POST', '/v1/auth/logout', { body: { refreshToken: token } }).catch(() => {})
+}
+
+async function requireToken(): Promise<string> {
+  const token = await accessToken()
+  if (!token) throw new ApiError(0, 'NETWORK')
+  return token
+}
+
+export async function deleteAccount(): Promise<void> {
+  await request('DELETE', '/v1/me', { token: await requireToken(), body: { confirm: 'DELETE_MY_ACCOUNT' } })
+  clearLocal()
+}
+
+/** Tudo o que o servidor tem sobre a pessoa, em JSON. */
+export async function exportAccountData(): Promise<string> {
+  return JSON.stringify(await request('GET', '/v1/me/export', { token: await requireToken() }), null, 2)
+}

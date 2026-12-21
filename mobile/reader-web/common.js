@@ -74,9 +74,9 @@ function concat(parts) {
 // ---------- Temas de leitura (mesmos valores do app) ----------
 
 export const THEMES = {
-  light: { bg: '#FBF8F2', fg: '#1B1A18', link: '#8E3F1A', mark: 'rgba(247, 213, 138, 0.75)', dark: false },
-  sepia: { bg: '#F4ECD8', fg: '#3E3224', link: '#8E3F1A', mark: 'rgba(224, 168, 92, 0.55)', dark: false },
-  dark: { bg: '#161513', fg: '#E8E2D6', link: '#E7A27F', mark: 'rgba(200, 150, 60, 0.55)', dark: true },
+  light: { bg: '#F6EEE3', fg: '#161513', link: '#B04A10', mark: 'rgba(249, 217, 138, 0.85)', dark: false },
+  sepia: { bg: '#EFDFC4', fg: '#3E2A1C', link: '#B04A10', mark: 'rgba(226, 90, 16, 0.28)', dark: false },
+  dark: { bg: '#14221B', fg: '#F6EEE3', link: '#F2A06B', mark: 'rgba(107, 84, 20, 0.85)', dark: true },
   contrast: { bg: '#000000', fg: '#FFE14D', link: '#9AD7FF', mark: 'rgba(255, 255, 255, 0.35)', dark: true },
 }
 
@@ -201,3 +201,23 @@ export function clearMark() {
   parent.normalize()
 }
 on('clearMark', clearMark)
+
+// ---------- Teclado (tablet com teclado, Chromebook, iPad) ----------
+
+/** Setas, Page Up/Down e espaço viram a página — como no desktop. */
+export function keyNav(doc, next, prev) {
+  doc.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
+    const k = e.key
+    if (k === 'ArrowRight' || k === 'PageDown' || (k === ' ' && !e.shiftKey)) next()
+    else if (k === 'ArrowLeft' || k === 'PageUp' || (k === ' ' && e.shiftKey)) prev()
+    else return
+    e.preventDefault()
+    post({ type: 'tap' })
+  })
+}
+
+/** Janela larga e deitada (≥ 840 de largura): cabe uma página dupla, como num livro aberto. */
+export function wideSpread() {
+  return window.innerWidth >= 840 && window.innerWidth > window.innerHeight
+}

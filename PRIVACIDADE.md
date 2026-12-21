@@ -9,7 +9,8 @@ O Pinha Book é um leitor de livros feito pelo Studio Araucaria. Esta política 
 - **Sem conta, não enviamos dados de leitura nem de uso.** Eles ficam no seu aparelho.
 - **Com conta e termos aceitos, o compartilhamento já vem ligado:** livros que você lê, hábitos de leitura e uso do app vão para o servidor do Pinha Book.
 - **Você desliga quando quiser** em Ajustes › Privacidade, por grupo, sem perder nenhum recurso.
-- **Quando você consulta uma palavra ou busca um livro de papel,** só esse texto vai para os serviços listados abaixo.
+- **Quando você consulta uma palavra,** só essa palavra ou frase vai para os serviços de dicionário e tradução listados abaixo.
+- **Quando você busca um livro de papel,** só o que você digitou ou o ISBN vai para o Open Library, sem dados da sua conta.
 
 ## O que fica no seu aparelho
 
@@ -23,7 +24,7 @@ O Pinha Book é um leitor de livros feito pelo Studio Araucaria. Esta política 
 
 **Conta.** Do Google ou da Apple recebemos um identificador e, se o provedor informar, o seu e-mail, que fica cifrado. Não guardamos o seu nome. Registramos também os aparelhos conectados (plataforma e versão do app).
 
-**Livros.** Título, autor, número de páginas, se é digital ou de papel, situação, andamento e minutos lidos. Um PDF só entra aqui se tiver autor e pelo menos 49 páginas, para deixar de fora documentos pessoais. Não enviamos o arquivo nem o nome dele. Quando o PDF não informa o título, ele pode vir do nome do arquivo.
+**Livros.** Título, autor, número de páginas, se é digital ou de papel, situação, andamento e minutos lidos. Um PDF, texto ou CBZ só entra aqui se tiver autor e pelo menos 49 páginas, para deixar de fora documentos pessoais. Não enviamos o arquivo nem o nome dele. O título pode vir do nome do arquivo.
 
 **Hábitos de leitura.** Minutos e dias lidos nos últimos 30 dias, média por dia, sequência, meta diária e quantidade de livros na biblioteca, em leitura e concluídos.
 
@@ -50,7 +51,7 @@ Em Ajustes › Privacidade você pode:
 
 - ligar ou desligar livros, hábitos e uso do app, separadamente;
 - baixar tudo o que o servidor tem sobre você;
-- apagar o que este computador já enviou.
+- apagar o que este aparelho já enviou.
 
 Em Ajustes › Conta você pode excluir a conta, o que apaga os dados dela no servidor. Fica só o registro de que o pedido foi atendido e, se houve compra, o da cobrança, pelo prazo legal.
 
@@ -63,11 +64,18 @@ Para mostrar significado, pronúncia e tradução, com ou sem conta, o app envia
 - [Free Dictionary API](https://dictionaryapi.dev): definição, fonética e áudio da pronúncia;
 - [MyMemory](https://mymemory.translated.net): tradução para o idioma escolhido em Ajustes.
 
-Como em qualquer acesso à internet, esses serviços recebem o endereço IP do seu computador e seguem as próprias políticas. As respostas ficam guardadas no aparelho para não repetir consultas. A pronúncia alternativa usa as vozes instaladas no Windows, sem enviar nada.
+Como em qualquer acesso à internet, esses serviços recebem o endereço IP do seu aparelho e seguem as próprias políticas. As respostas ficam guardadas no aparelho para não repetir consultas. A pronúncia alternativa usa as vozes instaladas no aparelho, sem enviar nada.
 
 ## Busca de livros de papel
 
-Quando você usa a busca para cadastrar um livro de papel, o app envia o texto que você digitou ou o ISBN para o [Open Library](https://openlibrary.org), do Internet Archive, e baixa de lá as capas. Isso só acontece se você usar a busca, com ou sem conta, e nenhum dado da sua conta vai junto. O serviço recebe o endereço IP do seu computador e segue a própria política. A capa escolhida fica guardada no aparelho.
+Quando você usa a busca para cadastrar um livro de papel, o app envia direto do seu aparelho para o [Open Library](https://openlibrary.org), do Internet Archive:
+
+- o texto que você digitou ou o ISBN do livro;
+- o idioma do app, para achar a edição certa.
+
+As capas e os dados do livro escolhido vêm do mesmo serviço. Como em qualquer acesso à internet, ele recebe o endereço IP do seu aparelho e segue a própria política. Nenhum dado da sua conta vai junto, e nada é enviado se você não usar a busca.
+
+A câmera serve para ler o código de barras e fotografar a capa. As imagens do código de barras não são guardadas, e as fotos de capa ficam no seu aparelho.
 
 ## Crianças
 
@@ -90,7 +98,8 @@ Pinha Book is a book reader made by Studio Araucaria. This policy explains which
 - **Without an account, we do not send reading or usage data.** It stays on your device.
 - **With an account and accepted terms, sharing is already on:** the books you read, your reading habits and app usage go to the Pinha Book server.
 - **You can turn it off anytime** in Settings › Privacy, group by group, without losing any feature.
-- **When you look up a word or search for a paper book,** only that text goes to the services listed below.
+- **When you look up a word,** only that word or phrase goes to the dictionary and translation services listed below.
+- **When you search for a paper book,** only what you typed or the ISBN goes to Open Library, with no data from your account.
 
 ## What stays on your device
 
@@ -104,7 +113,7 @@ Pinha Book is a book reader made by Studio Araucaria. This policy explains which
 
 **Account.** From Google or Apple we receive an identifier and, if the provider shares it, your email, which is stored encrypted. We do not store your name. We also record connected devices (platform and app version).
 
-**Books.** Title, author, page count, whether it is digital or paper, status, progress and minutes read. A PDF is only included if it has an author and at least 49 pages, to leave personal documents out. We do not send the file or its name. When a PDF has no title of its own, the title may come from the file name.
+**Books.** Title, author, page count, whether it is digital or paper, status, progress and minutes read. A PDF, text file or CBZ is only included if it has an author and at least 49 pages, to leave personal documents out. We do not send the file or its name. The title may come from the file name.
 
 **Reading habits.** Minutes and days read in the last 30 days, daily average, streak, daily goal and number of books in the library, in progress and finished.
 
@@ -131,7 +140,7 @@ In Settings › Privacy you can:
 
 - turn books, habits and app usage on or off separately;
 - download everything the server has about you;
-- delete what this computer has already sent.
+- delete what this device has already sent.
 
 In Settings › Account you can delete your account, which deletes its data on the server. Only the record that the request was fulfilled remains and, if there was a purchase, the billing record, for as long as the law requires.
 
@@ -144,11 +153,18 @@ To show meaning, pronunciation and translation, with or without an account, the 
 - [Free Dictionary API](https://dictionaryapi.dev): definition, phonetics and pronunciation audio;
 - [MyMemory](https://mymemory.translated.net): translation into the language chosen in Settings.
 
-As with any internet request, these services receive your computer's IP address and follow their own policies. Answers are kept on the device so lookups are not repeated. The fallback pronunciation uses the voices installed in Windows and sends nothing.
+As with any internet request, these services receive your device's IP address and follow their own policies. Answers are kept on the device so lookups are not repeated. The fallback pronunciation uses the voices installed on the device and sends nothing.
 
 ## Paper book search
 
-When you use the search to add a paper book, the app sends the text you typed or the ISBN to [Open Library](https://openlibrary.org), from the Internet Archive, and downloads covers from there. This only happens if you use the search, with or without an account, and no account data goes with it. The service receives your computer's IP address and follows its own policy. The cover you choose is kept on the device.
+When you use the search to add a paper book, the app sends the following straight from your device to [Open Library](https://openlibrary.org), run by the Internet Archive:
+
+- the text you typed or the book's ISBN;
+- the app language, to find the right edition.
+
+Covers and details of the book you choose come from the same service. As with any internet request, it receives your device's IP address and follows its own policy. No account data goes with it, and nothing is sent if you do not use the search.
+
+The camera is used to read the barcode and photograph the cover. Barcode images are not stored, and cover photos stay on your device.
 
 ## Children
 
@@ -171,7 +187,8 @@ Pinha Book es un lector de libros hecho por Studio Araucaria. Esta política exp
 - **Sin cuenta, no enviamos datos de lectura ni de uso.** Se quedan en tu dispositivo.
 - **Con cuenta y términos aceptados, compartir ya viene activado:** los libros que lees, tus hábitos de lectura y el uso de la app van al servidor de Pinha Book.
 - **Puedes desactivarlo cuando quieras** en Ajustes › Privacidad, por grupo, sin perder ninguna función.
-- **Cuando consultas una palabra o buscas un libro en papel,** solo ese texto va a los servicios indicados abajo.
+- **Cuando consultas una palabra,** solo esa palabra o frase va a los servicios de diccionario y traducción indicados abajo.
+- **Cuando buscas un libro en papel,** solo lo que escribiste o el ISBN va a Open Library, sin datos de tu cuenta.
 
 ## Lo que se queda en tu dispositivo
 
@@ -185,7 +202,7 @@ Pinha Book es un lector de libros hecho por Studio Araucaria. Esta política exp
 
 **Cuenta.** De Google o Apple recibimos un identificador y, si el proveedor lo informa, tu correo, que se guarda cifrado. No guardamos tu nombre. También registramos los dispositivos conectados (plataforma y versión de la app).
 
-**Libros.** Título, autor, número de páginas, si es digital o en papel, estado, avance y minutos leídos. Un PDF solo entra aquí si tiene autor y al menos 49 páginas, para dejar fuera documentos personales. No enviamos el archivo ni su nombre. Cuando el PDF no trae título propio, este puede venir del nombre del archivo.
+**Libros.** Título, autor, número de páginas, si es digital o en papel, estado, avance y minutos leídos. Un PDF, texto o CBZ solo entra aquí si tiene autor y al menos 49 páginas, para dejar fuera documentos personales. No enviamos el archivo ni su nombre. El título puede venir del nombre del archivo.
 
 **Hábitos de lectura.** Minutos y días leídos en los últimos 30 días, promedio por día, racha, meta diaria y cantidad de libros en la biblioteca, en lectura y terminados.
 
@@ -212,7 +229,7 @@ En Ajustes › Privacidad puedes:
 
 - activar o desactivar libros, hábitos y uso de la app por separado;
 - descargar todo lo que el servidor tiene sobre ti;
-- borrar lo que esta computadora ya envió.
+- borrar lo que este dispositivo ya envió.
 
 En Ajustes › Cuenta puedes eliminar la cuenta, lo que borra sus datos en el servidor. Queda solo el registro de que la solicitud se atendió y, si hubo una compra, el del cobro, por el plazo legal.
 
@@ -225,11 +242,18 @@ Para mostrar significado, pronunciación y traducción, con o sin cuenta, la app
 - [Free Dictionary API](https://dictionaryapi.dev): definición, fonética y audio de pronunciación;
 - [MyMemory](https://mymemory.translated.net): traducción al idioma elegido en Ajustes.
 
-Como en cualquier acceso a internet, estos servicios reciben la dirección IP de tu computadora y siguen sus propias políticas. Las respuestas se guardan en el dispositivo para no repetir consultas. La pronunciación alternativa usa las voces instaladas en Windows y no envía nada.
+Como en cualquier acceso a internet, estos servicios reciben la dirección IP de tu dispositivo y siguen sus propias políticas. Las respuestas se guardan en el dispositivo para no repetir consultas. La pronunciación alternativa usa las voces instaladas en el dispositivo y no envía nada.
 
 ## Búsqueda de libros en papel
 
-Cuando usas la búsqueda para agregar un libro en papel, la app envía el texto que escribiste o el ISBN a [Open Library](https://openlibrary.org), de Internet Archive, y descarga de allí las portadas. Esto solo ocurre si usas la búsqueda, con o sin cuenta, y ningún dato de tu cuenta va con ella. El servicio recibe la dirección IP de tu computadora y sigue su propia política. La portada elegida se guarda en el dispositivo.
+Cuando usas la búsqueda para agregar un libro en papel, la app envía directamente desde tu dispositivo a [Open Library](https://openlibrary.org), de Internet Archive:
+
+- el texto que escribiste o el ISBN del libro;
+- el idioma de la app, para encontrar la edición correcta.
+
+Las portadas y los datos del libro elegido vienen del mismo servicio. Como en cualquier acceso a internet, este recibe la dirección IP de tu dispositivo y sigue su propia política. Ningún dato de tu cuenta va incluido, y no se envía nada si no usas la búsqueda.
+
+La cámara sirve para leer el código de barras y fotografiar la portada. Las imágenes del código de barras no se guardan, y las fotos de portada se quedan en tu dispositivo.
 
 ## Niños
 

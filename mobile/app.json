@@ -16,12 +16,14 @@
           "es"
         ],
         "CFBundleDevelopmentRegion": "pt-BR"
-      }
+      },
+      "requireFullScreen": false
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#FBF8F2",
-        "foregroundImage": "./assets/android-icon-foreground.png"
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png",
+        "backgroundColor": "#B8C9AC"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.studioaraucaria.pinhabook"
@@ -35,7 +37,72 @@
       "expo-font",
       "expo-localization",
       "expo-sqlite",
-      "expo-asset"
+      "expo-asset",
+      "expo-audio",
+      [
+        "expo-notifications",
+        {
+          "sounds": [
+            "./assets/sounds/reading_start.wav",
+            "./assets/sounds/rest_start.wav",
+            "./assets/sounds/session_done.wav"
+          ]
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O Pinha Book usa a foto que você escolher só como capa do seu livro de papel. Ela fica guardada no aparelho.",
+          "cameraPermission": "O Pinha Book usa a câmera para ler o código de barras e fotografar a capa do seu livro de papel. A foto fica guardada no aparelho.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "O Pinha Book usa a câmera para ler o código de barras e fotografar a capa do seu livro de papel. A foto fica guardada no aparelho.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "./plugins/with-foldable-config",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#F6EEE3",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#14221B"
+          }
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.com.studioaraucaria.pinhabook",
+          "widgets": [
+            {
+              "name": "ReadingLockScreen",
+              "displayName": "Leitura em andamento",
+              "description": "O tempo da sua leitura e o livro, na tela de bloqueio.",
+              "ios": {
+                "supportedFamilies": [
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ],
+                "initialLayout": "./modules/reading-live/src/widgets/ReadingLockScreenWidget.tsx"
+              },
+              "android": null
+            }
+          ]
+        }
+      ],
+      "expo-secure-store",
+      "expo-sharing"
     ],
     "scheme": "pinhabook",
     "experiments": {

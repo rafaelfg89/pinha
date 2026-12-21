@@ -12,7 +12,7 @@ import { useTheme } from '@/theme/useTheme'
 export function StateView({ pose, title, text, children, size = 210 }: {
   pose: MascotPose
   title: string
-  text: string
+  text?: string
   children?: ReactNode
   size?: number
 }) {
@@ -23,7 +23,7 @@ export function StateView({ pose, title, text, children, size = 210 }: {
       <Text accessibilityRole="header" style={[type.title, styles.center, { color: c.textPrimary }]}>
         {title}
       </Text>
-      <Text style={[type.body, styles.center, { color: c.textSecondary }]}>{text}</Text>
+      {text ? <Text style={[type.body, styles.center, { color: c.textSecondary }]}>{text}</Text> : null}
       {children ? <View style={styles.actions}>{children}</View> : null}
     </View>
   )

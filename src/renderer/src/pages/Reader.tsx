@@ -1,33 +1,39 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  BookOpen,
   Bookmark,
   BookmarkCheck,
   ChevronLeft,
   ChevronRight,
-  FolderPlus,
-  Headphones,
+  CircleStop,
   List,
   Moon,
-  PanelLeft,
   RotateCcw,
   Search,
   Sun,
+  Volume2,
   X,
   ZoomIn,
-  ZoomOut,
-  CircleStop
+  ZoomOut
 } from 'lucide-react'
 import type { Bookmark as BookmarkT, Doc } from '@shared/types'
 import { useApp } from '../app-context'
-import { BookCover } from '../components/BookCover'
+import { PrimaryButton } from '../components/PrimaryButton'
 import { DictionaryPopover, PhrasePopover, type Anchor } from '../components/DictionaryPopover'
 import { closePdf, flatOutline, loadViewer, openPdf, type OutlineEntry, type PDFDocumentProxy } from '../lib/pdf'
 import { invalidate, useQuery } from '../lib/store'
 import { relativeTime } from '../lib/format'
 import { speak, stopSpeaking } from '../lib/speech'
 import { useImport } from '../lib/useImport'
+import { useDialog } from '../components/Dialog'
+import { ipcErrorMessage } from '../lib/format'
 import { useI18n } from '../i18n'
+import emptyArt from '../assets/illustrations/reader-under-araucaria.webp'
+import openingArt from '../assets/illustrations/person-opening-book.webp'
+import lanternArt from '../assets/illustrations/person-lantern.webp'
+import ribbonArt from '../assets/illustrations/person-ribbon.webp'
+
+/** Por que o livro não abriu: cada caso tem a sua tela (Figma › DK6 e DK7). */
+type ReaderError = { kind: 'missing' } | { kind: 'notInLibrary' } | { kind: 'openFailed' }
 
 type Pop =
   | { kind: 'word'; word: string; sentence: string | null; page: number; anchor: Anchor }
@@ -76,6 +82,7 @@ function guessLang(text: string): string {
 export function Reader({ docId, page: initialPage, docs }: { docId?: string; page?: number; docs?: Doc[] }): React.ReactNode {
   const { toast, openBook, go } = useApp()
   const { importFiles } = useImport()
+  const dialog = useDialog()
   const { t } = useI18n()
   const { data: settings } = useQuery('settings', () => window.folio.settings.get())
 
@@ -90,14 +97,17 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
   const activity = useRef({ last: Date.now(), seconds: 0, pages: 0, seen: new Set<number>() })
 
   const [doc, setDoc] = useState<Doc | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ReaderError | null>(null)
+  // Cada "Tentar de novo" abre o PDF outra vez.
+  const [attempt, setAttempt] = useState(0)
   const [loading, setLoading] = useState(true)
   const [numPages, setNumPages] = useState(0)
   const [pageNum, setPageNum] = useState(1)
   const [pageDraft, setPageDraft] = useState('1')
   const [scale, setScale] = useState(1)
   const [outline, setOutline] = useState<OutlineEntry[]>([])
-  const [sideOpen, setSideOpen] = useState(true)
+  // Painel lateral fechado por padrão: a página fica no centro, como no Figma (DK2).
+  const [sideOpen, setSideOpen] = useState(false)
   const [sideTab, setSideTab] = useState<'outline' | 'bookmarks'>('outline')
   const [bookmarks, setBookmarks] = useState<BookmarkT[]>([])
   const [findOpen, setFindOpen] = useState(false)
@@ -141,20 +151,23 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
       return
     }
     let cancelled = false
+    let cueTimer: ReturnType<typeof setTimeout> | null = null
     restoredRef.current = false
     setLoading(true)
     setError(null)
     ;(async () => {
       const d = await window.folio.library.get(docId)
       if (cancelled) return
-      if (!d) return setError(t('reader.error.notInLibrary'))
+      if (!d) return setError({ kind: 'notInLibrary' })
       setDoc(d)
-      if (d.missing) return setError('missing')
+      if (d.missing) return setError({ kind: 'missing' })
       let pdf: PDFDocumentProxy
       try {
         pdf = await openPdf(await window.folio.library.readFile(docId))
       } catch (e) {
-        if (!cancelled) setError(t('reader.error.openFailed', { message: (e as Error).message }))
+        // O motivo técnico vai para o log; na tela, só o que a pessoa pode fazer.
+        console.error('[leitor] o PDF não abriu', e)
+        if (!cancelled) setError({ kind: 'openFailed' })
         return
       }
       if (cancelled) return void closePdf(pdf)
@@ -177,6 +190,23 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
       linkService.setViewer(viewer)
       viewerRef.current = viewer
       busRef.current = eventBus
+
+      // Dica do duplo clique, uma vez na vida: só quando há uma página com texto na tela, e depois do
+      // aviso de "Retomado", para não competir com ele.
+      const offerWordCue = (): void => {
+        if (cueTimer || cancelled) return
+        const page = viewer.getPageView(viewer.currentPageNumber - 1)?.div as HTMLElement | undefined
+        if ((page?.querySelector('.textLayer')?.textContent?.length ?? 0) < 200) return
+        cueTimer = setTimeout(
+          () =>
+            void window.folio.dictionary.claimWordCue().then((first) => {
+              if (first && !cancelled) toast({ message: t('reader.wordCue'), duration: 9000 })
+            }),
+          (d.position?.page ?? 1) > 1 && !initialPage ? 9500 : 1500
+        )
+      }
+      eventBus.on('textlayerrendered', offerWordCue)
+      eventBus.on('pagechanging', offerWordCue)
 
       eventBus.on('pagesinit', () => {
         const pos = d.position
@@ -260,6 +290,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
     window.addEventListener('beforeunload', onUnload)
     return () => {
       cancelled = true
+      if (cueTimer) clearTimeout(cueTimer)
       window.removeEventListener('beforeunload', onUnload)
       flushSave()
       flushStats()
@@ -274,7 +305,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
       pdfRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docId])
+  }, [docId, attempt])
 
   // ---------- Tempo de leitura ----------
   useEffect(() => {
@@ -458,24 +489,21 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
     return (
       <div className="screen">
         <div className="card empty" style={{ flex: 1 }}>
-          <BookOpen size={36} color="var(--accent-ink)" />
-          <h1 className="t-display-l" style={{ margin: 0, color: 'var(--text-primary)' }}>
-            {t('reader.empty.title')}
-          </h1>
+          <img className="art" src={emptyArt} alt="" width={240} height={240} />
+          <h1 className="t-h1">{t('reader.empty.title')}</h1>
           {fallbackDoc ? (
             <>
-              <p className="t-body-m">{t('reader.empty.lastBook', { title: fallbackDoc.title })}</p>
-              <button className="btn btn-primary" onClick={() => openBook(fallbackDoc.id)}>
-                <BookOpen />{' '}
+              <p className="t-body">{t('reader.empty.lastBook', { title: fallbackDoc.title })}</p>
+              <PrimaryButton wide onClick={() => openBook(fallbackDoc.id)}>
                 {fallbackDoc.position
                   ? t('reader.empty.continueFrom', { page: fallbackDoc.position.page })
                   : t('reader.empty.continue')}
-              </button>
+              </PrimaryButton>
             </>
           ) : (
-            <button className="btn btn-primary" onClick={() => void importFiles()}>
-              <FolderPlus /> {t('reader.empty.openPdf')}
-            </button>
+            <PrimaryButton wide onClick={() => void importFiles()}>
+              {t('reader.empty.openPdf')}
+            </PrimaryButton>
           )}
         </div>
       </div>
@@ -483,39 +511,29 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
   }
 
   const pct = numPages ? Math.round((pageNum / numPages) * 100) : 0
+  const chapter = currentOutline >= 0 ? outline[currentOutline].title : null
 
   return (
     <div className="reader">
       <div className="reader-toolbar">
-        <button
-          className={`icon-btn ${sideOpen ? 'active' : ''}`}
-          aria-label={t('reader.toolbar.sidePanel')}
-          aria-pressed={sideOpen}
-          onClick={() => setSideOpen((v) => !v)}
-        >
-          <PanelLeft />
-        </button>
-        <button className="icon-btn" aria-label={t('reader.toolbar.back')} onClick={() => go({ name: 'library' })}>
-          <ChevronLeft />
-        </button>
         <div className="reader-title">
-          <div className="t-heading-s">{doc?.title ?? '…'}</div>
-          <div className="t-body-s c-secondary">{doc?.author ?? ' '}</div>
+          <h1 className="t-h2">{doc?.title ?? '…'}</h1>
+          <p className="t-caption c-secondary">{[doc?.author, chapter].filter(Boolean).join(' · ') || '\u00a0'}</p>
         </div>
         <div className="spacer" />
-        <div className="pill">
-          <button className="icon-btn" aria-label={t('reader.toolbar.zoomOut')} onClick={() => zoom(-1)}>
+        <div className="toolbar-group" role="group" aria-label={t('reader.toolbar.zoomGroup')}>
+          <button className="icon-btn" aria-label={t('reader.toolbar.zoomOut')} title={t('reader.toolbar.zoomOut')} onClick={() => zoom(-1)}>
             <ZoomOut />
           </button>
           <button
-            className="t-label-m"
-            style={{ minWidth: 44 }}
+            className="zoom-label"
             title={t('reader.toolbar.fitWidth')}
+            aria-label={`${Math.round(scale * 100)}% · ${t('reader.toolbar.fitWidth')}`}
             onClick={() => viewerRef.current && (viewerRef.current.currentScaleValue = 'page-width')}
           >
             {Math.round(scale * 100)}%
           </button>
-          <button className="icon-btn" aria-label={t('reader.toolbar.zoomIn')} onClick={() => zoom(1)}>
+          <button className="icon-btn" aria-label={t('reader.toolbar.zoomIn')} title={t('reader.toolbar.zoomIn')} onClick={() => zoom(1)}>
             <ZoomIn />
           </button>
         </div>
@@ -530,12 +548,13 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
             }}
             onBlur={() => setPageDraft(String(pageNum))}
           />
-          <span className="c-tertiary">/ {numPages || '…'}</span>
+          <span className="c-secondary">/ {numPages || '…'}</span>
         </label>
-        <div className="spacer" />
+        <div className="vdiv" />
         <button
           className={`icon-btn ${findOpen ? 'active' : ''}`}
           aria-label={t('reader.toolbar.search')}
+          title={t('reader.toolbar.search')}
           onClick={() => {
             setFindOpen(true)
             setTimeout(() => findInput.current?.select(), 0)
@@ -544,30 +563,35 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
           <Search />
         </button>
         <button
-          className={`icon-btn ${sideOpen && sideTab === 'outline' ? 'active' : ''}`}
-          aria-label={t('reader.contents')}
-          onClick={() => {
-            setSideOpen(true)
-            setSideTab('outline')
-          }}
+          className={`icon-btn ${sideOpen ? 'active' : ''}`}
+          aria-label={t('reader.toolbar.sidePanel')}
+          title={t('reader.toolbar.sidePanel')}
+          aria-pressed={sideOpen}
+          onClick={() => setSideOpen((v) => !v)}
         >
           <List />
         </button>
-        <button className="icon-btn" aria-label={darkNow ? t('reader.toolbar.lightTheme') : t('reader.toolbar.darkTheme')} onClick={() => void toggleTheme()}>
+        <button
+          className="icon-btn"
+          aria-label={darkNow ? t('reader.toolbar.lightTheme') : t('reader.toolbar.darkTheme')}
+          title={darkNow ? t('reader.toolbar.lightTheme') : t('reader.toolbar.darkTheme')}
+          onClick={() => void toggleTheme()}
+        >
           {darkNow ? <Sun /> : <Moon />}
         </button>
-        <div className="vdiv" />
         <button
           className={`icon-btn ${speaking ? 'active' : ''}`}
           aria-label={speaking ? t('reader.toolbar.stopReading') : t('reader.toolbar.listenPage')}
           title={speaking ? t('reader.toolbar.stop') : t('reader.toolbar.listenPageHint')}
+          aria-pressed={speaking}
           onClick={() => void toggleSpeak()}
         >
-          {speaking ? <CircleStop /> : <Headphones />}
+          {speaking ? <CircleStop /> : <Volume2 />}
         </button>
         <button
           className={`icon-btn ${isBookmarked ? 'active' : ''}`}
           aria-label={isBookmarked ? t('reader.toolbar.unbookmark') : t('reader.toolbar.bookmark')}
+          title={isBookmarked ? t('reader.toolbar.unbookmark') : t('reader.toolbar.bookmark')}
           aria-pressed={isBookmarked}
           onClick={() => void toggleBookmark()}
         >
@@ -575,13 +599,13 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
         </button>
       </div>
 
-      <div className="reader-content" style={{ gridTemplateColumns: sideOpen ? '272px 1fr' : '0 1fr' }}>
-        <aside className="reader-side" style={{ display: sideOpen ? undefined : 'none' }}>
-          <div className="segmented sm" style={{ alignSelf: 'stretch', justifyContent: 'stretch' }}>
-            <button style={{ flex: 1, justifyContent: 'center' }} className={sideTab === 'outline' ? 'on' : ''} onClick={() => setSideTab('outline')}>
+      <div className="reader-content" style={{ gridTemplateColumns: sideOpen ? '272px minmax(0, 1fr)' : 'minmax(0, 1fr)', columnGap: sideOpen ? 16 : 0 }}>
+        <aside className="reader-side" style={{ display: sideOpen ? undefined : 'none' }} aria-label={t('reader.contents')}>
+          <div className="segmented sm" role="group" aria-label={t('reader.contents')}>
+            <button className={sideTab === 'outline' ? 'on' : ''} aria-pressed={sideTab === 'outline'} onClick={() => setSideTab('outline')}>
               {t('reader.contents')}
             </button>
-            <button style={{ flex: 1, justifyContent: 'center' }} className={sideTab === 'bookmarks' ? 'on' : ''} onClick={() => setSideTab('bookmarks')}>
+            <button className={sideTab === 'bookmarks' ? 'on' : ''} aria-pressed={sideTab === 'bookmarks'} onClick={() => setSideTab('bookmarks')}>
               {t('reader.side.bookmarks', { n: bookmarks.length })}
             </button>
           </div>
@@ -593,6 +617,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
                     key={i}
                     className={`outline-item ${i === currentOutline ? 'current' : o.page != null && o.page < pageNum ? 'done' : ''}`}
                     style={{ paddingLeft: 12 + o.depth * 14 }}
+                    aria-current={i === currentOutline ? 'location' : undefined}
                     onClick={() => o.page && goToPage(o.page)}
                     disabled={!o.page}
                   >
@@ -604,7 +629,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
                   </button>
                 ))
               ) : (
-                <p className="t-body-s c-secondary" style={{ padding: '0 6px' }}>
+                <p className="t-caption c-secondary" style={{ padding: '0 6px' }}>
                   {t('reader.side.noOutline')}
                 </p>
               ))}
@@ -614,32 +639,23 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
                   .sort((a, b) => a.page - b.page)
                   .map((b) => (
                     <button key={b.id} className={`outline-item ${b.page === pageNum ? 'current' : ''}`} onClick={() => goToPage(b.page)}>
-                      <Bookmark size={14} />
+                      <Bookmark size={16} aria-hidden />
                       <span className="label">{t('reader.side.bookmarkPage', { page: b.page })}</span>
                       <span className="pg">{relativeTime(b.createdAt)}</span>
                     </button>
                   ))
               ) : (
-                <p className="t-body-s c-secondary" style={{ padding: '0 6px' }}>
+                <p className="t-caption c-secondary" style={{ padding: '0 6px' }}>
                   {t('reader.side.noBookmarks')}
                 </p>
               ))}
           </div>
-          <div className="spacer" />
-          {doc && (
-            <div className="quote" style={{ flexDirection: 'column', gap: 6 }}>
-              <span className="t-body-s c-secondary">
-                {doc.position ? t('reader.side.positionSaved', { page: pageNum }) : t('reader.side.positionAuto')}
-              </span>
-              <span className="t-body-s c-tertiary">{t('reader.side.tip')}</span>
-            </div>
-          )}
         </aside>
 
         <div className="reader-canvas">
           {findOpen && (
-            <div className="findbar">
-              <Search size={16} color="var(--text-tertiary)" />
+            <div className="findbar" role="search">
+              <Search size={18} aria-hidden />
               <input
                 ref={findInput}
                 placeholder={t('reader.find.placeholder')}
@@ -654,7 +670,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
                   if (e.key === 'Escape') closeFind()
                 }}
               />
-              <span className="t-body-s c-tertiary" style={{ minWidth: 56, textAlign: 'right' }}>
+              <span className="t-caption c-secondary" style={{ minWidth: 56, textAlign: 'right' }} aria-live="polite">
                 {findQuery && findCount ? `${findCount.current}/${findCount.total}` : ''}
               </span>
               <button className="icon-btn sm" aria-label={t('reader.find.prev')} onClick={() => dispatchFind('again', true)}>
@@ -668,43 +684,66 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
               </button>
             </div>
           )}
-          <div ref={containerRef} className="viewer-container" tabIndex={0} onMouseUp={onMouseUp}>
+          <div ref={containerRef} className="viewer-container" tabIndex={0} onMouseUp={onMouseUp} aria-label={doc?.title}>
             <div ref={viewerElRef} className="pdfViewer" />
           </div>
           {(loading || error) && (
             <div className="reader-loading">
-              {error === 'missing' && doc ? (
-                <div className="card empty">
-                  <BookCover doc={doc} width={110} />
-                  <p className="t-heading-m" style={{ color: 'var(--text-primary)', margin: 0 }}>
-                    {t('reader.missing.title')}
-                  </p>
-                  <p className="t-body-s" style={{ margin: 0, maxWidth: 380 }}>
-                    {doc.filePath}
-                    <br />
-                    {t('reader.missing.desc')}
-                  </p>
-                  <button
-                    className="btn btn-primary"
-                    onClick={async () => {
-                      try {
-                        const d = await window.folio.library.relocate(doc.id)
-                        if (d) {
-                          invalidate('docs')
-                          openBook(d.id)
-                        }
-                      } catch (e) {
-                        toast({ message: (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') })
+              {error?.kind === 'missing' && doc ? (
+                <ReaderState
+                  art={lanternArt}
+                  title={t('reader.missing.title')}
+                  path={doc.filePath}
+                  body={t('reader.missing.desc')}
+                  action={t('reader.missing.locate')}
+                  arrow
+                  onAction={async () => {
+                    try {
+                      const d = await window.folio.library.relocate(doc.id)
+                      if (d) {
+                        invalidate('docs')
+                        openBook(d.id)
                       }
-                    }}
-                  >
-                    {t('reader.missing.locate')}
-                  </button>
-                </div>
-              ) : error ? (
-                <p className="t-body-m">{error}</p>
+                    } catch (e) {
+                      await dialog.info({ title: t('relocate.failedTitle'), message: ipcErrorMessage(e) })
+                    }
+                  }}
+                  onBack={() => go({ name: 'library' })}
+                />
+              ) : error?.kind === 'notInLibrary' ? (
+                <ReaderState
+                  art={lanternArt}
+                  title={t('reader.error.notInLibrary')}
+                  body={t('reader.notInLibrary.body')}
+                  onBack={() => go({ name: 'library' })}
+                />
+              ) : error?.kind === 'openFailed' ? (
+                <ReaderState
+                  art={ribbonArt}
+                  title={t('reader.error.title')}
+                  body={t('reader.error.body')}
+                  action={t('reader.error.retry')}
+                  onAction={() => {
+                    setError(null)
+                    setAttempt((n) => n + 1)
+                  }}
+                  onBack={() => go({ name: 'library' })}
+                />
               ) : (
-                <p className="t-body-m">{t('reader.opening')}</p>
+                <div className="state" role="status">
+                  <img className="mascot" src={openingArt} alt="" width={200} height={200} />
+                  <p className="t-hand c-ember">{t('reader.opening')}</p>
+                  {doc && (
+                    <p className="t-caption c-secondary">
+                      {(initialPage ?? doc.position?.page ?? 1) > 1
+                        ? t('reader.openingResume', { title: doc.title, page: initialPage ?? doc.position?.page ?? 1 })
+                        : doc.title}
+                    </p>
+                  )}
+                  <div className="progress indeterminate" style={{ width: 240 }} aria-hidden>
+                    <div />
+                  </div>
+                </div>
               )}
             </div>
           )}
@@ -712,12 +751,10 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
       </div>
 
       <div className="reader-bottom">
-        <button className="icon-btn" aria-label={t('reader.bottom.prev')} onClick={() => viewerRef.current?.previousPage()}>
+        <button className="icon-btn" aria-label={t('reader.bottom.prev')} title={t('reader.bottom.prev')} onClick={() => viewerRef.current?.previousPage()}>
           <ChevronLeft />
         </button>
-        <span className="t-label-m" style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {currentOutline >= 0 ? outline[currentOutline].title : doc?.title}
-        </span>
+        <div className="spacer" />
         <input
           type="range"
           className="reader-track"
@@ -725,16 +762,18 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
           max={Math.max(1, numPages)}
           value={pageNum}
           aria-label={t('reader.bottom.progress')}
+          aria-valuetext={t('reader.bottom.status', { page: pageNum, total: numPages || '…', pct })}
           style={{ '--pct': `${numPages > 1 ? ((pageNum - 1) / (numPages - 1)) * 100 : 0}%` } as React.CSSProperties}
           onChange={(e) => {
             setPageNum(Number(e.target.value))
             goToPage(Number(e.target.value))
           }}
         />
-        <span className="t-label-m c-secondary">
+        <span className="t-caption c-secondary" style={{ whiteSpace: 'nowrap' }}>
           {t('reader.bottom.status', { page: pageNum, total: numPages || '…', pct })}
         </span>
-        <button className="icon-btn" aria-label={t('reader.bottom.next')} onClick={() => viewerRef.current?.nextPage()}>
+        <div className="spacer" />
+        <button className="icon-btn" aria-label={t('reader.bottom.next')} title={t('reader.bottom.next')} onClick={() => viewerRef.current?.nextPage()}>
           <ChevronRight />
         </button>
       </div>
@@ -754,6 +793,40 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
       {pop?.kind === 'phrase' && docId && (
         <PhrasePopover text={pop.text} docId={docId} page={pop.page} anchor={pop.anchor} onClose={closePop} />
       )}
+    </div>
+  )
+}
+
+interface StateProps {
+  art: string
+  title: string
+  body: string
+  path?: string
+  action?: string
+  arrow?: boolean
+  onAction?: () => void
+  onBack: () => void
+}
+
+/** Cartão de estado do leitor (Figma › DK6 e DK7): arte, o que aconteceu e o próximo passo. */
+function ReaderState({ art, title, body, path, action, arrow = false, onAction, onBack }: StateProps): React.ReactNode {
+  const { t } = useI18n()
+  return (
+    <div className="card state-card" role="alert">
+      <img className="mascot" src={art} alt="" width={200} height={200} />
+      <h2 className="t-h2">{title}</h2>
+      {path && <p className="t-caption path">{path}</p>}
+      <p className="t-body">{body}</p>
+      <div className="actions">
+        {action && onAction && (
+          <PrimaryButton arrow={arrow} onClick={onAction}>
+            {action}
+          </PrimaryButton>
+        )}
+        <button className="btn btn-text" onClick={onBack}>
+          {t('reader.backToLibrary')}
+        </button>
+      </div>
     </div>
   )
 }

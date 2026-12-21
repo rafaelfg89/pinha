@@ -127,7 +127,13 @@ export function statsSummary(): StatsSummary {
 
   const byDay = new Map<string, DayStat>()
   const rows = db
-    .prepare('SELECT day, SUM(seconds) AS seconds, SUM(pages) AS pages FROM reading_days GROUP BY day')
+    // Digital e papel somam no mesmo dia: metas, sequência e gráfico contam os dois.
+    .prepare(
+      `SELECT day, SUM(seconds) AS seconds, SUM(pages) AS pages FROM (
+         SELECT day, seconds, pages FROM reading_days
+         UNION ALL SELECT day, seconds, pages FROM paper_reading_days
+       ) GROUP BY day`
+    )
     .all() as unknown as DayStat[]
   for (const r of rows) byDay.set(r.day, { day: r.day, seconds: Number(r.seconds), pages: Number(r.pages) })
 
@@ -177,6 +183,11 @@ export function statsSummary(): StatsSummary {
       )
       .get(yearStart) as { n: number }
   ).n
+  const paperFinished = (
+    db
+      .prepare("SELECT COUNT(*) AS n FROM paper_books WHERE status = 'done' AND deleted_at IS NULL AND finished_at >= ?")
+      .get(yearStart) as { n: number }
+  ).n
 
   const weekDays = week.map((w) => w.day)
   const perBook = db
@@ -197,7 +208,7 @@ export function statsSummary(): StatsSummary {
     bestStreak: Math.max(best, streak),
     wordsThisWeek: Number(wordsThisWeek),
     vocab,
-    finishedThisYear: Number(finishedThisYear),
+    finishedThisYear: Number(finishedThisYear) + Number(paperFinished),
     yearlyGoal: settings.yearlyGoal,
     dailyGoalMinutes: settings.dailyGoalMinutes,
     perBook: perBook.map((b) => ({ ...b, seconds: Number(b.seconds) }))

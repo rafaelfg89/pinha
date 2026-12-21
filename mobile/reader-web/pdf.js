@@ -1,6 +1,6 @@
 // Leitor de PDF (pdf.js) dentro da WebView do app.
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { clearMark, markRange, on, post, reportError, sentenceAround, THEMES, wordAt } from './common.js'
+import { clearMark, keyNav, markRange, on, post, reportError, sentenceAround, THEMES, wideSpread, wordAt } from './common.js'
 
 globalThis.pdfjsLib = pdfjsLib
 
@@ -8,14 +8,18 @@ globalThis.pdfjsLib = pdfjsLib
 const workerUrl = URL.createObjectURL(new Blob([__PDF_WORKER__], { type: 'text/javascript' }))
 pdfjsLib.GlobalWorkerOptions.workerPort = new Worker(workerUrl)
 
-const MIN_SCALE = 0.5
-const MAX_SCALE = 4
+// limites do desktop para o caso sem increaseScale
+const MIN_SCALE = 0.25
+const MAX_SCALE = 5
 
 let viewer = null
 let linkService = null
 let pdf = null
 let outlineDests = []
 let restored = false
+// Enquanto o leitor não mexer no zoom, a página acompanha a largura da janela
+// (girar, dobrar/desdobrar, tela dividida).
+let fitWidth = true
 
 async function loadViewer() {
   // O visualizador lê `globalThis.pdfjsLib`; por isso entra depois da biblioteca.
@@ -48,6 +52,7 @@ on('open', async ({ file, locator, settings }) => {
   linkService.setDocument(pdf)
 
   eventBus.on('pagesinit', () => {
+    layout()
     viewer.currentScaleValue = 'page-width'
     const page = Math.min(Math.max(parseInt(locator ?? '1', 10) || 1, 1), pdf.numPages)
     if (page > 1) viewer.currentPageNumber = page
@@ -99,6 +104,54 @@ async function flatOutline() {
   return out
 }
 
+// Texto de todas as páginas para a busca "Em outros contextos" (uma vez por livro).
+// Página a página, cedendo a vez entre elas para não travar a leitura.
+on('extractText', async () => {
+  if (!pdf) return
+  const BATCH = 10
+  let batch = []
+  for (let n = 1; n <= pdf.numPages; n++) {
+    try {
+      const page = await pdf.getPage(n)
+      const tc = await page.getTextContent()
+      let text = ''
+      for (const it of tc.items) text += (it.str ?? '') + (it.hasEOL ? '\n' : '')
+      batch.push({ page: n, locator: String(n), label: null, text })
+    } catch {
+      // página sem texto ou com erro: segue para a próxima
+    }
+    if (batch.length >= BATCH) {
+      post({ type: 'text', chunks: batch })
+      batch = []
+    }
+    await new Promise(r => setTimeout(r, 0))
+  }
+  post({ type: 'text', chunks: batch })
+  post({ type: 'textDone' })
+})
+
+on('goLocator', ({ locator }) => {
+  const n = parseInt(locator, 10)
+  if (viewer && n > 0) viewer.currentPageNumber = Math.min(n, pdf?.numPages ?? n)
+})
+// Janela larga e deitada: duas páginas lado a lado (ímpar à esquerda), como um livro aberto.
+function layout() {
+  if (!viewer) return
+  const spread = wideSpread() ? 1 /* SpreadMode.ODD */ : 0 /* SpreadMode.NONE */
+  if (viewer.spreadMode !== spread) viewer.spreadMode = spread
+  if (fitWidth) viewer.currentScaleValue = 'page-width'
+}
+let resizeTimer = 0
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(() => {
+    const page = viewer?.currentPageNumber
+    layout()
+    if (page) viewer.currentPageNumber = page
+  }, 120)
+})
+keyNav(document, () => viewer?.nextPage(), () => viewer?.previousPage())
+
 on('next', () => viewer?.nextPage())
 on('prev', () => viewer?.previousPage())
 on('goStart', () => {
@@ -108,11 +161,19 @@ on('goToc', ({ id }) => {
   const dest = outlineDests[Number(id)]
   if (dest) linkService?.goToDestination(dest)
 })
+// Zoom com os mesmos passos do desktop (pdf.js increaseScale/decreaseScale, ×1,1);
+// tocar no valor volta a "ajustar à largura".
 on('zoom', ({ dir }) => {
   if (!viewer) return
-  const next = dir === 0 ? null : viewer.currentScale * (dir > 0 ? 1.25 : 0.8)
-  if (next === null) viewer.currentScaleValue = 'page-width'
-  else viewer.currentScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, next))
+  if (dir === 0) {
+    fitWidth = true
+    viewer.currentScaleValue = 'page-width'
+    return
+  }
+  fitWidth = false
+  if (dir > 0 && viewer.increaseScale) viewer.increaseScale()
+  else if (dir < 0 && viewer.decreaseScale) viewer.decreaseScale()
+  else viewer.currentScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, viewer.currentScale * (dir > 0 ? 1.1 : 1 / 1.1)))
 })
 on('settings', ({ settings }) => applySettings(settings))
 
@@ -138,7 +199,7 @@ document.addEventListener('click', e => {
     const page = Number(pageEl?.dataset.pageNumber) || viewer?.currentPageNumber || null
     const sentence = sentenceAround(pageEl?.querySelector('.textLayer'), hit.range)
     markRange(hit.range)
-    post({ type: 'word', word: hit.word, sentence, page })
+    post({ type: 'word', word: hit.word, sentence, page, locator: page ? String(page) : null })
   } catch (err) {
     reportError(err)
   }

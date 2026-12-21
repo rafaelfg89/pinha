@@ -3,7 +3,10 @@ import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join, normalize, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { closeDb, openDb } from './db'
+import { disposeSessions, initSessions, sessionWindowReady } from './services/session'
 import { registerIpc } from './ipc'
+import { initAccount } from './services/account'
+import { disposeTelemetry, initTelemetry, resetTelemetry } from './services/telemetry'
 import { importPaths } from './services/library'
 import { getRaw, getSettings, setRaw } from './services/settings'
 
@@ -41,6 +44,15 @@ const isDev = !app.isPackaged && !!process.env['ELECTRON_RENDERER_URL']
 let win: BrowserWindow | null = null
 let pendingPdf: string | null = null
 
+// Sem a caixa de erro nativa do Electron: o erro vai para o log e o app mostra o próprio aviso.
+process.on('uncaughtException', (err) => {
+  console.error('[main] erro não tratado', err)
+  if (win && !win.isDestroyed()) win.webContents.send('app:error')
+})
+process.on('unhandledRejection', (reason) => {
+  console.error('[main] promessa rejeitada sem tratamento', reason)
+})
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
@@ -64,8 +76,8 @@ async function openExternalPdf(path: string): Promise<void> {
 }
 
 const COLORS = {
-  light: { bg: '#F6F3EE', fg: '#1B1A18' },
-  dark: { bg: '#141311', fg: '#F2EFEA' }
+  light: { bg: '#F6EEE3', fg: '#161513' },
+  dark: { bg: '#14221B', fg: '#F6EEE3' }
 }
 
 function applyTheme(): void {
@@ -90,6 +102,12 @@ function start(): void {
   })
 
   registerIpc(() => win, applyTheme)
+  initSessions(() => win)
+  initAccount((state) => {
+    if (!state.account) resetTelemetry()
+    if (win && !win.isDestroyed()) win.webContents.send('account:changed', state)
+  })
+  initTelemetry()
   nativeTheme.on('updated', applyTheme)
 
   createWindow()
@@ -153,6 +171,7 @@ function createWindow(): void {
   })
 
   win.webContents.on('did-finish-load', () => {
+    sessionWindowReady()
     if (pendingPdf) {
       const p = pendingPdf
       pendingPdf = null
@@ -174,6 +193,8 @@ function createWindow(): void {
 }
 
 app.on('window-all-closed', () => {
+  disposeSessions()
+  disposeTelemetry()
   closeDb()
   app.quit()
 })

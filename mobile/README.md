@@ -2,7 +2,7 @@
 
 React Native com [Expo](https://docs.expo.dev) SDK 58 e Expo Router. Segue o app desktop (Electron) e as telas do Figma, página **07 · Mobile**.
 
-> **Estado atual:** as cinco abas, a importação de livros e o leitor funcionam (PDF, EPUB, MOBI, AZW3, FB2, CBZ e TXT), com posição salva, tempo de leitura, dicionário e palavras salvas. Conta, nuvem e estatísticas de uso ainda não.
+> **Estado atual:** as cinco abas, a importação de livros e o leitor funcionam (PDF, EPUB, MOBI, AZW3, FB2, CBZ e TXT), com posição salva, tempo de leitura, dicionário e palavras salvas. A conta está pronta por dentro (estado, termos, perfil e dados compartilhados), mas falta ligar os SDKs do Google e da Apple em `signIn` (`src/data/account.ts`); até lá os botões avisam que a entrada ainda não abriu. Nuvem ainda não.
 
 ## Rodar
 
@@ -20,6 +20,9 @@ As abas usam `expo-router/native-tabs`. Se alguma parte nativa não estiver no E
 
 ```powershell
 npm run typecheck
+npm run lint
+npm run test:timer
+npm run test:account                 # conta, termos e dados compartilhados
 npx expo-doctor
 npx expo export --platform android   # confere que o pacote JavaScript compila
 ```
@@ -30,13 +33,21 @@ Depois de mexer em `reader-web/`, gere de novo as páginas de leitura:
 npm run build:reader
 ```
 
+Depois de mudar `TERMOS.md` ou `PRIVACIDADE.md` (na raiz), leve os textos para o app. Mudou o texto dos termos? Suba também `TERMS_VERSION` em `src/data/telemetryEvents.ts`, para o app pedir o aceite de novo.
+
+```powershell
+npm run build:legal
+```
+
 ## Estrutura
 
 ```
 src/
-  app/            rotas (Expo Router): abas, boas-vindas, privacidade, adicionar, leitor/[id], entrar
+  app/            rotas (Expo Router): (tabs) index/library/saved/stats/settings, settings/[section], welcome, goal, sign-in, terms, legal/[document], add, reader/[id], word/[term]
   components/     Button, IconButton, Screen, StateView, ui — espelham os componentes "Mobile/*" do Figma
-  data/           SQLite local: biblioteca e posição, estatísticas, dicionário (com cache), palavras salvas
+  data/           SQLite local: biblioteca e posição, estatísticas, dicionário (com cache), palavras salvas; conta (account), servidor (api) e dados compartilhados (telemetry)
+  settings/       categorias dos Ajustes e o cartão de perfil
+  legal/          termos e política dentro do app (gerado de TERMOS.md e PRIVACIDADE.md)
   reader/         leitor: ReaderWeb (WebView), folhas de dicionário, aparência e sumário, tempo de leitura
   theme/          tokens.ts (cores claro/escuro, espaçamento, raios, tipografia) e useTheme
   lib/formats.ts  formatos aceitos e detecção por extensão ou pelos primeiros bytes
@@ -87,4 +98,12 @@ O app está em português (Brasil), inglês e espanhol, com um módulo próprio,
 
 ## Privacidade
 
-O app não usa nenhum SDK de analytics ou de terceiros. As estatísticas de uso são opcionais (opt-in) e vão só para o servidor do Pinha Book. Ver [../docs/DADOS-E-RASTREAMENTO.md](../docs/DADOS-E-RASTREAMENTO.md).
+- O app não usa nenhum SDK de analytics ou de terceiros. Sem conta, nada é enviado.
+- Com conta e termos aceitos, três grupos vêm ligados: livros, hábitos e uso do app. Cada um se desliga em Ajustes › Privacidade. A lista fechada do que pode sair está em `src/data/telemetryEvents.ts`.
+- PDF, texto e CBZ só contam como livro com autor e pelo menos 49 páginas, para deixar documentos de fora.
+- Quem respondeu "Agora não" na antiga tela de estatísticas continua com tudo desligado.
+- Texto sobre privacidade só aparece nos termos e em Ajustes › Privacidade. O `test:account` confere isso nos três idiomas.
+
+## Regra de nomes
+
+Identificadores de código (variáveis, funções, tipos, componentes, arquivos e rotas) sempre em inglês. O português fica nos comentários e nos catálogos de texto (src/i18n). Dados já gravados no aparelho que mantêm nome antigo: a pasta de livros `livros/` (dentro dos documentos do app) e o banco `pinha.db`.
