@@ -151,11 +151,10 @@ npx eas-cli@latest build --platform android --profile production
 
 1. **Gerar o pacote a partir da `main`**, depois de juntar os PRs do login e da API.
 2. **Login do Google no ar.** O botão da Apple já não aparece no Android, e a API já sobe em produção sem as chaves da Apple. Falta abrir para todos no Google Cloud, que hoje está em modo de teste.
-3. **Contato de privacidade por e-mail.** A política e os termos mandam abrir uma issue pública no GitHub. Trocar por `contato@studioaraucaria.com`.
-4. **Compartilhamento ligado por padrão.** A política diz que a base é o aceite da pessoa, e a LGPD pede consentimento livre e específico. Aceite único com tudo já ligado, incluindo ofertas, é um ponto para um advogado olhar antes do lançamento.
-5. **Prazo de 15 dias** nas páginas de exclusão: confirmar se dá para cumprir.
-6. **Servidor no ar desde 21/12/2026**, em `api-pinha.studioaraucaria.com`, com as tabelas criadas e o endereço já no `eas.json`. As chaves estão em `api/.env.production.local` (fora do Git) e nas variáveis da Hostinger. Antes da Pinha Nuvem: backup da pasta dos livros.
-7. **Páginas e textos citam a Apple** (política, termos, exclusão, início). Enquanto o botão não existir, conferir se a menção não confunde.
+3. **Compartilhamento ligado por padrão.** A política diz que a base é o aceite da pessoa, e a LGPD pede consentimento livre e específico. Aceite único com tudo já ligado, incluindo ofertas, é um ponto para um advogado olhar antes do lançamento.
+4. **Prazo de 15 dias** nas páginas de exclusão: confirmar se dá para cumprir.
+5. **Servidor no ar desde 21/12/2026**, em `api-pinha.studioaraucaria.com`, com as tabelas criadas e o endereço já no `eas.json`. As chaves estão em `api/.env.production.local` (fora do Git) e nas variáveis da Hostinger. Antes da Pinha Nuvem: backup da pasta dos livros.
+6. **Páginas e textos citam a Apple** (política, termos, exclusão, início). Enquanto o botão não existir, conferir se a menção não confunde.
 
 ## 8. Contas
 

@@ -15,7 +15,7 @@ function sourceFor(doc: LegalDocument, locale: string): string {
   return (parts[LOCALE_ORDER.indexOf(locale)] ?? parts[0]).trim()
 }
 
-const INLINE = /\*\*(.+?)\*\*|\[(.+?)\]\((https:\/\/[^)]+)\)|<(https:\/\/[^>]+)>/g
+const INLINE = /\*\*(.+?)\*\*|\[(.+?)\]\(((?:https:\/\/|mailto:)[^)]+)\)|<(https:\/\/[^>]+)>/g
 
 function inline(text: string): ReactNode[] {
   const out: ReactNode[] = []

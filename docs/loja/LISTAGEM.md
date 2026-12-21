@@ -29,9 +29,9 @@ Tudo o que vai no Partner Center, pronto para copiar. Os campos seguem a ordem d
 
 - **Categoria:** Livros e referência.
 - **Subcategoria:** (nenhuma; opcional).
-- **Política de privacidade:** https://github.com/rafaelfg89/pinha/blob/main/PRIVACIDADE.md
-- **Site:** https://github.com/rafaelfg89/pinha
-- **Contato de suporte:** https://github.com/rafaelfg89/pinha/issues
+- **Política de privacidade:** https://pinha.studioaraucaria.com/privacidade/
+- **Site:** https://pinha.studioaraucaria.com
+- **Contato de suporte:** https://pinha.studioaraucaria.com/suporte/
 - **Declarações do produto:**
   - "Este app foi testado para atender às diretrizes de acessibilidade": não marcar ainda.
   - "Os clientes podem instalar este app em unidades alternativas": marcar.
