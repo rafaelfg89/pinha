@@ -9,7 +9,7 @@ O Pinha Book é um leitor de livros feito pelo Studio Araucaria. Esta política 
 - **Sem conta, não enviamos dados de leitura nem de uso.** Eles ficam no seu aparelho.
 - **Com conta e termos aceitos, o compartilhamento já vem ligado:** livros que você lê, hábitos de leitura e uso do app vão para o servidor do Pinha Book.
 - **Você desliga quando quiser** em Ajustes › Privacidade, por grupo, sem perder nenhum recurso.
-- **Quando você consulta uma palavra,** só essa palavra ou frase vai para os serviços de dicionário e tradução listados abaixo.
+- **Quando você consulta uma palavra ou busca um livro de papel,** só esse texto vai para os serviços listados abaixo.
 
 ## O que fica no seu aparelho
 
@@ -65,6 +65,10 @@ Para mostrar significado, pronúncia e tradução, com ou sem conta, o app envia
 
 Como em qualquer acesso à internet, esses serviços recebem o endereço IP do seu computador e seguem as próprias políticas. As respostas ficam guardadas no aparelho para não repetir consultas. A pronúncia alternativa usa as vozes instaladas no Windows, sem enviar nada.
 
+## Busca de livros de papel
+
+Quando você usa a busca para cadastrar um livro de papel, o app envia o texto que você digitou ou o ISBN para o [Open Library](https://openlibrary.org), do Internet Archive, e baixa de lá as capas. Isso só acontece se você usar a busca, com ou sem conta, e nenhum dado da sua conta vai junto. O serviço recebe o endereço IP do seu computador e segue a própria política. A capa escolhida fica guardada no aparelho.
+
 ## Crianças
 
 O Pinha Book não é dirigido a crianças. A conta segue a idade mínima das contas Google e Apple.
@@ -86,7 +90,7 @@ Pinha Book is a book reader made by Studio Araucaria. This policy explains which
 - **Without an account, we do not send reading or usage data.** It stays on your device.
 - **With an account and accepted terms, sharing is already on:** the books you read, your reading habits and app usage go to the Pinha Book server.
 - **You can turn it off anytime** in Settings › Privacy, group by group, without losing any feature.
-- **When you look up a word,** only that word or phrase goes to the dictionary and translation services listed below.
+- **When you look up a word or search for a paper book,** only that text goes to the services listed below.
 
 ## What stays on your device
 
@@ -142,6 +146,10 @@ To show meaning, pronunciation and translation, with or without an account, the 
 
 As with any internet request, these services receive your computer's IP address and follow their own policies. Answers are kept on the device so lookups are not repeated. The fallback pronunciation uses the voices installed in Windows and sends nothing.
 
+## Paper book search
+
+When you use the search to add a paper book, the app sends the text you typed or the ISBN to [Open Library](https://openlibrary.org), from the Internet Archive, and downloads covers from there. This only happens if you use the search, with or without an account, and no account data goes with it. The service receives your computer's IP address and follows its own policy. The cover you choose is kept on the device.
+
 ## Children
 
 Pinha Book is not directed at children. Accounts follow the minimum age of Google and Apple accounts.
@@ -163,7 +171,7 @@ Pinha Book es un lector de libros hecho por Studio Araucaria. Esta política exp
 - **Sin cuenta, no enviamos datos de lectura ni de uso.** Se quedan en tu dispositivo.
 - **Con cuenta y términos aceptados, compartir ya viene activado:** los libros que lees, tus hábitos de lectura y el uso de la app van al servidor de Pinha Book.
 - **Puedes desactivarlo cuando quieras** en Ajustes › Privacidad, por grupo, sin perder ninguna función.
-- **Cuando consultas una palabra,** solo esa palabra o frase va a los servicios de diccionario y traducción indicados abajo.
+- **Cuando consultas una palabra o buscas un libro en papel,** solo ese texto va a los servicios indicados abajo.
 
 ## Lo que se queda en tu dispositivo
 
@@ -218,6 +226,10 @@ Para mostrar significado, pronunciación y traducción, con o sin cuenta, la app
 - [MyMemory](https://mymemory.translated.net): traducción al idioma elegido en Ajustes.
 
 Como en cualquier acceso a internet, estos servicios reciben la dirección IP de tu computadora y siguen sus propias políticas. Las respuestas se guardan en el dispositivo para no repetir consultas. La pronunciación alternativa usa las voces instaladas en Windows y no envía nada.
+
+## Búsqueda de libros en papel
+
+Cuando usas la búsqueda para agregar un libro en papel, la app envía el texto que escribiste o el ISBN a [Open Library](https://openlibrary.org), de Internet Archive, y descarga de allí las portadas. Esto solo ocurre si usas la búsqueda, con o sin cuenta, y ningún dato de tu cuenta va con ella. El servicio recibe la dirección IP de tu computadora y sigue su propia política. La portada elegida se guarda en el dispositivo.
 
 ## Niños
 
