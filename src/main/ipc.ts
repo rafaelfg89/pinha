@@ -120,6 +120,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
 
   // Dicionário
   handle('dictionary:lookup', async (word) => {
+    dict.dismissWordCue()
     const entry = await dict.lookup(str(word, 'palavra').slice(0, 64))
     // Só o fato de consultar; a palavra não vai junto.
     telemetry.track('word_looked_up', {
@@ -131,6 +132,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
   })
   handle('dictionary:contexts', (word) => dict.contexts(str(word, 'palavra').slice(0, 64)))
   handle('dictionary:translate', (text) => dict.translateText(str(text, 'texto')))
+  handle('dictionary:claimWordCue', () => dict.claimWordCue())
   handle('dictionary:clearCache', () => dict.clearDictionaryCache())
 
   // Vocabulário

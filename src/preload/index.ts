@@ -26,7 +26,8 @@ const api: FolioApi = {
     lookup: call('dictionary:lookup'),
     contexts: call('dictionary:contexts'),
     translate: call('dictionary:translate'),
-    clearCache: call('dictionary:clearCache')
+    clearCache: call('dictionary:clearCache'),
+    claimWordCue: call('dictionary:claimWordCue')
   },
   vocab: {
     list: call('vocab:list'),

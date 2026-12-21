@@ -45,6 +45,7 @@ const pt = {
   'reader.bookmark.added': 'Página {page} salva',
   'reader.bookmark.removed': 'Página {page} removida dos salvos',
   'reader.speak.noText': 'Esta página não tem texto para ouvir.',
+  'reader.wordCue': 'Dê dois cliques numa palavra para ver o significado.',
 
   // Painel lateral
   'reader.contents': 'Sumário',
@@ -152,6 +153,7 @@ export const reader: Catalog<typeof pt> = {
     'reader.bookmark.added': 'Page {page} bookmarked',
     'reader.bookmark.removed': 'Page {page} removed from bookmarks',
     'reader.speak.noText': 'This page has no text to read aloud.',
+    'reader.wordCue': 'Double-click a word to see its meaning.',
     'reader.contents': 'Contents',
     'reader.side.bookmarks': 'Bookmarks · {n}',
     'reader.side.noOutline': 'This book has no table of contents.',
@@ -246,6 +248,7 @@ export const reader: Catalog<typeof pt> = {
     'reader.bookmark.added': 'Página {page} guardada',
     'reader.bookmark.removed': 'Página {page} quitada de guardadas',
     'reader.speak.noText': 'Esta página no tiene texto para escuchar.',
+    'reader.wordCue': 'Haz doble clic en una palabra para ver su significado.',
     'reader.contents': 'Índice',
     'reader.side.bookmarks': 'Marcadores · {n}',
     'reader.side.noOutline': 'Este libro no tiene índice.',

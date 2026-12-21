@@ -334,6 +334,8 @@ export interface FolioApi {
     contexts(word: string): Promise<ContextResult>
     translate(text: string): Promise<string | null>
     clearCache(): Promise<void>
+    /** Verdadeiro uma única vez, para quem nunca consultou uma palavra: hora de mostrar a dica. */
+    claimWordCue(): Promise<boolean>
   }
   vocab: {
     list(): Promise<VocabItem[]>

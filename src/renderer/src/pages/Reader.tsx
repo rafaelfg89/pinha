@@ -151,6 +151,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
       return
     }
     let cancelled = false
+    let cueTimer: ReturnType<typeof setTimeout> | null = null
     restoredRef.current = false
     setLoading(true)
     setError(null)
@@ -189,6 +190,23 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
       linkService.setViewer(viewer)
       viewerRef.current = viewer
       busRef.current = eventBus
+
+      // Dica do duplo clique, uma vez na vida: só quando há uma página com texto na tela, e depois do
+      // aviso de "Retomado", para não competir com ele.
+      const offerWordCue = (): void => {
+        if (cueTimer || cancelled) return
+        const page = viewer.getPageView(viewer.currentPageNumber - 1)?.div as HTMLElement | undefined
+        if ((page?.querySelector('.textLayer')?.textContent?.length ?? 0) < 200) return
+        cueTimer = setTimeout(
+          () =>
+            void window.folio.dictionary.claimWordCue().then((first) => {
+              if (first && !cancelled) toast({ message: t('reader.wordCue'), duration: 9000 })
+            }),
+          (d.position?.page ?? 1) > 1 && !initialPage ? 9500 : 1500
+        )
+      }
+      eventBus.on('textlayerrendered', offerWordCue)
+      eventBus.on('pagechanging', offerWordCue)
 
       eventBus.on('pagesinit', () => {
         const pos = d.position
@@ -272,6 +290,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
     window.addEventListener('beforeunload', onUnload)
     return () => {
       cancelled = true
+      if (cueTimer) clearTimeout(cueTimer)
       window.removeEventListener('beforeunload', onUnload)
       flushSave()
       flushStats()
