@@ -331,6 +331,7 @@ server.nextIsNew = true
 await win.click('.profile-card .btn-primary')
 await signInWithGoogle()
 await win.waitForSelector('.terms')
+check('termos: quem já desligou tudo não lê "já ligado"', (await win.textContent('.terms')).includes('hoje desligado') && !(await win.textContent('.terms')).includes('já ligado'))
 await win.click('.terms-actions .btn-secondary')
 await win.waitForSelector('[role="alertdialog"]')
 await shot('terms-decline')

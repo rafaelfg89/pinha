@@ -200,15 +200,13 @@ function ProfileCard({ state, name }: { state: AccountState; name: string }): Re
       <Avatar name={name || account?.email} size={72} />
       <div className="profile-text">
         <span className="t-h2 ellipsis">{name || account?.email?.split('@')[0] || t('account.guest')}</span>
-        {account ? (
+        {account && (
           <>
             <span className="t-body c-secondary ellipsis">{account.email ?? t('account.hiddenEmail')}</span>
             <span className="t-caption c-secondary">
               {t('account.since', { date: new Date(account.createdAt).toLocaleDateString(getIntlLocale(), { month: 'long', year: 'numeric' }) })}
             </span>
           </>
-        ) : (
-          <span className="t-body c-secondary">{t('account.guest.desc')}</span>
         )}
       </div>
       {account ? (
@@ -467,7 +465,7 @@ function PrivacySection({ state, form, save }: SectionProps & { state: AccountSt
               {t('privacy.export.button')}
             </button>
           </Row>
-          <Row title={t('privacy.forget')} desc={t('privacy.forget.desc')}>
+          <Row title={t('privacy.forget')}>
             <button className="btn btn-sm btn-danger-text" disabled={busy} onClick={() => void forget()}>
               {t('privacy.forget.button')}
             </button>

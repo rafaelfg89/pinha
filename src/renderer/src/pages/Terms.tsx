@@ -5,11 +5,12 @@ import { useDialog } from '../components/Dialog'
 import { useLegal } from '../components/Legal'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { useI18n } from '../i18n'
+import { useQuery } from '../lib/store'
 
 const GROUPS = [
-  { id: 'books', icon: <BookOpen aria-hidden /> },
-  { id: 'habits', icon: <ChartColumn aria-hidden /> },
-  { id: 'usage', icon: <MousePointerClick aria-hidden /> }
+  { id: 'books', setting: 'shareBooks', icon: <BookOpen aria-hidden /> },
+  { id: 'habits', setting: 'shareHabits', icon: <ChartColumn aria-hidden /> },
+  { id: 'usage', setting: 'shareUsage', icon: <MousePointerClick aria-hidden /> }
 ] as const
 
 /**
@@ -21,6 +22,9 @@ export function TermsPage(): React.ReactNode {
   const dialog = useDialog()
   const { openLegal, legalModal } = useLegal()
   const [busy, setBusy] = useState(false)
+  // Quem já tinha desligado algo antes de entrar não pode ler aqui que está ligado.
+  const { data: settings } = useQuery('settings', () => window.folio.settings.get())
+  const on = GROUPS.filter((g) => settings?.[g.setting] !== false)
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => headingRef.current?.focus(), [])
 
@@ -46,9 +50,9 @@ export function TermsPage(): React.ReactNode {
             {t('terms.title')}
           </h1>
           <p className="t-body">{t('terms.body')}</p>
-          <h2 className="t-body-strong">{t('terms.shared')}</h2>
+          <h2 className="t-body-strong">{t(on.length ? 'terms.shared' : 'terms.sharedOff')}</h2>
           <ul className="terms-list">
-            {GROUPS.map((g) => (
+            {(on.length ? on : GROUPS).map((g) => (
               <li key={g.id}>
                 {g.icon}
                 <span className="col">
@@ -58,7 +62,7 @@ export function TermsPage(): React.ReactNode {
               </li>
             ))}
           </ul>
-          <p className="t-body">{t('terms.control')}</p>
+          {on.length > 0 && <p className="t-body">{t('terms.control')}</p>}
           <p className="t-body">
             {t('terms.consent.before')}
             <button className="link inline" onClick={() => openLegal('terms')}>
