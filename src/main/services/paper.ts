@@ -2,6 +2,7 @@ import { app } from 'electron'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { getDb, localDay, tx, uuidv7 } from '../db'
+import { GENRES, parseIsbn, type Genre } from '@shared/bookLookup'
 import {
   COVER_COLORS,
   type BookNote,
@@ -27,6 +28,8 @@ interface Row {
   status: PaperStatus
   cover_color: CoverColor
   cover_file: string | null
+  genre: string | null
+  isbn: string | null
   rating: number | null
   added_at: number
   started_at: number | null
@@ -76,6 +79,9 @@ function deleteCover(file: string | null): void {
   }
 }
 
+const cleanGenre = (g: unknown): Genre | null => (GENRES.includes(g as Genre) ? (g as Genre) : null)
+const cleanIsbn = (s: string | null | undefined): string | null => (s ? parseIsbn(s) : null)
+
 const toBook = (r: Row): PaperBook => ({
   id: r.id,
   title: r.title,
@@ -85,6 +91,8 @@ const toBook = (r: Row): PaperBook => ({
   status: r.status,
   coverColor: COVER_COLORS.includes(r.cover_color) ? r.cover_color : 'sage',
   coverImage: readCover(r.cover_file),
+  genre: cleanGenre(r.genre),
+  isbn: r.isbn,
   rating: r.rating,
   addedAt: r.added_at,
   startedAt: r.started_at,
@@ -134,8 +142,8 @@ export function addPaperBook(b: NewPaperBook): PaperBook {
   getDb()
     .prepare(
       `INSERT INTO paper_books (id, title, author, page_count, current_page, status, cover_color, cover_file,
-         added_at, started_at, finished_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         genre, isbn, added_at, started_at, finished_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       id,
@@ -146,6 +154,8 @@ export function addPaperBook(b: NewPaperBook): PaperBook {
       status,
       cleanColor(b.coverColor),
       coverFile,
+      cleanGenre(b.genre),
+      cleanIsbn(b.isbn),
       now,
       status === 'reading' ? now : null,
       status === 'done' ? now : null,
@@ -168,7 +178,7 @@ export function updatePaperBook(id: string, patch: PaperBookPatch): PaperBook | 
     patch.rating !== undefined ? (patch.rating ? Math.max(1, Math.min(5, Math.round(patch.rating))) : null) : b.rating
   getDb()
     .prepare(
-      `UPDATE paper_books SET title = ?, author = ?, page_count = ?, cover_color = ?, cover_file = ?, rating = ?, updated_at = ?
+      `UPDATE paper_books SET title = ?, author = ?, page_count = ?, cover_color = ?, cover_file = ?, rating = ?, genre = ?, isbn = ?, updated_at = ?
        WHERE id = ?`
     )
     .run(
@@ -178,6 +188,8 @@ export function updatePaperBook(id: string, patch: PaperBookPatch): PaperBook | 
       patch.coverColor !== undefined ? cleanColor(patch.coverColor) : b.coverColor,
       coverFile,
       rating,
+      patch.genre !== undefined ? cleanGenre(patch.genre) : b.genre,
+      patch.isbn !== undefined ? cleanIsbn(patch.isbn) : b.isbn,
       Date.now(),
       id
     )

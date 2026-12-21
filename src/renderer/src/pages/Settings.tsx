@@ -27,7 +27,7 @@ const PROJECT_URL = 'https://github.com/rafaelfg89/pinha'
 // ---------- Peças da página ----------
 
 /** Cartão de ajustes do mesmo assunto, um por linha. */
-function Group({ title, desc, children }: { title?: string; desc?: string; children: ReactNode }): ReactNode {
+function Group({ title, desc, children }: { title?: string; desc?: string; children?: ReactNode }): ReactNode {
   return (
     <section className="set-group">
       {title && (
@@ -36,7 +36,7 @@ function Group({ title, desc, children }: { title?: string; desc?: string; child
           {desc && <p className="t-caption c-secondary">{desc}</p>}
         </div>
       )}
-      <div className="set-rows">{children}</div>
+      {children && <div className="set-rows">{children}</div>}
     </section>
   )
 }
@@ -469,9 +469,8 @@ function PrivacySection({ state, form, save }: SectionProps & { state: AccountSt
           </Row>
         </Group>
       )}
-      <Group title={t('privacy.lookup.title')} desc={t('privacy.lookup.desc')}>
-        {null}
-      </Group>
+      <Group title={t('privacy.lookup.title')} desc={t('privacy.lookup.desc')} />
+      <Group title={t('privacy.bookSearch.title')} desc={t('privacy.bookSearch.desc')} />
       <Group title={t('privacy.documents')}>
         <div className="set-row">
           <button className="link" onClick={() => openLegal('policy')}>

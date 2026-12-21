@@ -46,7 +46,7 @@ Tudo o que vai no Partner Center, pronto para copiar. Os campos seguem a ordem d
 | Usuários podem interagir ou trocar conteúdo entre si | Não |
 | O app compartilha a localização do usuário | Não |
 | O app permite compras digitais | Não (por enquanto) |
-| O app acessa a internet | Sim — consulta de dicionário e tradução |
+| O app acessa a internet | Sim — dicionário, tradução, busca de livros de papel (Open Library) e conta |
 | Coleta ou compartilha dados pessoais | Sim, com conta: e-mail, livros lidos, hábitos de leitura e uso do app (ver PRIVACIDADE.md) |
 
 Resultado esperado: **Livre (L) / 3+ / Everyone**. O conteúdo dos PDFs é do próprio usuário e não entra na classificação.

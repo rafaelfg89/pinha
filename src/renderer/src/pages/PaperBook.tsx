@@ -157,7 +157,10 @@ export function PaperBookPage({ id }: { id: string }): React.ReactNode {
           <section className="paper-hero">
             <PaperCover book={book} width={150} height={216} />
             <div className="col" style={{ gap: 8, flex: 1, minWidth: 0 }}>
-              <PaperTag />
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <PaperTag />
+                {book.genre && <span className="tag">{t(`genre.${book.genre}`)}</span>}
+              </div>
               <h1 className="t-h1">{book.title}</h1>
               {book.author && <p className="t-body c-secondary">{book.author}</p>}
               <Progress value={paperProgress(book)} width="min(340px, 100%)" label={t('home.progressLabel')} />

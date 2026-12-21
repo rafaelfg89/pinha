@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Info, Timer, Trash2, type LucideIcon } from 'lucide-react'
+import { Check, Info, Timer, Trash2, type LucideIcon } from 'lucide-react'
 import { useI18n } from '../i18n'
 
 /**
@@ -32,6 +32,8 @@ export interface MenuOption {
   label: string
   icon?: LucideIcon
   destructive?: boolean
+  /** Lista de escolha única: marca a opção atual (e o foco começa nela). */
+  selected?: boolean
 }
 
 export interface OptionsRequest {
@@ -278,9 +280,11 @@ function OptionsCard({ request, onClose }: { request: OptionsRequest; onClose: (
   const titleId = useId()
   const subId = useId()
   const listRef = useRef<HTMLDivElement>(null)
+  const selectedRef = useRef<HTMLButtonElement>(null)
+  const single = request.options.some((o) => o.selected !== undefined)
 
   const move = (dir: 1 | -1): void => {
-    const items = [...(listRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])]
+    const items = [...(listRef.current?.querySelectorAll<HTMLButtonElement>('.option-item') ?? [])]
     const i = items.indexOf(document.activeElement as HTMLButtonElement)
     items[(i + dir + items.length) % items.length]?.focus()
   }
@@ -288,6 +292,7 @@ function OptionsCard({ request, onClose }: { request: OptionsRequest; onClose: (
   return (
     <Modal
       className="dialog-options"
+      initialFocus={request.options.some((o) => o.selected) ? selectedRef : undefined}
       labelledBy={titleId}
       describedBy={request.subtitle ? subId : undefined}
       onClose={() => onClose(null)}
@@ -312,9 +317,18 @@ function OptionsCard({ request, onClose }: { request: OptionsRequest; onClose: (
         {request.options.map((o) => {
           const Icon = o.icon
           return (
-            <button key={o.id} type="button" role="menuitem" className={`option-item ${o.destructive ? 'danger' : ''}`} onClick={() => onClose(o.id)}>
+            <button
+              key={o.id}
+              ref={o.selected ? selectedRef : undefined}
+              type="button"
+              role={single ? 'menuitemradio' : 'menuitem'}
+              aria-checked={single ? !!o.selected : undefined}
+              className={`option-item ${o.destructive ? 'danger' : ''}`}
+              onClick={() => onClose(o.id)}
+            >
               {Icon && <Icon strokeWidth={2} aria-hidden />}
               {o.label}
+              {o.selected && <Check className="option-check" strokeWidth={2.5} aria-hidden />}
             </button>
           )
         })}

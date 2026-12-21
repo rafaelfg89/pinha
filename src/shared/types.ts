@@ -1,5 +1,6 @@
 import type { BoundaryKind, TimerClock, TimerPlan } from './timer'
 import type { ScreenName } from './telemetry'
+import type { BookMatch, Genre, LookupErrorCode } from './bookLookup'
 // Contrato entre main e renderer. Tudo que atravessa o IPC está tipado aqui.
 
 export interface ReadingPosition {
@@ -208,6 +209,9 @@ export interface PaperBook {
   coverColor: CoverColor
   /** Foto da capa (data URL de um JPEG de ~600 px), ou null para usar a cor. */
   coverImage: string | null
+  genre: Genre | null
+  /** ISBN-13 da edição, quando a busca encontrou. */
+  isbn: string | null
   rating: number | null
   addedAt: number
   startedAt: number | null
@@ -226,9 +230,14 @@ export interface NewPaperBook {
   coverColor: CoverColor
   /** JPEG já reduzido (data URL), ou null. */
   coverImage?: string | null
+  genre?: Genre | null
+  isbn?: string | null
 }
 
-export type PaperBookPatch = Partial<Pick<PaperBook, 'title' | 'author' | 'pageCount' | 'coverColor' | 'rating'>> & {
+/** Resposta da busca no Open Library. */
+export type LookupReply = { ok: true; matches: BookMatch[] } | { ok: false; code: LookupErrorCode }
+
+export type PaperBookPatch = Partial<Pick<PaperBook, 'title' | 'author' | 'pageCount' | 'coverColor' | 'rating' | 'genre' | 'isbn'>> & {
   /** Nova foto (data URL), ou null para voltar à cor. Ausente = não muda. */
   coverImage?: string | null
 }
@@ -368,6 +377,14 @@ export interface FolioApi {
     finished(year: number): Promise<FinishedBook[]>
     finishedSeconds(ids: string[]): Promise<number>
     readSecondsToday(): Promise<number>
+  }
+  /** Busca no Open Library (processo principal). Falha vira resposta, nunca exceção. */
+  bookLookup: {
+    search(query: string): Promise<LookupReply>
+    cancel(): Promise<void>
+    pages(matchId: string): Promise<number | null>
+    /** Capa do resultado (data URL): 'M' para a lista, 'L' para guardar. */
+    cover(matchId: string, size: 'M' | 'L'): Promise<string | null>
   }
   session: {
     get(): Promise<ActiveSession | null>

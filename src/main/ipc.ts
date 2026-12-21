@@ -8,6 +8,7 @@ import * as paper from './services/paper'
 import * as session from './services/session'
 import * as account from './services/account'
 import * as telemetry from './services/telemetry'
+import * as lookup from './services/bookLookup'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { t } from './i18n'
@@ -201,6 +202,12 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
   handle('paper:finished', (year) => paper.listFinished(int(year)))
   handle('paper:finishedSeconds', (ids) => paper.finishedSeconds(Array.isArray(ids) ? ids : []))
   handle('paper:readSecondsToday', () => paper.readSecondsToday())
+
+  // Busca do livro de papel no Open Library
+  handle('lookup:search', (query) => lookup.searchLookup(String(query ?? '').slice(0, 120)))
+  handle('lookup:cancel', () => lookup.cancelLookup())
+  handle('lookup:pages', (id) => lookup.lookupPages(str(id)))
+  handle('lookup:cover', (id, size) => lookup.lookupCover(str(id), size === 'L' ? 'L' : 'M'))
 
   // Sessão com cronômetro
   handle('session:get', () => session.getSession())

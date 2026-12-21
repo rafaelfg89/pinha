@@ -174,7 +174,7 @@ docs           planejamento, screenshots e imagens do processo
 
 ## Privacidade
 
-Sem conta, o app não envia dados de leitura nem de uso. Com conta e termos aceitos, livros lidos, hábitos de leitura e uso do app são compartilhados com o servidor do Pinha Book, e cada grupo pode ser desligado em Ajustes › Privacidade. Palavras consultadas vão para o dicionário e o serviço de tradução. Detalhes em [PRIVACIDADE.md](PRIVACIDADE.md) e [TERMOS.md](TERMOS.md).
+Sem conta, o app não envia dados de leitura nem de uso. Com conta e termos aceitos, livros lidos, hábitos de leitura e uso do app são compartilhados com o servidor do Pinha Book, e cada grupo pode ser desligado em Ajustes › Privacidade. Palavras consultadas vão para o dicionário e o serviço de tradução. A busca de livros de papel, quando usada, envia o texto ou ISBN ao [Open Library](https://openlibrary.org), sem dados da conta. Detalhes em [PRIVACIDADE.md](PRIVACIDADE.md) e [TERMOS.md](TERMOS.md).
 
 ## Roadmap
 

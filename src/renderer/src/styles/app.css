@@ -2161,6 +2161,94 @@ a.btn {
 /* Formulário do livro de papel (Figma › F02) */
 .paper-form {
   width: 560px;
+  /* Janela baixa: o cartão rola por dentro, com o botão de salvar sempre à vista. */
+  max-height: calc(100vh - var(--titlebar-h) - 48px);
+  overflow: auto;
+}
+.paper-form > * {
+  flex: none;
+}
+.paper-form > .dialog-actions {
+  position: sticky;
+  bottom: -28px;
+  margin: 0 -28px -28px;
+  padding: 14px 28px 28px;
+  background: var(--surface-card);
+}
+.text-input.picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+.option-list:has([role='menuitemradio']) {
+  max-height: min(52vh, 460px);
+  overflow: auto;
+}
+.option-item .option-check {
+  margin-left: auto;
+  color: var(--ember);
+}
+
+/* Busca no Open Library */
+.book-search {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lookup-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-cut);
+  background: var(--surface-paper-2);
+}
+.lookup-notice > svg {
+  flex: none;
+}
+.lookup-notice > p {
+  flex: 1;
+}
+.lookup-results {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 300px;
+  overflow: auto;
+  border-radius: var(--radius-cut);
+  border: 1px solid var(--line-soft);
+}
+.lookup-results button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 72px;
+  padding: 8px 10px;
+  border-radius: var(--radius-cut);
+  text-align: left;
+}
+.lookup-results button:hover,
+.lookup-results button:focus-visible {
+  background: var(--surface-paper-2);
+}
+.lookup-thumb {
+  flex: none;
+  width: 40px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--surface-paper-2);
+  color: var(--text-secondary);
+}
+.lookup-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .paper-form-cover {
   display: flex;

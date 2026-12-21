@@ -58,6 +58,12 @@ const api: FolioApi = {
     finishedSeconds: call('paper:finishedSeconds'),
     readSecondsToday: call('paper:readSecondsToday')
   },
+  bookLookup: {
+    search: call('lookup:search'),
+    cancel: call('lookup:cancel'),
+    pages: call('lookup:pages'),
+    cover: call('lookup:cover')
+  },
   session: {
     get: call('session:get'),
     start: call('session:start'),

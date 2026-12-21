@@ -162,6 +162,11 @@ const MIGRATIONS: string[] = [
     props TEXT NOT NULL
   );
   CREATE INDEX event_queue_ts ON event_queue(ts);
+  `,
+  // 4: gênero e ISBN do livro de papel (preenchidos pela busca no Open Library, ou à mão).
+  `
+  ALTER TABLE paper_books ADD COLUMN genre TEXT;
+  ALTER TABLE paper_books ADD COLUMN isbn TEXT;
   `
 ]
 
