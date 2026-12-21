@@ -10,7 +10,8 @@ import { longDay, money } from '../lib/format.ts'
 import { PLAN_NAME } from '../lib/planName.ts'
 import { useLoad } from '../lib/useLoad.ts'
 
-const BENEFITS = ['Seus livros guardados na nuvem', 'A mesma página em todo aparelho', 'Notas e palavras sempre com você']
+/** A mesma página, notas e palavras já vão de graça com a conta: aqui só o que a assinatura acrescenta. */
+const BENEFITS = ['Seus livros guardados na nuvem', 'Até 10 GB para a sua estante', 'Baixe seus livros em qualquer aparelho']
 
 /** A próxima cobrança, só para mostrar. Quem marca a data é a API. */
 function nextCharge(plan: Plan): string {

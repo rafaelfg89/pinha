@@ -14,7 +14,7 @@ export function PlanStatus({ billing, action }: { billing: Billing; action?: Rea
         ? 'Pedimos a devolução do valor. Sua conta gratuita continua com você.'
         : state === 'ended' && sub
           ? `Sua assinatura terminou. Os livros na nuvem ficam para baixar até ${longDay(sub.cloudReadableUntil)}.`
-          : `Leia quantos livros quiser. Para levar tudo a todos os aparelhos, conheça a ${PLAN_NAME}.`
+          : `Sua página, notas e palavras já vão para todos os aparelhos. Para guardar também os livros na nuvem, conheça a ${PLAN_NAME}.`
     return (
       <PlanCard
         tone="ended"

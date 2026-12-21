@@ -29,7 +29,7 @@ export const renewalMail = (at: Date, amountCents: number, renews: boolean): Mai
   subject: renews ? `Sua Pinha Cloud renova em ${day(at)}` : `Sua Pinha Cloud vai até ${day(at)}`,
   lines: renews
     ? [`No dia ${day(at)}, a renovação de ${money(amountCents)} será cobrada no seu cartão.`, 'Quer trocar de plano ou cancelar? É só entrar na sua conta antes dessa data.']
-    : [`O ano que você pagou por Pix termina em ${day(at)}.`, 'Para continuar com seus livros em todos os aparelhos, assine de novo. Os dias que faltam não se perdem.'],
+    : [`O ano que você pagou por Pix termina em ${day(at)}.`, 'Para continuar com seus livros na nuvem, assine de novo. Os dias que faltam não se perdem.'],
   button: { label: renews ? 'Ver minha assinatura' : 'Continuar na Pinha Cloud', path: '/subscription' },
 })
 
