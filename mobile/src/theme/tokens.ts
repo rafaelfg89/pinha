@@ -32,6 +32,8 @@ const light = {
   pinecone: '#7A3B1E',
   success: '#2F7B54',
   danger: '#C03A25',
+  /** Fundo do selo de avisos que apagam algo. */
+  dangerSoft: '#F8DCD6',
   highlight: '#F9D98A',
 }
 
@@ -57,6 +59,7 @@ const dark: typeof light = {
   pinecone: '#B96A45',
   success: '#7CC59A',
   danger: '#F08A74',
+  dangerSoft: '#4A1E17',
   highlight: '#6B5414',
 }
 

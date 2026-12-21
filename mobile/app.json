@@ -39,6 +39,16 @@
       "expo-sqlite",
       "expo-asset",
       "expo-audio",
+      [
+        "expo-notifications",
+        {
+          "sounds": [
+            "./assets/sounds/reading_start.wav",
+            "./assets/sounds/rest_start.wav",
+            "./assets/sounds/session_done.wav"
+          ]
+        }
+      ],
       "./plugins/with-foldable-config",
       [
         "expo-splash-screen",
@@ -51,6 +61,28 @@
             "image": "./assets/splash-icon.png",
             "backgroundColor": "#14221B"
           }
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.com.studioaraucaria.pinhabook",
+          "widgets": [
+            {
+              "name": "ReadingLockScreen",
+              "displayName": "Leitura em andamento",
+              "description": "O tempo da sua leitura e o livro, na tela de bloqueio.",
+              "ios": {
+                "supportedFamilies": [
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ],
+                "initialLayout": "./modules/reading-live/src/widgets/ReadingLockScreenWidget.tsx"
+              },
+              "android": null
+            }
+          ]
         }
       ]
     ],

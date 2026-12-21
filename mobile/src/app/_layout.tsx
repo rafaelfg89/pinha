@@ -7,15 +7,34 @@ import { ShantellSans_400Regular } from '@expo-google-fonts/shantell-sans/400Reg
 import { ShantellSans_500Medium } from '@expo-google-fonts/shantell-sans/500Medium'
 import { ShantellSans_700Bold } from '@expo-google-fonts/shantell-sans/700Bold'
 import { useFonts } from 'expo-font'
-import { Stack } from 'expo-router'
+import * as Notifications from 'expo-notifications'
+import { router, Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
+import { DialogProvider } from '@/components/Dialog'
 import { ToastProvider } from '@/components/Toast'
 import { purgeRemoved } from '@/data/library'
-import { I18nProvider } from '@/i18n'
+import { onLiveAction } from '@/reading/liveSurface'
+import { applyLiveAction, getActiveSession } from '@/reading/session'
+import { I18nProvider, useI18n } from '@/i18n'
 import { useTheme } from '@/theme/useTheme'
 
 // Raiz: pilha com as abas (grupo (tabs)) e as telas que abrem por cima.
+/** Botões da Live Activity (iOS): aplica a ação e abre o cronômetro. */
+function LiveActionBridge() {
+  const { t } = useI18n()
+  useEffect(
+    () =>
+      onLiveAction(action => {
+        const s = getActiveSession()
+        void applyLiveAction(action, t)
+        if (s && action === 'stop') router.push({ pathname: '/session/[bookId]', params: { bookId: s.bookId } })
+      }),
+    [t],
+  )
+  return null
+}
+
 export default function RootLayout() {
   // Fontes empacotadas no app (nada é baixado em tempo de execução). UI v2:
   // Fraunces nos títulos, Shantell Sans na interface, PinhaHand (Shantell
@@ -41,11 +60,22 @@ export default function RootLayout() {
       // limpeza é oportunista: tenta de novo na próxima abertura
     }
   }, [])
+  // Toque no aviso de troca de fase (ou na notificação da sessão): abre o cronômetro.
+  const response = Notifications.useLastNotificationResponse()
+  useEffect(() => {
+    const url = response?.notification.request.content.data?.url
+    if (typeof url === 'string' && url.startsWith('pinhabook://session/')) {
+      const bookId = url.slice('pinhabook://session/'.length).split('?')[0]
+      if (bookId) router.push({ pathname: '/session/[bookId]', params: { bookId } })
+    }
+  }, [response])
   if (!loaded) return null
 
   return (
     <I18nProvider>
       <ToastProvider>
+        <DialogProvider>
+          <LiveActionBridge />
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         <Stack
           screenOptions={{
@@ -67,8 +97,21 @@ export default function RootLayout() {
           />
           <Stack.Screen name="reader/[id]" />
           <Stack.Screen name="word/[term]" />
+          <Stack.Screen
+            name="paper/new"
+            options={{
+              presentation: 'formSheet',
+              sheetGrabberVisible: true,
+              sheetAllowedDetents: [0.92],
+            }}
+          />
+          <Stack.Screen name="paper/[id]" />
+          <Stack.Screen name="paper/notes/[id]" />
+          <Stack.Screen name="session/[bookId]" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+          <Stack.Screen name="finished" />
           <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
         </Stack>
+        </DialogProvider>
       </ToastProvider>
     </I18nProvider>
   )

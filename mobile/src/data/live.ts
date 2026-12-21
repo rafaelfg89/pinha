@@ -2,8 +2,8 @@ import { useMemo, useSyncExternalStore } from 'react'
 
 // Invalidação simples: quem escreve no banco chama notify('books'); telas que
 // leem com useLive('books', …) recalculam. Sem biblioteca de estado externa.
-export type Topic = 'books' | 'vocab' | 'stats' | 'settings'
-const versions: Record<Topic, number> = { books: 0, vocab: 0, stats: 0, settings: 0 }
+export type Topic = 'books' | 'vocab' | 'stats' | 'settings' | 'paper' | 'session'
+const versions: Record<Topic, number> = { books: 0, vocab: 0, stats: 0, settings: 0, paper: 0, session: 0 }
 const listeners = new Set<() => void>()
 
 export function notify(...topics: Topic[]): void {

@@ -1,15 +1,18 @@
 import { router } from 'expo-router'
-import { Plus } from 'lucide-react-native'
+import { BookOpen, Check, Plus, Trash2 } from 'lucide-react-native'
 import { useMemo, useState } from 'react'
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { BookCover } from '@/components/BookCover'
+import { useDialog } from '@/components/Dialog'
 import { EmptyShelf } from '@/components/EmptyShelf'
+import { ActiveSessionCard, PaperTag } from '@/components/reading'
 import { Screen } from '@/components/Screen'
 import { SearchField } from '@/components/SearchField'
 import { useToast } from '@/components/Toast'
 import { Chip } from '@/components/ui'
 import { booksWithWords, hideBook, listBooks, type Book } from '@/data/library'
 import { useLive } from '@/data/live'
+import { hidePaperBook, listPaperBooks, progressOf, setPaperStatus, type PaperBook } from '@/data/paperBooks'
 import { useI18n } from '@/i18n'
 import { bookState } from '@/lib/format'
 import { formatLabelOf } from '@/lib/formats'
@@ -18,6 +21,9 @@ import { minTouch, radius, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/useTheme'
 
 type Filter = 'all' | 'reading' | 'new' | 'done' | 'words'
+type Kind = 'all' | 'digital' | 'paper'
+/** Estado do livro de papel na mesma escala dos digitais. */
+const paperState = (p: PaperBook) => (p.status === 'done' ? 'done' : p.status === 'want' ? 'new' : 'reading')
 type Sort = 'recent' | 'added' | 'title'
 const SORTS: Sort[] = ['recent', 'added', 'title']
 
@@ -28,8 +34,11 @@ export default function LibraryScreen() {
   const { t, locale } = useI18n()
   const { c } = useTheme()
   const toast = useToast()
+  const dialog = useDialog()
   const { widthClass } = useWindowLayout()
   const books = useLive('books', listBooks)
+  const paper = useLive('paper', listPaperBooks)
+  const [kind, setKind] = useState<Kind>('all')
   const withWords = useLive('vocab', booksWithWords)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
@@ -38,9 +47,10 @@ export default function LibraryScreen() {
 
   const counts = useMemo(() => {
     const n = { reading: 0, new: 0, done: 0 }
-    for (const b of books) n[bookState(b)]++
+    if (kind !== 'paper') for (const b of books) n[bookState(b)]++
+    if (kind !== 'digital') for (const p of paper) n[paperState(p)]++
     return n
-  }, [books])
+  }, [books, paper, kind])
 
   const shown = useMemo(() => {
     const q = query.trim().toLocaleLowerCase(locale)
@@ -54,6 +64,17 @@ export default function LibraryScreen() {
     return list // listBooks já vem por "abertos recentemente"
   }, [books, query, filter, sort, withWords, locale])
 
+  const shownPaper = useMemo(() => {
+    if (kind === 'digital' || filter === 'words') return []
+    const q = query.trim().toLocaleLowerCase(locale)
+    const list = paper.filter(p => (!q || `${p.title} ${p.author ?? ''}`.toLocaleLowerCase(locale).includes(q)) && (filter === 'all' || paperState(p) === filter))
+    if (sort === 'added') return [...list].sort((a, b) => b.addedAt - a.addedAt)
+    if (sort === 'title') return [...list].sort((a, b) => a.title.localeCompare(b.title, locale))
+    return list
+  }, [paper, kind, query, filter, sort, locale])
+  const shownDigital = kind === 'paper' ? [] : shown
+  const total = (kind === 'paper' ? 0 : books.length) + (kind === 'digital' ? 0 : paper.length)
+
   // "+" quadrado em ink (Figma V06): adicionar livros.
   const add = (
     <Pressable accessibilityRole="button" accessibilityLabel={t('library.add')} onPress={() => router.push('/add')} style={[styles.add, { backgroundColor: c.ink }]}>
@@ -61,7 +82,7 @@ export default function LibraryScreen() {
     </Pressable>
   )
 
-  if (!books.length) {
+  if (!books.length && !paper.length) {
     return (
       <Screen title={t('tab.library')}>
         <EmptyShelf />
@@ -73,11 +94,38 @@ export default function LibraryScreen() {
     const undo = hideBook(b.id)
     toast({ message: t('library.removed', { title: b.title }), action: { label: t('common.undo'), onPress: undo } })
   }
-  const options = (b: Book) =>
-    Alert.alert(t('library.options', { title: b.title }), undefined, [
-      { text: t('library.remove'), style: 'destructive', onPress: () => remove(b) },
-      { text: t('common.cancel'), style: 'cancel' },
-    ])
+  const removePaper = (p: PaperBook) => {
+    const undo = hidePaperBook(p.id)
+    toast({ message: t('library.removed', { title: p.title }), action: { label: t('common.undo'), onPress: undo } })
+  }
+  // Folha de opções da marca (Figma AV5) no toque longo.
+  const options = async (b: Book) => {
+    const reading = bookState(b) === 'reading'
+    const choice = await dialog.options({
+      title: b.title,
+      subtitle: [b.author, formatLabelOf(b.format), reading ? `${Math.round(b.progress * 100)}%` : null].filter(Boolean).join(' · '),
+      options: [
+        { id: 'open', label: reading && b.page ? t('library.continueFrom', { page: b.page }) : t('library.openBook'), icon: BookOpen },
+        { id: 'remove', label: t('library.removeConfirm'), icon: Trash2, destructive: true },
+      ],
+    })
+    if (choice === 'open') router.push({ pathname: '/reader/[id]', params: { id: b.id } })
+    if (choice === 'remove') remove(b)
+  }
+  const paperOptions = async (p: PaperBook) => {
+    const choice = await dialog.options({
+      title: p.title,
+      subtitle: [p.author, t('paper.tag')].filter(Boolean).join(' · '),
+      options: [
+        { id: 'open', label: t('library.openBook'), icon: BookOpen },
+        ...(p.status !== 'done' ? [{ id: 'done', label: t('paper.markDone'), icon: Check }] : []),
+        { id: 'remove', label: t('library.removeConfirm'), icon: Trash2, destructive: true },
+      ],
+    })
+    if (choice === 'open') router.push({ pathname: '/paper/[id]', params: { id: p.id } })
+    if (choice === 'done') setPaperStatus(p.id, 'done')
+    if (choice === 'remove') removePaper(p)
+  }
 
   // Colunas pela largura real da área (já sem o trilho): capas de ~96–140.
   const compact = widthClass === 'compact'
@@ -89,7 +137,7 @@ export default function LibraryScreen() {
   return (
     <Screen
       title={t('tab.library')}
-      note={t('library.summary', { count: books.length, reading: counts.reading, done: counts.done })}
+      note={t('library.summary', { count: books.length + paper.length, reading: counts.reading, done: counts.done })}
       actions={
         <>
           {compact ? null : searchBox}
@@ -98,28 +146,65 @@ export default function LibraryScreen() {
       }
     >
       {compact ? searchBox : null}
+      <ActiveSessionCard />
+      {paper.length && books.length ? (
+        <View style={styles.chips}>
+          <Chip label={t('library.kind.digital', { count: books.length })} selected={kind === 'digital'} onPress={() => setKind(kind === 'digital' ? 'all' : 'digital')} />
+          <Chip label={t('library.kind.paper', { count: paper.length })} selected={kind === 'paper'} onPress={() => setKind(kind === 'paper' ? 'all' : 'paper')} />
+        </View>
+      ) : null}
       <View style={styles.chips}>
-        <Chip label={t('library.filter.all', { count: books.length })} selected={filter === 'all'} onPress={() => setFilter('all')} />
+        <Chip label={t('library.filter.all', { count: total })} selected={filter === 'all'} onPress={() => setFilter('all')} />
         <Chip label={t('library.filter.reading', { count: counts.reading })} selected={filter === 'reading'} onPress={() => setFilter('reading')} />
         <Chip label={t('library.filter.new', { count: counts.new })} selected={filter === 'new'} onPress={() => setFilter('new')} />
         <Chip label={t('library.filter.done', { count: counts.done })} selected={filter === 'done'} onPress={() => setFilter('done')} />
-        <Chip label={t('library.filter.words')} selected={filter === 'words'} onPress={() => setFilter('words')} />
+        {kind !== 'paper' ? <Chip label={t('library.filter.words')} selected={filter === 'words'} onPress={() => setFilter('words')} /> : null}
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${t('library.sort')} ${t(`library.sort.${sort}`)}`}
-        onPress={() => setSort(SORTS[(SORTS.indexOf(sort) + 1) % SORTS.length])}
-        hitSlop={8}
-        style={styles.sort}
-      >
-        <Text style={[type.callout, { color: c.emberText, fontFamily: 'Shantell-Bold' }]}>
-          {t('library.sort')} {t(`library.sort.${sort}`).toLocaleLowerCase(locale)}
-        </Text>
-      </Pressable>
+      <View style={styles.links}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t('library.sort')} ${t(`library.sort.${sort}`)}`}
+          onPress={() => setSort(SORTS[(SORTS.indexOf(sort) + 1) % SORTS.length])}
+          hitSlop={8}
+          style={styles.sort}
+        >
+          <Text style={[type.callout, { color: c.emberText, fontFamily: 'Shantell-Bold' }]}>
+            {t('library.sort')} {t(`library.sort.${sort}`).toLocaleLowerCase(locale)}
+          </Text>
+        </Pressable>
+        <Pressable accessibilityRole="link" onPress={() => router.push('/finished')} hitSlop={8} style={styles.sort}>
+          <Text style={[type.callout, { color: c.textPrimary, fontFamily: 'Shantell-Bold', textDecorationLine: 'underline' }]}>{t('library.finishedLink')}</Text>
+        </Pressable>
+      </View>
 
-      {!shown.length ? <Text style={[type.body, { color: c.textSecondary }]}>{t('library.empty')}</Text> : null}
+      {!shownDigital.length && !shownPaper.length ? <Text style={[type.body, { color: c.textSecondary }]}>{t('library.empty')}</Text> : null}
       <View style={styles.grid} onLayout={e => setGridW(e.nativeEvent.layout.width)}>
-        {shown.map(b => {
+        {shownPaper.map(p => {
+          const s = paperState(p)
+          const pct = Math.round(progressOf(p) * 100)
+          const status = s === 'done' ? t('library.statusDone') : p.status === 'want' ? t('paper.status.want') : pct ? `${pct}%` : t('paper.status.reading')
+          return (
+            <Pressable
+              key={p.id}
+              accessibilityRole="button"
+              accessibilityLabel={t('library.paperA11y', { title: p.title, author: p.author ?? t('library.unknownAuthor'), status })}
+              accessibilityActions={[{ name: 'remove', label: t('library.remove') }]}
+              onAccessibilityAction={e => {
+                if (e.nativeEvent.actionName === 'remove') removePaper(p)
+              }}
+              onPress={() => router.push({ pathname: '/paper/[id]', params: { id: p.id } })}
+              onLongPress={() => void paperOptions(p)}
+              style={[styles.item, { width: itemW }]}
+            >
+              <BookCover title={p.title} author={p.author} seed={p.id} color={p.coverColor} width={itemW} />
+              <View style={styles.paperMeta}>
+                <PaperTag />
+                <Text style={[type.caption, { color: c.textSecondary }]}>{status}</Text>
+              </View>
+            </Pressable>
+          )
+        })}
+        {shownDigital.map(b => {
           const s = bookState(b)
           const pct = Math.round(b.progress * 100)
           const status = s === 'done' ? t('library.statusDone') : s === 'new' ? t('library.statusNew') : `${pct}%`
@@ -139,7 +224,7 @@ export default function LibraryScreen() {
                 if (e.nativeEvent.actionName === 'remove') remove(b)
               }}
               onPress={() => router.push({ pathname: '/reader/[id]', params: { id: b.id } })}
-              onLongPress={() => options(b)}
+              onLongPress={() => void options(b)}
               style={[styles.item, { width: itemW }]}
             >
               <BookCover title={b.title} author={b.author} seed={b.id} width={itemW} />
@@ -157,6 +242,8 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   sort: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
   searchWide: { width: 320 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, rowGap: 20 },
   item: { gap: 6 },
+  paperMeta: { gap: 4 },
 })

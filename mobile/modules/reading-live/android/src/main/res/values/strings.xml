@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="reading_live_channel_name">Sessão de leitura</string>
+  <string name="reading_live_channel_description">Mostra o tempo da leitura em andamento na tela de bloqueio.</string>
+</resources>

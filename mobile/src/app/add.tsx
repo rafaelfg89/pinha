@@ -1,8 +1,9 @@
 import { router } from 'expo-router'
 import { ChevronRight, Info, X } from 'lucide-react-native'
 import { useState } from 'react'
-import { AccessibilityInfo, ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { AccessibilityInfo, ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { PaperIcon } from '@/components/brand'
+import { useDialog } from '@/components/Dialog'
 import { IconButton } from '@/components/IconButton'
 import { FormatBadge, ListRow, RowGroup } from '@/components/ui'
 import { importFromPicker } from '@/data/library'
@@ -16,6 +17,7 @@ export default function AddBooksScreen() {
   const { t } = useI18n()
   const { c } = useTheme()
   const [busy, setBusy] = useState(false)
+  const dialog = useDialog()
 
   const pick = async () => {
     setBusy(true)
@@ -28,7 +30,7 @@ export default function AddBooksScreen() {
         r.unsupported.length ? t('library.unsupported', { names: r.unsupported.join(', ') }) : null,
       ].filter(Boolean) as string[]
       const msg = parts.join('. ')
-      if (r.duplicates || r.unsupported.length) Alert.alert(t('add.title'), msg)
+      if (r.duplicates || r.unsupported.length) await dialog.info({ title: r.added ? t('add.partialTitle') : t('add.title'), message: msg })
       else if (msg) AccessibilityInfo.announceForAccessibility(msg)
       if (r.added) router.back()
     } finally {
@@ -52,6 +54,13 @@ export default function AddBooksScreen() {
           left={<PaperIcon name="library" size={22} />}
           right={busy ? <ActivityIndicator color={c.textSecondary} /> : <ChevronRight size={20} color={c.textSecondary} />}
           onPress={busy ? undefined : pick}
+        />
+        <ListRow
+          title={t('add.paper')}
+          subtitle={t('add.paper.sub')}
+          left={<PaperIcon name="reader" size={22} />}
+          right={<ChevronRight size={20} color={c.textSecondary} />}
+          onPress={() => router.replace('/paper/new')}
         />
         <ListRow title={t('add.share')} subtitle={t('add.share.sub')} left={<PaperIcon name="sync" size={22} />} />
       </RowGroup>

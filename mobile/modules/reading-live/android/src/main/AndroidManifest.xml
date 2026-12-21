@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Notificação da sessão de leitura (pedida em tempo de execução pelo app, Android 13+). -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- Live Update do Android 16: permissão normal, sem diálogo. -->
+  <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+
+  <application>
+    <!-- Troca a notificação para a próxima fase do pomodoro com o app suspenso. -->
+    <receiver
+      android:name="expo.modules.readinglive.ReadingLiveAlarmReceiver"
+      android:exported="false" />
+  </application>
+</manifest>

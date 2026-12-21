@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native'
+import type { CoverColor } from '@/data/paperBooks'
 import { paperShadow } from '@/theme/tokens'
 
 // Capa gerada (Figma: v2/Capa). Papéis da paleta v2, título manuscrito que
@@ -13,6 +14,16 @@ const COVERS = [
   { bg: '#223D31', title: '#F6EEE3', author: '#C9D2C5' }, // forest
 ] as const
 
+/** Capa escolhida para o livro de papel (cor da paleta, no lugar do sorteio pelo id). */
+const BY_COLOR: Record<CoverColor, (typeof COVERS)[number] | { bg: string; title: string; author: string }> = {
+  ink: COVERS[0],
+  sage: COVERS[1],
+  blush: COVERS[2],
+  butter: { bg: '#F3C969', title: '#161513', author: '#4A3A10' },
+  ember: COVERS[4],
+  forest: COVERS[5],
+}
+
 /** Hash FNV-1a: espalha bem os ids (UUID) entre as seis capas. */
 export function coverStyle(seed: string) {
   let h = 0x811c9dc5
@@ -20,10 +31,10 @@ export function coverStyle(seed: string) {
   return COVERS[h % COVERS.length]
 }
 
-export function BookCover({ title, author, seed, width = 104 }: { title: string; author: string | null; seed: string; width?: number }) {
+export function BookCover({ title, author, seed, width = 104, color }: { title: string; author: string | null; seed: string; width?: number; color?: CoverColor }) {
   const height = Math.round(width * 1.42)
   const scale = width / 104
-  const look = coverStyle(seed)
+  const look = color ? BY_COLOR[color] : coverStyle(seed)
   // Palavra longa ("Frankenstein") não pode quebrar no meio: a fonte diminui até
   // a maior palavra caber na largura útil (~0,72 em por letra na letra manuscrita).
   const inner = width - 22 * scale

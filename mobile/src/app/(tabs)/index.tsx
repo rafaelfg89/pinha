@@ -3,12 +3,15 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { BookCover } from '@/components/BookCover'
 import { Button } from '@/components/Button'
 import { EmptyShelf } from '@/components/EmptyShelf'
+import { ActiveSessionCard, PaperTag } from '@/components/reading'
 import { Screen } from '@/components/Screen'
 import { ProgressBar } from '@/components/ui'
 import { WeekCard } from '@/components/WeekCard'
 import { WordCard } from '@/components/WordCard'
 import { listBooks, type Book } from '@/data/library'
 import { useLive } from '@/data/live'
+import { listPaperBooks, progressOf, type PaperBook } from '@/data/paperBooks'
+import { useActiveSession } from '@/reading/session'
 import { settings, useSetting } from '@/data/settings'
 import { getWord, listWords } from '@/data/vocabulary'
 import { intlLocale, useI18n } from '@/i18n'
@@ -28,6 +31,9 @@ export default function HomeScreen() {
   const { twoPane } = useWindowLayout()
   const books = useLive('books', listBooks)
   const words = useLive('vocab', listWords)
+  const paperReading = useLive('paper', () => listPaperBooks().find(p => p.status === 'reading') ?? null)
+  const { session } = useActiveSession()
+  const paperCard = session ? <ActiveSessionCard /> : paperReading ? <PaperCard book={paperReading} primary={!books.length} /> : null
   const name = useSetting(settings.name)
   const hello = name ? t('home.greetingName', { greeting: greeting(t), name: name.split(' ')[0] }) : greeting(t)
   const today = new Date().toLocaleDateString(intlLocale(locale), { weekday: 'long', day: 'numeric', month: 'long' })
@@ -36,6 +42,7 @@ export default function HomeScreen() {
   if (!books.length) {
     return (
       <Screen title={hello} subtitle={subtitle}>
+        {paperCard}
         <EmptyShelf />
       </Screen>
     )
@@ -124,6 +131,7 @@ export default function HomeScreen() {
         <View style={styles.columns}>
           <View style={styles.mainCol}>
             {continueCard}
+            {paperCard}
             <WeekCard showYear />
           </View>
           <View style={styles.sideCol}>
@@ -134,6 +142,7 @@ export default function HomeScreen() {
       ) : (
         <>
           {continueCard}
+          {paperCard}
           <WeekCard />
           {shelf}
         </>
@@ -152,6 +161,31 @@ function SectionHead({ title, action, onAction }: { title: string; action: strin
       <Pressable accessibilityRole="button" hitSlop={10} onPress={onAction}>
         <Text style={[type.callout, { color: c.emberText }]}>{action}</Text>
       </Pressable>
+    </View>
+  )
+}
+
+/** Livro de papel em leitura (Figma F01): atalho para começar uma sessão. */
+function PaperCard({ book, primary }: { book: PaperBook; primary: boolean }) {
+  const { c } = useTheme()
+  const { t } = useI18n()
+  const pct = Math.round(progressOf(book) * 100)
+  return (
+    <View style={[styles.card, { backgroundColor: c.card, borderColor: c.lineSoft }]}>
+      <View style={styles.continueRow}>
+        <BookCover title={book.title} author={book.author} seed={book.id} color={book.coverColor} width={72} />
+        <View style={styles.info}>
+          <PaperTag />
+          <Text style={[type.headline, { color: c.textPrimary }]} numberOfLines={2}>
+            {book.title}
+          </Text>
+          <Text style={[type.caption, { color: c.textSecondary }]}>
+            {book.pageCount ? t('paper.pageOf', { page: book.currentPage ?? 0, total: book.pageCount, pct }) : t('paper.status.reading')}
+          </Text>
+          {book.pageCount ? <ProgressBar value={progressOf(book)} label={t('home.percentRead', { pct })} style={styles.progress} /> : null}
+        </View>
+      </View>
+      <Button variant={primary ? 'primary' : 'secondary'} label={t('paper.start')} onPress={() => router.push({ pathname: '/paper/[id]', params: { id: book.id } })} />
     </View>
   )
 }

@@ -60,6 +60,47 @@ const MIGRATIONS: string[] = [
    ALTER TABLE vocabulary ADD COLUMN entry TEXT;
    ALTER TABLE occurrences ADD COLUMN locator TEXT;
    ALTER TABLE books ADD COLUMN deleted_at INTEGER;`,
+  // 4: livros de papel, sessões cronometradas (livre ou pomodoro) e notas.
+  // O tempo lido também entra em reading_days, então metas, sequência e
+  // estatísticas contam a leitura no papel junto com a digital.
+  `CREATE TABLE paper_books (
+     id TEXT PRIMARY KEY,
+     title TEXT NOT NULL,
+     author TEXT,
+     page_count INTEGER,
+     current_page INTEGER,
+     status TEXT NOT NULL DEFAULT 'reading',
+     cover_color TEXT NOT NULL DEFAULT 'sage',
+     cover_uri TEXT,
+     rating INTEGER,
+     added_at INTEGER NOT NULL,
+     started_at INTEGER,
+     finished_at INTEGER,
+     updated_at INTEGER NOT NULL,
+     deleted_at INTEGER
+   );
+   CREATE TABLE reading_sessions (
+     id TEXT PRIMARY KEY,
+     book_id TEXT NOT NULL,
+     mode TEXT NOT NULL,
+     started_at INTEGER NOT NULL,
+     ended_at INTEGER NOT NULL,
+     read_seconds INTEGER NOT NULL DEFAULT 0,
+     rest_seconds INTEGER NOT NULL DEFAULT 0,
+     blocks_done INTEGER NOT NULL DEFAULT 0,
+     start_page INTEGER,
+     end_page INTEGER
+   );
+   CREATE INDEX reading_sessions_book ON reading_sessions(book_id, started_at);
+   CREATE TABLE book_notes (
+     id TEXT PRIMARY KEY,
+     book_id TEXT NOT NULL,
+     page INTEGER,
+     text TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   );
+   CREATE INDEX book_notes_book ON book_notes(book_id, created_at);`,
 ]
 
 export function getDb(): SQLiteDatabase {

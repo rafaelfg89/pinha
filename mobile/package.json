@@ -8,6 +8,7 @@
     "@expo-google-fonts/inter": "^0.4.3",
     "@expo-google-fonts/literata": "^0.4.3",
     "@expo-google-fonts/shantell-sans": "^0.4.1",
+    "@expo/ui": "~58.2.0",
     "expo": "~58.1.4",
     "expo-asset": "~58.0.21",
     "expo-audio": "~58.0.12",
@@ -20,12 +21,14 @@
     "expo-font": "~58.0.12",
     "expo-linking": "~58.0.17",
     "expo-localization": "~58.0.5",
+    "expo-notifications": "~58.1.12",
     "expo-router": "~58.1.1",
     "expo-speech": "~58.0.4",
     "expo-splash-screen": "~58.0.15",
     "expo-sqlite": "~58.0.19",
     "expo-status-bar": "~58.0.6",
     "expo-symbols": "~58.0.5",
+    "expo-widgets": "~58.0.34",
     "lucide-react-native": "^1.94.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -52,7 +55,8 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "build:reader": "node scripts/build-reader.mjs"
+    "build:reader": "node scripts/build-reader.mjs",
+    "test:timer": "node scripts/test-timer.mjs"
   },
   "private": true
 }
