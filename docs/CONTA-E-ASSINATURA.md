@@ -1,11 +1,11 @@
 # Conta, assinatura e sincronização
 
-_Revisado em 20/12/2026: sem ferramentas de terceiros (sem RevenueCat e sem Stripe). Telas no Figma, página **07 · Mobile**, telas M17 a M20._
+_Revisado em 20/12/2026: sem ferramentas de terceiros (sem RevenueCat e sem Stripe) e **login só social (Google ou Apple)**. O servidor está em [`api/`](../api/README.md), com o contrato das rotas. Telas no Figma, página **07 · Mobile**, telas M17 a M20._
 
 ## 1. O que queremos
 
 - **Sem login, o app é completo** no Windows, no Android e no iOS.
-- **Login é opcional** e serve para a assinatura.
+- **Login é opcional.** A conta é gratuita, e a Pinha Nuvem é a parte paga. Logo depois da primeira entrada vem o aceite dos termos, com o compartilhamento de dados de leitura (ver [DADOS-E-RASTREAMENTO.md](DADOS-E-RASTREAMENTO.md)). **Só login social: Google ou Apple.** Não existe cadastro por e-mail nem senha.
 - **Pinha Nuvem (pago):** guarda os livros e os dados de leitura no servidor do Pinha Book e sincroniza entre aparelhos. Uma assinatura vale em todas as plataformas.
 
 ## 2. Arquitetura (tudo no servidor do Pinha Book)
@@ -23,7 +23,7 @@ flowchart LR
     AS[App Store]
   end
   subgraph Servidor["Servidor do Pinha Book"]
-    AU[Login próprio<br/>link por e-mail]
+    AU[Login social<br/>Google · Apple]
     API[API: sync, recibos, eventos]
     DB[(Postgres)]
     FS[(Arquivos<br/>dos livros)]
@@ -39,13 +39,23 @@ flowchart LR
   BO --> DB
 ```
 
-## 3. Login próprio
+## 3. Login social (Google ou Apple)
 
-- **E-mail com link de uso único**, válido por 15 minutos. Sem senha para guardar e sem provedor de identidade externo.
-- O e-mail sai de uma caixa do próprio domínio (SMTP do servidor ou da hospedagem).
-- **Apple e Google (opcional):** a Apple só exige "Entrar com a Apple" se o app oferecer login social. Com só e-mail, nenhum dos dois é necessário. O Figma mostra os botões; podem sair se você quiser zero terceiros.
-- **No Windows:** o link abre o app pelo protocolo `pinhabook://`. No celular, abre por _universal link_ ou _app link_ do domínio.
-- **Exclusão de conta dentro do app:** obrigatória na Apple e exigida pela LGPD (tela M20).
+- **Só Google e Apple.** A primeira entrada cria a conta; não há cadastro por e-mail, senha nem link mágico. Com Google, a App Store exige "Entrar com a Apple" (diretriz 4.8) — por isso os dois.
+- **O servidor confere o token** do provedor (assinatura, emissor, audiência, nonce) e emite a sessão própria: acesso de 15 minutos e renovação rotativa de 60 dias.
+- **Google e Apple com o mesmo e-mail verificado** caem na mesma conta. Se a Apple esconder o e-mail, viram duas contas — não há como provar que são a mesma pessoa.
+- **Guardamos o mínimo:** nenhum nome; o e-mail só cifrado (para a pessoa ver em "Conta") e como chave de ligação. O backoffice só vê um pseudônimo.
+
+| Plataforma | Google | Apple |
+|---|---|---|
+| iOS | SDK nativo → `id_token` | Sign in with Apple nativo |
+| Android | SDK nativo → `id_token` | fluxo web da Apple, volta por `pinhabook://` |
+| Windows | navegador do sistema + loopback `127.0.0.1` + PKCE (webview embutida o Google bloqueia) | fluxo web da Apple, volta ao loopback |
+| Web | Google Identity Services | fluxo web da Apple |
+
+- **Apple pela web:** a Apple só devolve em HTTPS num domínio registrado (localhost é recusado). Ela volta para a API, que devolve ao app um código de uso único de 2 minutos, trocado por sessão só com o segredo PKCE que o app gerou — um link `pinhabook://` interceptado não serve para nada.
+- **Exclusão de conta dentro do app** (App Store 5.1.1(v) e LGPD, tela M20): apaga a conta e revoga o acesso à Apple ID na própria Apple. Antes de confirmar, o app avisa que a assinatura continua na loja e mostra como cancelar.
+- **Sair de todos os aparelhos:** derruba todas as sessões na hora.
 
 ## 4. Cobrança: cada loja cobra, o servidor valida
 
@@ -57,7 +67,9 @@ As lojas obrigam o uso da cobrança delas para assinaturas digitais no celular. 
 | Android | Google Play Billing | Google Play Developer API + notificações em tempo real |
 | Windows | Assinatura da Microsoft Store | Microsoft Store collections/purchase API |
 
-- O servidor guarda tudo numa tabela `entitlements` (loja, plano, validade, status). É ela que libera upload e sync.
+- O servidor guarda tudo numa tabela `entitlement` (loja, plano, validade, status). É ela que libera upload e sync — nunca o que o app diz.
+- **Uma assinatura, uma conta:** na compra, o app grava o identificador opaco da conta (`appAccountToken`, `obfuscatedAccountId`, `publisherUserId`). O mesmo recibo em outra conta é recusado.
+- A Microsoft não avisa renovação: o app do Windows revalida ao abrir.
 - Comprou no Windows e abriu no iPhone? Funciona, desde que o app do iPhone também ofereça a compra pela Apple (regra de serviços multiplataforma).
 
 ## 5. Sincronização
@@ -69,14 +81,18 @@ As lojas obrigam o uso da cobrança delas para assinaturas digitais no celular. 
   - marcadores, destaques e configurações: último a escrever vence;
   - palavras: únicas por (usuário, palavra), e as ocorrências somam;
   - estatísticas: um registro por aparelho, e os totais somam.
-- **Livros:** ficam guardados pela impressão digital SHA-256. O mesmo arquivo nunca sobe duas vezes, e cada plano tem uma cota (por exemplo, 10 GB).
+- **Coleções:** livros, posições, marcadores, destaques, palavras, ocorrências, estatísticas por dia e ajustes. A palavra é única por idioma e termo; dois aparelhos que salvam a mesma palavra offline são juntados pelo servidor.
+- **Livros:** identificados pelo MD5 que o app calcula (o Windows passa a calcular o MD5 também). Na mesma conta, o mesmo arquivo nunca sobe duas vezes. Entre contas, cada uma envia o arquivo inteiro — saber o hash não dá o livro a ninguém — e o servidor guarda uma cópia só, pelo SHA-256 que ele mesmo calcula.
+- **Envio pelo celular:** em partes de até 8 MB, retomável de onde parou. O servidor confere o MD5, o formato pelos bytes e recusa DRM (Adobe, LCP, FairPlay, Kindle/Mobipocket). O que sobe pelo celular aparece no Windows e na web pelo próprio sync.
+- **Cota:** por conta (10 GB de exemplo), contada pelo tamanho de cada livro.
+- **Arquivos privados:** nada é público; o download é por link assinado que vale 5 minutos, para um arquivo e uma conta.
 - **Offline:** tudo continua local. O sync alcança quando a internet volta.
 
 ## 6. Ciclo de vida
 
 - **Assinou:** o recibo é validado e a nuvem é liberada na hora.
 - **Cancelou ou expirou:** os dados locais ficam intactos. A nuvem fica **somente leitura por 90 dias**, com aviso e "Baixar todos os meus dados". Depois disso, é apagada.
-- **Excluiu a conta:** apaga banco, arquivos e eventos. O app local continua funcionando.
+- **Excluiu a conta:** apaga banco, arquivos e eventos e revoga o acesso à Apple ID. Fica só o registro da cobrança, sem dono, e a prova de que o pedido foi atendido. O app local continua funcionando.
 
 ## 7. Direitos autorais e termos
 
@@ -89,14 +105,15 @@ A nuvem é um **armário pessoal**: arquivos privados, sem compartilhamento nem 
 | **0** | Windows na Microsoft Store, só local (pacote pronto) |
 | **1** | App mobile local (React Native): biblioteca, leitor PDF/EPUB/MOBI/AZW3/FB2/CBZ/TXT, dicionário, salvos, estatísticas |
 | **2** | Servidor próprio: analytics + backoffice (ver [DADOS-E-RASTREAMENTO.md](DADOS-E-RASTREAMENTO.md)) |
-| **3** | Login por e-mail + Pinha Nuvem (sync, arquivos, recibos das três lojas) |
+| **3** | Login social (Google e Apple) + Pinha Nuvem (sync, arquivos, recibos das três lojas). **Servidor pronto em `api/`**; falta ligar nos apps e criar as contas |
 | **4** | Publicação no Google Play e na App Store |
 
 ## 9. Decisões pendentes
 
-- Onde o servidor roda: VPS própria ou Postgres gerenciado.
-- Preço mensal e anual, e cota de armazenamento.
-- Login: só e-mail, ou também Apple e Google.
+- Onde o servidor roda: VPS própria ou Postgres gerenciado (a API é a mesma; os livros precisam de disco persistente com backup).
+- Preço mensal e anual, e cota de armazenamento (o seed usa R$ 9,90 / R$ 89,90 e 10 GB só de exemplo).
+- Domínio da API (HTTPS obrigatório para o retorno da Apple).
+- ~~Login: só e-mail, ou também Apple e Google~~ → **decidido: só Google e Apple** (20/12/2026).
 - Contas de desenvolvedor:
   - Google Play Console: US$ 25, uma vez;
   - Apple Developer: US$ 99 por ano;

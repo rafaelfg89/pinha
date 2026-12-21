@@ -184,7 +184,7 @@ Nenhuma exige formulário próprio depois do ajuste no `app.json` (microfone, á
 |---|---|
 | Internet | dicionário, tradução, busca de livros e conta |
 | Notificações | andamento da sessão de leitura |
-| Câmera (na versão com livros de papel por código de barras) | ler o código e fotografar a capa |
+| Câmera | ler o código de barras do livro de papel e fotografar a capa. A imagem não sai do aparelho |
 | Vibração, reinício do aparelho | avisos da sessão |
 
 ## 5. Segurança dos dados

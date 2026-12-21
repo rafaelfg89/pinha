@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native'
+import { Image, StyleSheet, Text, View } from 'react-native'
 import type { CoverColor } from '@/data/paperBooks'
 import { paperShadow } from '@/theme/tokens'
 
@@ -31,9 +31,25 @@ export function coverStyle(seed: string) {
   return COVERS[h % COVERS.length]
 }
 
-export function BookCover({ title, author, seed, width = 104, color }: { title: string; author: string | null; seed: string; width?: number; color?: CoverColor }) {
+export function BookCover({ title, author, seed, width = 104, color, imageUri }: {
+  title: string
+  author: string | null
+  seed: string
+  width?: number
+  color?: CoverColor
+  /** Foto da capa (livro de papel). Mantém a lombada por cima, como nas capas geradas. */
+  imageUri?: string | null
+}) {
   const height = Math.round(width * 1.42)
   const scale = width / 104
+  if (imageUri) {
+    return (
+      <View accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.cover, paperShadow, { width, height }]}>
+        <Image source={{ uri: imageUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        <View style={[styles.spine, { width: 5 * scale }]} />
+      </View>
+    )
+  }
   const look = color ? BY_COLOR[color] : coverStyle(seed)
   // Palavra longa ("Frankenstein") não pode quebrar no meio: a fonte diminui até
   // a maior palavra caber na largura útil (~0,72 em por letra na letra manuscrita).

@@ -64,6 +64,22 @@
           ]
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O Pinha Book usa a foto que você escolher só como capa do seu livro de papel. Ela fica guardada no aparelho.",
+          "cameraPermission": "O Pinha Book usa a câmera para ler o código de barras e fotografar a capa do seu livro de papel. A foto fica guardada no aparelho.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "O Pinha Book usa a câmera para ler o código de barras e fotografar a capa do seu livro de papel. A foto fica guardada no aparelho.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
       "./plugins/with-foldable-config",
       [
         "expo-splash-screen",

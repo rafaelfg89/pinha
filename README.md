@@ -77,7 +77,7 @@ Palavras, páginas e trechos ficam em **Salvos**, sempre com o livro e a página
 - **Leitor completo:** sumário do PDF, marcadores, busca (`Ctrl F`), zoom, navegação por teclado, tema escuro e **leitura em voz alta** da página.
 - **Biblioteca:** capas geradas a partir da 1ª página, importação por arquivo, pasta inteira ou arrastando para a janela; abre direto pelo "Abrir com" do Windows.
 - **Estatísticas e metas** de leitura diária e anual.
-- **Local e privado:** tudo fica no seu computador.
+- **Conta gratuita opcional**, com Google ou Apple.
 
 ## Instalação
 
@@ -174,7 +174,7 @@ docs           planejamento, screenshots e imagens do processo
 
 ## Privacidade
 
-Biblioteca, progresso, vocabulário e estatísticas ficam apenas no seu computador, em `%APPDATA%\Pinha\pinha.db`. Os PDFs continuam onde você os guardou — o Pinha Book só lembra o caminho. A única coisa que sai do computador é a palavra (ou frase) consultada, enviada ao dicionário e ao serviço de tradução.
+Sem conta, o app não envia dados de leitura nem de uso. Com conta e termos aceitos, livros lidos, hábitos de leitura e uso do app são compartilhados com o servidor do Pinha Book, e cada grupo pode ser desligado em Ajustes › Privacidade. Palavras consultadas vão para o dicionário e o serviço de tradução. A busca de livros de papel, quando usada, envia o texto ou ISBN ao [Open Library](https://openlibrary.org), sem dados da conta. Detalhes em [PRIVACIDADE.md](PRIVACIDADE.md) e [TERMOS.md](TERMOS.md).
 
 ## Roadmap
 

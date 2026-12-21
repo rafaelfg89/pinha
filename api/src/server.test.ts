@@ -1,0 +1,234 @@
+/**
+ * As rotas, pelo servidor de verdade (`inject`, sem socket).
+ *
+ * O Bardofolk aprendeu que teste de módulo não prova rota: lá uma rota
+ * registrada duas vezes impediu a API de subir com todos os testes verdes.
+ * Aqui o servidor é montado inteiro, e o que se testa é o que só existe na
+ * camada HTTP: quem entra em qual porta, CORS, tetos, e o envelope de erro.
+ */
+
+import assert from 'node:assert/strict'
+import { after, before, describe, it } from 'node:test'
+import type { FastifyInstance } from 'fastify'
+import { SignJWT } from 'jose'
+import { randomUUID } from 'node:crypto'
+import { eq } from 'drizzle-orm'
+import { closeConnection, db } from './db/client.ts'
+import { events } from './db/schema.ts'
+import { env } from './env.ts'
+import { createServer } from './server.ts'
+import { cleanupAccounts, device, googleToken, grantCloud, installProviderKeys, md5, pdf, trackAccount } from './test/helpers.ts'
+
+let app: FastifyInstance
+
+async function login(sub: string) {
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/google',
+    payload: { idToken: await googleToken({ sub }), device: device(sub.slice(-4)) },
+  })
+  assert.equal(res.statusCode, 200, res.body)
+  const data = res.json().data
+  trackAccount(data.account.id)
+  return data as { accessToken: string; refreshToken: string; account: { id: string } }
+}
+
+const auth = (token: string) => ({ authorization: `Bearer ${token}` })
+
+describe('o servidor', () => {
+  before(async () => {
+    await installProviderKeys()
+    app = await createServer()
+    await app.ready()
+  })
+  after(async () => {
+    await cleanupAccounts()
+    await app.close()
+  })
+
+  it('liga, com as rotas que os apps e o backoffice chamam', () => {
+    const routes: Array<[string, string]> = [
+      ['POST', '/v1/auth/google'], ['POST', '/v1/auth/google/desktop'], ['POST', '/v1/auth/apple'],
+      ['GET', '/v1/auth/apple/start'], ['POST', '/v1/auth/apple/callback'], ['POST', '/v1/auth/handoff'],
+      ['POST', '/v1/auth/refresh'], ['POST', '/v1/auth/logout'], ['POST', '/v1/auth/logout-all'],
+      ['GET', '/v1/me'], ['GET', '/v1/me/export'], ['DELETE', '/v1/me'], ['POST', '/v1/me/terms'],
+      ['POST', '/v1/sync/push'], ['GET', '/v1/sync/pull'],
+      ['POST', '/v1/uploads'], ['PUT', '/v1/uploads/:id'], ['POST', '/v1/uploads/:id/complete'],
+      ['GET', '/v1/files'], ['POST', '/v1/files/:md5/url'], ['GET', '/v1/files/download'],
+      ['POST', '/v1/store/apple'], ['POST', '/v1/store/google'], ['POST', '/v1/store/microsoft'],
+      ['POST', '/v1/webhooks/apple'], ['POST', '/v1/webhooks/google'],
+      ['POST', '/v1/events'], ['POST', '/v1/events/forget'],
+      ['GET', '/v1/admin/overview'], ['GET', '/v1/admin/retention'], ['GET', '/v1/admin/users'],
+      ['GET', '/v1/admin/health'], ['GET', '/v1/admin/subscriptions'], ['GET', '/v1/admin/privacy'],
+      ['GET', '/v1/admin/reading'],
+    ]
+    for (const [method, url] of routes) {
+      assert.ok(app.hasRoute({ method: method as 'GET', url }), `falta ${method} ${url}`)
+    }
+  })
+
+  it('a entrada do backoffice sem Google não existe fora de ADMIN_DEV_LOGIN', () => {
+    assert.equal(app.hasRoute({ method: 'POST', url: '/v1/admin/auth/dev' }), false)
+  })
+
+  it('CORS: só as origens da lista; o app sem Origin passa', async () => {
+    const evil = await app.inject({ method: 'GET', url: '/health', headers: { origin: 'https://evil.example' } })
+    assert.equal(evil.headers['access-control-allow-origin'], undefined)
+    const ours = await app.inject({ method: 'GET', url: '/health', headers: { origin: 'https://backoffice.pinha.test' } })
+    assert.equal(ours.headers['access-control-allow-origin'], 'https://backoffice.pinha.test')
+    const app_ = await app.inject({ method: 'GET', url: '/health' })
+    assert.equal(app_.statusCode, 200)
+  })
+
+  it('não existe cadastro por e-mail', async () => {
+    for (const url of ['/v1/auth/signup', '/v1/auth/login', '/v1/auth/magic-link']) {
+      const res = await app.inject({ method: 'POST', url, payload: { email: 'a@b.test' } })
+      assert.equal(res.statusCode, 404, url)
+    }
+  })
+
+  it('a nuvem exige sessão, e o token do backoffice não abre a conta de ninguém', async () => {
+    assert.equal((await app.inject({ method: 'GET', url: '/v1/me' })).statusCode, 401)
+
+    const { account } = await login(`srv-aud-${Date.now()}`)
+    const backofficeToken = await new SignJWT({ role: 'admin' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(account.id)
+      .setIssuer(env.JWT_ISSUER)
+      .setAudience('backoffice')
+      .setExpirationTime('5m')
+      .sign(new TextEncoder().encode(env.JWT_SECRET))
+    const res = await app.inject({ method: 'GET', url: '/v1/me', headers: auth(backofficeToken) })
+    assert.equal(res.statusCode, 401)
+  })
+
+  it('o token do app não abre o backoffice', async () => {
+    const { accessToken } = await login(`srv-bo-${Date.now()}`)
+    const res = await app.inject({ method: 'GET', url: '/v1/admin/overview', headers: auth(accessToken) })
+    assert.equal(res.statusCode, 401)
+    assert.equal(res.json().error.code, 'ADMIN_TOKEN_INVALID')
+  })
+
+  it('"sair de todos os aparelhos" derruba também o access token já emitido', async () => {
+    const { accessToken } = await login(`srv-all-${Date.now()}`)
+    assert.equal((await app.inject({ method: 'GET', url: '/v1/me', headers: auth(accessToken) })).statusCode, 200)
+    // O carimbo é em segundos: espera virar o segundo para o token ficar "de antes".
+    await new Promise((r) => setTimeout(r, 1100))
+    await app.inject({ method: 'POST', url: '/v1/auth/logout-all', headers: auth(accessToken) })
+    const after = await app.inject({ method: 'GET', url: '/v1/me', headers: auth(accessToken) })
+    assert.equal(after.statusCode, 401)
+  })
+
+  it('excluir a conta pede confirmação explícita e corta a sessão na hora', async () => {
+    const { accessToken } = await login(`srv-del-${Date.now()}`)
+    const noConfirm = await app.inject({ method: 'DELETE', url: '/v1/me', headers: auth(accessToken), payload: {} })
+    assert.equal(noConfirm.statusCode, 422)
+
+    const done = await app.inject({ method: 'DELETE', url: '/v1/me', headers: auth(accessToken), payload: { confirm: 'DELETE_MY_ACCOUNT' } })
+    assert.equal(done.statusCode, 200)
+    assert.equal((await app.inject({ method: 'GET', url: '/v1/me', headers: auth(accessToken) })).statusCode, 401)
+  })
+
+  it('envio pelo HTTP: parte crua, retomada e download pela URL assinada', async () => {
+    const { accessToken, account } = await login(`srv-up-${Date.now()}`)
+    await grantCloud(account.id)
+    const book = pdf('pelo-servidor')
+
+    const start = await app.inject({
+      method: 'POST', url: '/v1/uploads', headers: auth(accessToken),
+      payload: { md5: md5(book), sizeBytes: book.length, format: 'pdf' },
+    })
+    const { id } = start.json().data.upload
+    const part = await app.inject({
+      method: 'PUT', url: `/v1/uploads/${id}?offset=0`,
+      headers: { ...auth(accessToken), 'content-type': 'application/octet-stream' }, payload: book,
+    })
+    assert.equal(part.json().data.receivedBytes, book.length)
+    const done = await app.inject({ method: 'POST', url: `/v1/uploads/${id}/complete`, headers: auth(accessToken) })
+    assert.equal(done.statusCode, 200, done.body)
+
+    const link = await app.inject({ method: 'POST', url: `/v1/files/${md5(book)}/url`, headers: auth(accessToken) })
+    const url = new URL(link.json().data.url)
+    const download = await app.inject({ method: 'GET', url: `${url.pathname}${url.search}` })
+    assert.equal(download.statusCode, 200)
+    assert.equal(download.headers['content-type'], 'application/octet-stream')
+    assert.equal(download.headers['cache-control'], 'private, no-store')
+    assert.deepEqual(download.rawPayload, book)
+
+    const partial = await app.inject({ method: 'GET', url: `${url.pathname}${url.search}`, headers: { range: 'bytes=0-3' } })
+    assert.equal(partial.statusCode, 206)
+    assert.equal(partial.body, '%PDF')
+  })
+
+  it('parte acima do teto é recusada com 413 antes de ser lida inteira', async () => {
+    const { accessToken } = await login(`srv-413-${Date.now()}`)
+    const res = await app.inject({
+      method: 'PUT', url: `/v1/uploads/${randomUUID()}?offset=0`,
+      headers: { ...auth(accessToken), 'content-type': 'application/octet-stream' },
+      payload: Buffer.alloc(70_000),
+    })
+    assert.equal(res.statusCode, 413)
+    assert.equal(res.json().error.code, 'PAYLOAD_TOO_LARGE')
+  })
+
+  it('o evento é da sessão, não do corpo', async () => {
+    const { accessToken, account } = await login(`srv-ev-${Date.now()}`)
+    const eventId = randomUUID()
+    await app.inject({
+      method: 'POST', url: '/v1/events', headers: auth(accessToken),
+      payload: { anonId: randomUUID(), platform: 'ios', appVersion: '1.0.0', schemaVersion: 1, userId: randomUUID(),
+        events: [{ eventId, name: 'app_opened', ts: Date.now(), props: { theme: 'dark' } }] },
+    })
+    const [row] = await db.select().from(events).where(eq(events.eventId, eventId))
+    assert.equal(row!.userId, account.id)
+  })
+
+  it('aceite dos termos e livro pelo HTTP: sem consentimento recusa, com ele entra', async () => {
+    const { accessToken, account } = await login(`srv-terms-${Date.now()}`)
+    const headers = auth(accessToken)
+    const post = (url: string, payload: object) => app.inject({ method: 'POST', url, headers, payload })
+    const sendBook = () =>
+      post('/v1/events', {
+        anonId: randomUUID(), platform: 'windows', appVersion: '0.1.0', schemaVersion: 2,
+        events: [{ eventId: randomUUID(), name: 'book_reading_updated', ts: Date.now(),
+          props: { title: 'Iracema', medium: 'digital', status: 'want', pages: 180, progress: 0, minutes: 0 } }],
+      })
+
+    assert.equal((await app.inject({ method: 'POST', url: '/v1/me/terms', payload: { version: '2026-12-21' } })).statusCode, 401)
+    for (const version of ['ontem', '2026-13-40', '2999-01-01']) {
+      assert.equal((await post('/v1/me/terms', { version })).statusCode, 422, version)
+    }
+    assert.deepEqual((await sendBook()).json().data, { accepted: 0, duplicates: 0, rejected: 1 })
+    assert.equal((await post('/v1/me/terms', { version: '2026-12-21' })).statusCode, 204)
+    assert.equal((await post('/v1/me/analytics-consent', { granted: true })).statusCode, 204)
+    assert.deepEqual((await sendBook()).json().data, { accepted: 1, duplicates: 0, rejected: 0 })
+    assert.equal((await app.inject({ method: 'GET', url: '/v1/me', headers })).json().data.termsVersion, '2026-12-21')
+    await db.delete(events).where(eq(events.userId, account.id))
+  })
+
+  it('retorno da Apple com state inventado não abre nada', async () => {
+    const res = await app.inject({
+      method: 'POST', url: '/v1/auth/apple/callback',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      payload: 'state=inventado&id_token=x',
+    })
+    assert.equal(res.statusCode, 422)
+    assert.equal(res.json().error.code, 'OAUTH_STATE_INVALID')
+  })
+
+  it('a porta de entrada tem teto por IP', async () => {
+    let last = 0
+    for (let i = 0; i < 25; i++) {
+      last = (await app.inject({ method: 'POST', url: '/v1/auth/refresh', payload: { refreshToken: 'x'.repeat(30) }, remoteAddress: '10.9.9.9' })).statusCode
+    }
+    assert.equal(last, 429)
+  })
+
+  it('JSON quebrado é 400 com código estável, não 500', async () => {
+    const res = await app.inject({ method: 'POST', url: '/v1/auth/refresh', headers: { 'content-type': 'application/json' }, payload: '{quebrado' })
+    assert.equal(res.statusCode, 400)
+    assert.equal(res.json().error.code, 'BAD_REQUEST')
+  })
+})
+
+after(closeConnection)

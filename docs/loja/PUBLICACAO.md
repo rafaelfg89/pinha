@@ -86,7 +86,7 @@ Prontas em `site/`, em pt-BR, en e es. `node site/build.mjs` gera tudo em `site/
 
 ## 4. Login social
 
-**Android:** ligado em 21/12/2026, com um módulo próprio (`mobile/modules/google-sign-in`). No emulador, a folha do Google abre e reconhece o app. **Windows e iOS:** faltam.
+**Android:** ligado em 21/12/2026, com um módulo próprio (`mobile/modules/google-sign-in`). Testado no emulador contra o servidor de verdade: entrada, conta criada e termos aceitos. **Windows e iOS:** faltam.
 
 ### Google Cloud
 
@@ -149,8 +149,8 @@ npx eas-cli@latest build --platform android --profile production
 
 ## 7. Antes de enviar
 
-1. **Juntar os PRs abertos** (API, dados de leitura, Windows, celular). O pacote precisa sair de uma versão só.
-2. **Login do Google no ar.** O botão da Apple já não aparece no Android, e a API já sobe em produção sem as chaves da Apple (branch `feature/api-google-only`). Falta confirmar uma entrada completa.
+1. **Gerar o pacote a partir da `main`**, depois de juntar os PRs do login e da API.
+2. **Login do Google no ar.** O botão da Apple já não aparece no Android, e a API já sobe em produção sem as chaves da Apple. Falta abrir para todos no Google Cloud, que hoje está em modo de teste.
 3. **Contato de privacidade por e-mail.** A política e os termos mandam abrir uma issue pública no GitHub. Trocar por `contato@studioaraucaria.com`.
 4. **Compartilhamento ligado por padrão.** A política diz que a base é o aceite da pessoa, e a LGPD pede consentimento livre e específico. Aceite único com tudo já ligado, incluindo ofertas, é um ponto para um advogado olhar antes do lançamento.
 5. **Prazo de 15 dias** nas páginas de exclusão: confirmar se dá para cumprir.

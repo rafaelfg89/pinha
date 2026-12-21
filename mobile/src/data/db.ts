@@ -109,6 +109,9 @@ const MIGRATIONS: string[] = [
      name TEXT NOT NULL,
      props TEXT NOT NULL
    );`,
+  // 6: gênero e ISBN do livro de papel (a busca preenche; a pessoa pode corrigir)
+  `ALTER TABLE paper_books ADD COLUMN genre TEXT;
+   ALTER TABLE paper_books ADD COLUMN isbn TEXT;`,
 ]
 
 export function getDb(): SQLiteDatabase {

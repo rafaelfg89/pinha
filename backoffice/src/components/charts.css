@@ -1,0 +1,70 @@
+.stat { gap: 4px; }
+.stat__label { color: var(--text-secondary); font-size: 0.87rem; }
+/* Número grande em algarismos proporcionais; tabulares só em colunas. */
+.stat__value { font-size: 2rem; font-weight: 700; line-height: 1.1; }
+
+.chart { margin: 0; display: grid; gap: 10px; min-width: 0; }
+.empty { padding: 24px 0; }
+
+/* ------------------------------------------------------------- barras */
+
+.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bars__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(110px, 34%) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  border-radius: 6px;
+  padding: 0 4px;
+}
+.bars__row[data-active='true'] { background: var(--bg-subtle); }
+.bars__label { font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bars__track { display: block; height: 12px; }
+/* Ponta de dados arredondada; a base fica reta, encostada no eixo. */
+.bars__bar { display: block; height: 100%; min-width: 2px; background: var(--series-1); border-radius: 0 4px 4px 0; }
+.bars__value { font-size: 0.87rem; color: var(--text-primary); min-width: 4ch; text-align: right; }
+
+/* ------------------------------------------------------------- dica */
+
+.tip {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  top: calc(100% + 4px);
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  font-size: 0.85rem;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------- linhas */
+
+.line { position: relative; }
+.line svg { width: 100%; height: auto; display: block; overflow: visible; }
+.axis { fill: var(--text-secondary); font-size: 11px; }
+.endlabel { fill: var(--text-primary); }
+.tip--line { top: 8px; right: auto; transform: translateX(-50%); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.85rem; color: var(--text-secondary); }
+.legend__item { display: inline-flex; align-items: center; gap: 6px; }
+.legend__swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: middle; }
+
+/* ------------------------------------------------------------- coorte */
+
+.cohort { display: grid; gap: 2px; align-items: center; overflow-x: auto; font-size: 0.82rem; }
+.cohort__head { color: var(--text-secondary); padding: 4px 6px; }
+.cohort__label { padding: 4px 6px; white-space: nowrap; }
+/* 2 px de superfície entre células: o vão é o separador, não uma borda. */
+.cohort__cell { text-align: center; padding: 6px 2px; border-radius: 4px; }
+.cohort__cell--empty { background: var(--bg-subtle); opacity: 0.4; min-height: 28px; }
+
+.tableview summary { cursor: pointer; color: var(--text-secondary); font-size: 0.85rem; width: max-content; }
+.tableview[open] summary { margin-bottom: 8px; }

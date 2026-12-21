@@ -1,7 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@fontsource-variable/fraunces'
-import '@fontsource-variable/inter'
+// Fontes da UI v2, empacotadas no app (funciona offline). Licenças OFL em build/licenses.
+// "full" traz todos os eixos: Fraunces (SOFT, WONK, opsz) e Shantell Sans (INFM, BNCE, SPAC).
+import '@fontsource-variable/fraunces/full.css'
+import '@fontsource-variable/shantell-sans/full.css'
 import '@fontsource-variable/literata'
 import '@fontsource-variable/literata/wght-italic.css'
 import './styles/tokens.css'

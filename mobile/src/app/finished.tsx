@@ -78,7 +78,7 @@ export default function FinishedScreen() {
               onPress={() => (b.kind === 'paper' ? router.push({ pathname: '/paper/[id]', params: { id: b.id } }) : router.push({ pathname: '/reader/[id]', params: { id: b.id } }))}
               style={[styles.item, { width: itemW }]}
             >
-              <BookCover title={b.title} author={b.author} seed={b.id} color={b.coverColor ?? undefined} width={itemW} />
+              <BookCover title={b.title} author={b.author} seed={b.id} color={b.coverColor ?? undefined} imageUri={b.coverUri} width={itemW} />
               {b.rating ? <StarRating value={b.rating} size={13} /> : null}
               <View style={styles.meta}>
                 {b.kind === 'paper' ? <BookOpen size={12} color={c.textSecondary} /> : <Tablet size={12} color={c.textSecondary} />}

@@ -140,11 +140,6 @@ export function DictionarySheet({ hit, bookId, onClose, onNavigate }: {
             <Button style={styles.flex} label={t('dict.saveWord')} arrow={false} onPress={save} />
           )}
           <Button variant="secondary" label={t('dict.copy')} onPress={copy} />
-          {entry?.fromCache ? (
-            <Text accessibilityLabel={t('dict.offlineReadyHint')} style={[type.caption, { color: c.textSecondary }]}>
-              {t('dict.offlineReady')}
-            </Text>
-          ) : null}
         </>
       }
     >

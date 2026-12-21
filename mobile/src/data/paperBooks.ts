@@ -1,4 +1,6 @@
 import { randomUUID } from 'expo-crypto'
+import { GENRES, type Genre } from '@/lib/bookLookup'
+import { resolveCover } from './coverImage'
 import { getDb, localDay } from './db'
 import { notify } from './live'
 
@@ -20,6 +22,8 @@ export interface PaperBook {
   status: PaperStatus
   coverColor: CoverColor
   coverUri: string | null
+  genre: Genre | null
+  isbn: string | null
   rating: number | null
   addedAt: number
   startedAt: number | null
@@ -39,6 +43,8 @@ interface Row {
   status: PaperStatus
   cover_color: CoverColor
   cover_uri: string | null
+  genre: string | null
+  isbn: string | null
   rating: number | null
   added_at: number
   started_at: number | null
@@ -56,7 +62,9 @@ const toBook = (r: Row): PaperBook => ({
   currentPage: r.current_page,
   status: r.status,
   coverColor: COVER_COLORS.includes(r.cover_color) ? r.cover_color : 'sage',
-  coverUri: r.cover_uri,
+  coverUri: resolveCover(r.cover_uri),
+  genre: GENRES.find(g => g === r.genre) ?? null,
+  isbn: r.isbn,
   rating: r.rating,
   addedAt: r.added_at,
   startedAt: r.started_at,
@@ -87,6 +95,8 @@ export interface NewPaperBook {
   status: PaperStatus
   coverColor: CoverColor
   coverUri?: string | null
+  genre?: Genre | null
+  isbn?: string | null
   /** Para "Já li": quando terminou (padrão: agora). */
   finishedAt?: number | null
 }
@@ -104,8 +114,8 @@ export function addPaperBook(b: NewPaperBook): string {
   if (!title) throw new Error('title_required')
   const pages = cleanPages(b.pageCount)
   getDb().runSync(
-    `INSERT INTO paper_books (id, title, author, page_count, current_page, status, cover_color, cover_uri, added_at, started_at, finished_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO paper_books (id, title, author, page_count, current_page, status, cover_color, cover_uri, genre, isbn, added_at, started_at, finished_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     title,
     clean(b.author, 200),
@@ -114,6 +124,8 @@ export function addPaperBook(b: NewPaperBook): string {
     b.status,
     b.coverColor,
     b.coverUri ?? null,
+    b.genre ?? null,
+    b.isbn ?? null,
     now,
     b.status === 'reading' ? now : null,
     b.status === 'done' ? (b.finishedAt ?? now) : null,
@@ -290,6 +302,7 @@ export interface FinishedBook {
   finishedAt: number
   rating: number | null
   coverColor: CoverColor | null
+  coverUri: string | null
   pages: number | null
 }
 
@@ -298,12 +311,12 @@ export function listFinished(year: number): FinishedBook[] {
   const end = new Date(year + 1, 0, 1).getTime()
   const db = getDb()
   const paper = db
-    .getAllSync<{ id: string; title: string; author: string | null; finished_at: number; rating: number | null; cover_color: CoverColor; page_count: number | null }>(
-      "SELECT id, title, author, finished_at, rating, cover_color, page_count FROM paper_books WHERE status = 'done' AND deleted_at IS NULL AND finished_at >= ? AND finished_at < ?",
+    .getAllSync<{ id: string; title: string; author: string | null; finished_at: number; rating: number | null; cover_color: CoverColor; cover_uri: string | null; page_count: number | null }>(
+      "SELECT id, title, author, finished_at, rating, cover_color, cover_uri, page_count FROM paper_books WHERE status = 'done' AND deleted_at IS NULL AND finished_at >= ? AND finished_at < ?",
       start,
       end,
     )
-    .map<FinishedBook>(r => ({ id: r.id, kind: 'paper', title: r.title, author: r.author, finishedAt: r.finished_at, rating: r.rating, coverColor: r.cover_color, pages: r.page_count }))
+    .map<FinishedBook>(r => ({ id: r.id, kind: 'paper', title: r.title, author: r.author, finishedAt: r.finished_at, rating: r.rating, coverColor: r.cover_color, coverUri: resolveCover(r.cover_uri), pages: r.page_count }))
   // Digitais: chegaram à última página dentro do ano (mesma regra das estatísticas).
   const digital = db
     .getAllSync<{ id: string; title: string; author: string | null; updated_at: number; page_count: number | null }>(
@@ -312,7 +325,7 @@ export function listFinished(year: number): FinishedBook[] {
       start,
       end,
     )
-    .map<FinishedBook>(r => ({ id: r.id, kind: 'digital', title: r.title, author: r.author, finishedAt: r.updated_at, rating: null, coverColor: null, pages: r.page_count }))
+    .map<FinishedBook>(r => ({ id: r.id, kind: 'digital', title: r.title, author: r.author, finishedAt: r.updated_at, rating: null, coverColor: null, coverUri: null, pages: r.page_count }))
   return [...paper, ...digital].sort((a, b) => b.finishedAt - a.finishedAt)
 }
 
