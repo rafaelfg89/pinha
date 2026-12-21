@@ -185,6 +185,8 @@ export interface AccountInfo {
 export interface AccountState {
   /** Falso enquanto o app não tem o endereço do servidor (a entrada ainda não abriu). */
   available: boolean
+  /** Os provedores que este app oferece. */
+  providers: SignInProvider[]
   /** Entrada em andamento no navegador. */
   signingIn: SignInProvider | null
   account: AccountInfo | null

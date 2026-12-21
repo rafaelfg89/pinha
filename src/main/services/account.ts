@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { TERMS_VERSION } from '@shared/telemetry'
 import type { AccountInfo, AccountState, SignInProvider, SignInResult } from '@shared/types'
 import { t } from '../i18n'
-import { ApiError, apiAvailable, apiUrl, GOOGLE_AUTH_URL, GOOGLE_CLIENT_ID, request } from './api'
+import { APPLE_SIGN_IN, ApiError, apiAvailable, apiUrl, GOOGLE_AUTH_URL, GOOGLE_CLIENT_ID, request } from './api'
 import { deviceId, getRaw, setRaw } from './settings'
 
 /**
@@ -49,6 +49,7 @@ let notify: (state: AccountState) => void = () => {}
 export function accountState(): AccountState {
   return {
     available: apiAvailable(),
+    providers: [...(GOOGLE_CLIENT_ID ? ['google' as const] : []), ...(APPLE_SIGN_IN ? ['apple' as const] : [])],
     signingIn: pending?.provider ?? null,
     account,
     termsAccepted: !!account && readAcceptances()[account.id]?.version === TERMS_VERSION
@@ -187,7 +188,7 @@ const device = (): { deviceId: string; platform: 'windows'; appVersion: string }
 // ---------- Entrar ----------
 
 export async function signIn(provider: SignInProvider): Promise<SignInResult> {
-  if (!apiAvailable() || (provider === 'google' && !GOOGLE_CLIENT_ID)) return { ok: false, reason: 'unavailable' }
+  if (!apiAvailable() || !accountState().providers.includes(provider)) return { ok: false, reason: 'unavailable' }
   pending?.cancel()
 
   const verifier = randomBytes(48).toString('base64url')

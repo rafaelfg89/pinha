@@ -29,7 +29,7 @@ function AppleMark(): React.ReactNode {
   )
 }
 
-/** Entrar com Google ou Apple. A senha é digitada no navegador, nunca aqui. */
+/** Entrar com Google (e Apple, quando ligada). A senha é digitada no navegador, nunca aqui. */
 export function SignInPage(): React.ReactNode {
   const { go } = useApp()
   const { t } = useI18n()
@@ -62,12 +62,16 @@ export function SignInPage(): React.ReactNode {
         <div className="signin-panel">
           <p className="t-hand-l c-ember">{t('signin.kicker')}</p>
           <h1 className="t-h1">{t('signin.title')}</h1>
-          <button className="social-btn google" onClick={() => void enter('google')}>
-            <GoogleMark /> {t('signin.google')}
-          </button>
-          <button className="social-btn apple" onClick={() => void enter('apple')}>
-            <AppleMark /> {t('signin.apple')}
-          </button>
+          {state?.providers.includes('google') && (
+            <button className="social-btn google" onClick={() => void enter('google')}>
+              <GoogleMark /> {t('signin.google')}
+            </button>
+          )}
+          {state?.providers.includes('apple') && (
+            <button className="social-btn apple" onClick={() => void enter('apple')}>
+              <AppleMark /> {t('signin.apple')}
+            </button>
+          )}
           <button className="btn btn-text" onClick={() => go({ name: 'home' })}>
             {t('signin.later')}
           </button>
