@@ -27,6 +27,13 @@ import { ActionRow, Group, Stepper, SwitchRow } from './parts'
 
 const PROJECT_URL = 'https://github.com/rafaelfg89/pinha'
 
+/** Único lugar da interface que diz de onde vêm os dados. */
+const CREDITS = [
+  { id: 'dictionary', name: 'Free Dictionary API', url: 'https://dictionaryapi.dev' },
+  { id: 'translation', name: 'MyMemory', url: 'https://mymemory.translated.net' },
+  { id: 'books', name: 'Open Library', url: 'https://openlibrary.org' },
+]
+
 export type SectionId = 'account' | 'appearance' | 'goals' | 'dictionary' | 'privacy' | 'about'
 
 export const SECTIONS: { id: SectionId; icon: LucideIcon; Content: () => ReactNode }[] = [
@@ -255,6 +262,7 @@ function PrivacySection() {
           </RowGroup>
         </Group>
       ) : null}
+      <Group title={t('privacy.lookup.title')} desc={t('privacy.lookup.desc')} />
       <Group title={t('privacy.documents')}>
         <LegalLinks />
       </Group>
@@ -265,10 +273,19 @@ function PrivacySection() {
 function AboutSection() {
   const { t } = useI18n()
   return (
-    <RowGroup>
-      <ListRow title="Pinha Book" subtitle={`${t('about.version', { version: appVersion() })}. ${t('about.madeBy')}`} left={<PaperIcon name="pineNut" size={22} />} />
-      <ActionRow role="link" title={t('about.site')} icon={ExternalLink} onPress={() => void Linking.openURL(PROJECT_URL)} />
-    </RowGroup>
+    <>
+      <RowGroup>
+        <ListRow title="Pinha Book" subtitle={`${t('about.version', { version: appVersion() })}. ${t('about.madeBy')}`} left={<PaperIcon name="pineNut" size={22} />} />
+        <ActionRow role="link" title={t('about.site')} icon={ExternalLink} onPress={() => void Linking.openURL(PROJECT_URL)} />
+      </RowGroup>
+      <Group title={t('about.credits')}>
+        <RowGroup>
+          {CREDITS.map(({ id, name, url }) => (
+            <ActionRow key={id} role="link" title={t(`about.credits.${id}`)} value={name} icon={ExternalLink} onPress={() => void Linking.openURL(url)} />
+          ))}
+        </RowGroup>
+      </Group>
+    </>
   )
 }
 

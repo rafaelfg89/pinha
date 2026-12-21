@@ -94,12 +94,18 @@ const pt = {
   'privacy.forget.cancel': 'Manter',
   'privacy.forget.done': 'Dados enviados apagados',
   'privacy.forget.failed': 'Não deu para apagar agora. Confira a internet e tente de novo.',
+  'privacy.lookup.title': 'Consultas e buscas',
+  'privacy.lookup.desc': 'Palavras consultadas e buscas de livros de papel vão para serviços externos, sem dados da sua conta.',
   'privacy.documents': 'Documentos',
 
   // Sobre
   'about.version': 'Versão {version}',
   'about.madeBy': 'Feito pelo Studio Araucaria.',
   'about.site': 'Página do projeto',
+  'about.credits': 'Créditos',
+  'about.credits.dictionary': 'Dicionário',
+  'about.credits.translation': 'Tradução',
+  'about.credits.books': 'Livros e capas',
 }
 
 export const accountMessages: Catalog<typeof pt> = {
@@ -189,11 +195,17 @@ export const accountMessages: Catalog<typeof pt> = {
     'privacy.forget.cancel': 'Keep',
     'privacy.forget.done': 'Sent data deleted',
     'privacy.forget.failed': 'We could not delete it now. Check your internet and try again.',
+    'privacy.lookup.title': 'Lookups and searches',
+    'privacy.lookup.desc': 'Words you look up and paper book searches go to external services, without your account data.',
     'privacy.documents': 'Documents',
 
     'about.version': 'Version {version}',
     'about.madeBy': 'Made by Studio Araucaria.',
     'about.site': 'Project page',
+    'about.credits': 'Credits',
+    'about.credits.dictionary': 'Dictionary',
+    'about.credits.translation': 'Translation',
+    'about.credits.books': 'Books and covers',
   },
   es: {
     'signin.network.title': 'Sin internet ahora',
@@ -280,10 +292,16 @@ export const accountMessages: Catalog<typeof pt> = {
     'privacy.forget.cancel': 'Mantener',
     'privacy.forget.done': 'Datos enviados borrados',
     'privacy.forget.failed': 'No se pudo borrar ahora. Revisa internet e inténtalo de nuevo.',
+    'privacy.lookup.title': 'Consultas y búsquedas',
+    'privacy.lookup.desc': 'Las palabras consultadas y las búsquedas de libros en papel van a servicios externos, sin datos de tu cuenta.',
     'privacy.documents': 'Documentos',
 
     'about.version': 'Versión {version}',
     'about.madeBy': 'Hecho por Studio Araucaria.',
     'about.site': 'Página del proyecto',
+    'about.credits': 'Créditos',
+    'about.credits.dictionary': 'Diccionario',
+    'about.credits.translation': 'Traducción',
+    'about.credits.books': 'Libros y portadas',
   },
 }

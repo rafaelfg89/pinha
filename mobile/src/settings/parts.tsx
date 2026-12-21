@@ -49,9 +49,11 @@ export function SwitchRow({ title, desc, value, onChange }: { title: string; des
   )
 }
 
-/** Uma ação (sair, baixar, apagar). As que apagam algo ficam em vermelho e sempre pedem confirmação. */
-export function ActionRow({ title, icon: Icon, destructive, disabled, role = 'button', onPress }: {
+/** Uma ação ou um link (sair, baixar, créditos). As que apagam algo ficam em vermelho e sempre pedem confirmação. */
+export function ActionRow({ title, value, icon: Icon, destructive, disabled, role = 'button', onPress }: {
   title: string
+  /** Texto curto embaixo do título (ex.: o nome da fonte, nos créditos). */
+  value?: string
   icon: LucideIcon
   destructive?: boolean
   disabled?: boolean
@@ -68,7 +70,10 @@ export function ActionRow({ title, icon: Icon, destructive, disabled, role = 'bu
       onPress={onPress}
       style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.paper2 : c.card, opacity: disabled ? 0.6 : 1 }]}
     >
-      <Text style={[type.body, styles.text, { color }]}>{title}</Text>
+      <View style={styles.text}>
+        <Text style={[type.body, { color }]}>{title}</Text>
+        {value ? <Text style={[type.subhead, { color: c.textSecondary }]}>{value}</Text> : null}
+      </View>
       <Icon size={20} color={color} strokeWidth={2} />
     </Pressable>
   )
