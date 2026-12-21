@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Check, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useI18n } from './i18n'
 
 export type SavedTab = 'words' | 'pages' | 'quotes'
+
+export type SettingsSection = 'account' | 'appearance' | 'goals' | 'dictionary' | 'library' | 'privacy' | 'about'
 
 export type Route =
   | { name: 'home' }
@@ -10,7 +12,12 @@ export type Route =
   | { name: 'reader'; docId?: string; page?: number; nonce?: number }
   | { name: 'saved'; tab?: SavedTab; term?: string }
   | { name: 'stats' }
-  | { name: 'settings' }
+  | { name: 'paper'; id: string }
+  | { name: 'paperNotes'; id: string }
+  | { name: 'session'; bookId: string }
+  | { name: 'finished' }
+  | { name: 'settings'; section?: SettingsSection }
+  | { name: 'signIn' }
 
 export interface ToastInput {
   message: string
@@ -87,10 +94,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
       <div className="toast-wrap" aria-live="polite">
         {toasts.map((t) => (
           <div className="toast" key={t.id} role="status">
-            <span className="ok">
-              <Check strokeWidth={2.5} />
-            </span>
-            <span>{t.message}</span>
+            <span className="message">{t.message}</span>
             {t.action && (
               <button
                 className="action"

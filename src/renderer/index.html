@@ -7,9 +7,32 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: https://api.dictionaryapi.dev; worker-src 'self' blob:; connect-src 'self' blob: data:"
     />
+    <!-- Abertura (Figma › DK4) desenhada antes do JavaScript carregar; o React troca pela mesma composição. -->
+    <style>
+      html, body { margin: 0; height: 100%; background: #f6eee3; color: #5c564e; }
+      @media (prefers-color-scheme: dark) { html, body { background: #14221b; color: #c9c0b2; } }
+      .boot-title { height: 36px; display: flex; align-items: center; padding-left: 16px; font: 400 12px/16px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; }
+      .boot-splash { position: fixed; inset: 36px 0 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+      .boot-splash .gap-title { height: 36px; }
+      .boot-splash .gap-hand { height: 24px; }
+      .boot-splash .bar { width: 240px; height: 6px; border-radius: 3px; background: #e2d7c6; overflow: hidden; }
+      @media (prefers-color-scheme: dark) { .boot-splash .bar { background: #2e4438; } }
+      .boot-splash .bar::after { content: ''; display: block; width: 40%; height: 100%; border-radius: 3px; background: #e25a10; animation: boot-run 1.3s ease-in-out infinite; }
+      @media (prefers-color-scheme: dark) { .boot-splash .bar::after { background: #f2823f; } }
+      @keyframes boot-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      @media (prefers-reduced-motion: reduce) { .boot-splash .bar::after { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot-title">Pinha Book</div>
+      <div class="boot-splash" aria-hidden="true">
+        <img src="./src/assets/illustrations/person-shelf.webp" width="260" height="260" alt="" />
+        <div class="gap-title"></div>
+        <div class="gap-hand"></div>
+        <div class="bar"></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

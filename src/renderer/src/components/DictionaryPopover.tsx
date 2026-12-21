@@ -1,20 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import {
-  ArrowUpRight,
-  Bookmark,
-  BookmarkCheck,
-  Copy,
-  Highlighter,
-  Languages,
-  Volume2,
-  X
-} from 'lucide-react'
+import { ArrowUpRight, BookmarkCheck, Copy, Languages, Volume2, X } from 'lucide-react'
 import type { ContextResult, DictEntry, VocabItem } from '@shared/types'
 import { invalidate, useQuery } from '../lib/store'
 import { posLabel } from '../lib/format'
 import { pronounce, speak } from '../lib/speech'
 import { useApp } from '../app-context'
 import { useI18n } from '../i18n'
+import { PrimaryButton } from './PrimaryButton'
+import nappingArt from '../assets/illustrations/person-napping.webp'
 
 export interface Anchor {
   x: number
@@ -93,7 +86,7 @@ function highlightWord(sentence: string, word: string): React.ReactNode {
   return (
     <>
       {sentence.slice(0, i)}
-      <mark style={{ background: 'var(--highlight-yellow)', color: 'inherit', borderRadius: 3, padding: '0 2px' }}>
+      <mark className="word-mark">
         {sentence.slice(i, i + word.length)}
       </mark>
       {sentence.slice(i + word.length)}
@@ -141,6 +134,8 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
 
   const examples = (entry?.meanings ?? []).flatMap((m) => m.definitions.filter((d) => d.example).map((d) => d.example!))
   const meanings = entry?.meanings ?? []
+  // Sem internet e sem nada em cache: um aviso só, no lugar da tradução e do significado (Figma › DK8).
+  const offline = entry?.status === 'offline' && !meanings.length
   const shownMeanings = showAll ? meanings : meanings.slice(0, 1)
   const otherHits = (ctx?.hits ?? []).filter((h) => !(h.documentId === docId && h.page === page))
 
@@ -181,20 +176,20 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
             <div className="row" style={{ gap: 8 }}>
               <span className="word">{entry?.headword ?? word}</span>
               {meanings[0] && <span className="tag">{posLabel(meanings[0].partOfSpeech)}</span>}
-              {saved && <span className="tag tag-accent">{t('dict.savedTag')}</span>}
+              {saved && <span className="tag tag-ember">{t('dict.savedTag')}</span>}
               <div className="spacer" />
-              <button className="icon-btn" aria-label={t('dict.close')} onClick={onClose}>
+              <button className="icon-btn sm" aria-label={t('dict.close')} title={t('dict.close')} onClick={onClose}>
                 <X />
               </button>
             </div>
             {entry && entry.headword !== entry.term && (
-              <span className="t-body-s c-secondary" style={{ marginTop: -8 }}>
+              <span className="t-caption c-secondary" style={{ marginTop: -8 }}>
                 {t('dict.formOf', { headword: entry.headword, word })}
               </span>
             )}
             <div className="row" style={{ gap: 8 }}>
               {entry?.phonetic ? (
-                <span className="t-body-m c-secondary">{entry.phonetic}</span>
+                <span className="t-body c-secondary">{entry.phonetic}</span>
               ) : !entry ? (
                 <span className="skeleton" style={{ width: 70 }} />
               ) : null}
@@ -222,17 +217,25 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
                 0.5×
               </button>
             </div>
-            {target && (
+            {offline ? (
+              <div className="offline-note" role="status">
+                <img src={nappingArt} alt="" width={72} height={72} />
+                <div className="col" style={{ gap: 2, flex: 1 }}>
+                  <span className="t-body-strong">{t('dict.offline.title')}</span>
+                  <span className="t-caption c-secondary">{t('dict.offline.body')}</span>
+                </div>
+              </div>
+            ) : target && (
               <div className="translation">
                 <Languages />
                 <div className="col" style={{ gap: 2, flex: 1 }}>
-                  <span className="t-label-s c-ink">{t(TARGET_LABEL[target])}</span>
+                  <span className="label">{t(TARGET_LABEL[target])}</span>
                   {!entry ? (
                     <span className="skeleton" style={{ width: 180, marginTop: 4 }} />
                   ) : entry.translations.length ? (
-                    <span className="t-heading-s">{entry.translations.join(', ')}</span>
+                    <span className="t-body-strong">{entry.translations.join(', ')}</span>
                   ) : (
-                    <span className="t-body-s c-secondary">
+                    <span className="t-caption c-secondary">
                       {entry.status === 'offline' ? t('dict.translation.offline') : t('dict.translation.none')}
                     </span>
                   )}
@@ -241,19 +244,17 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
             )}
           </div>
 
+          {!offline && (
           <div className="section">
-            <span className="t-label-s c-tertiary">{t('dict.meaning')}</span>
+            <span className="t-overline c-secondary">{t('dict.meaning')}</span>
             {!entry && (
               <>
                 <span className="skeleton" />
                 <span className="skeleton" style={{ width: '70%' }} />
               </>
             )}
-            {entry?.status === 'offline' && !meanings.length && (
-              <span className="t-body-s c-secondary">{t('dict.meaning.offline')}</span>
-            )}
             {entry?.status === 'not-found' && (
-              <span className="t-body-s c-secondary">{t('dict.notFound', { word })}</span>
+              <span className="t-caption c-secondary">{t('dict.notFound', { word })}</span>
             )}
             {shownMeanings.map((m) => (
               <div key={m.partOfSpeech} className="col" style={{ gap: 10 }}>
@@ -262,14 +263,14 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
                   <div className="def" key={i}>
                     <span className="n">{i + 1}</span>
                     <div className="col" style={{ gap: 4 }}>
-                      <span className="t-body-m">{d.definition}</span>
+                      <span className="t-body">{d.definition}</span>
                       {d.example && <span className="t-example c-secondary">“{d.example}”</span>}
                     </div>
                   </div>
                 ))}
                 {m.synonyms.length > 0 && (
                   <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                    <span className="t-body-s c-tertiary">{t('dict.synonyms')}</span>
+                    <span className="t-caption c-secondary">{t('dict.synonyms')}</span>
                     {m.synonyms.slice(0, 5).map((s) => (
                       <button key={s} className="tag" onClick={() => onWord(s)} title={t('dict.lookUp', { word: s })}>
                         {s}
@@ -287,10 +288,11 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
               </button>
             ) : null}
           </div>
+          )}
 
           {sentence && (
             <div className="section">
-              <span className="t-label-s c-tertiary">{t('dict.inSentence', { page })}</span>
+              <span className="t-overline c-secondary">{t('dict.inSentence', { page })}</span>
               <span className="t-example">“{highlightWord(sentence, word)}”</span>
               {!target ? null : sentenceTr === null ? (
                 <button className="link row" style={{ gap: 6, alignSelf: 'flex-start' }} onClick={() => void translateSentence()}>
@@ -299,21 +301,21 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
               ) : sentenceTr === 'loading' ? (
                 <span className="skeleton" style={{ width: '80%' }} />
               ) : (
-                <span className="t-body-s c-secondary">{sentenceTr ?? t('dict.translateFailed')}</span>
+                <span className="t-caption c-secondary">{sentenceTr ?? t('dict.translateFailed')}</span>
               )}
             </div>
           )}
 
           <div className="section">
             <div className="row" style={{ gap: 8 }}>
-              <span className="t-label-s c-tertiary" style={{ flex: 1 }}>
+              <span className="t-overline c-secondary" style={{ flex: 1 }}>
                 {t('dict.otherContexts')}
               </span>
               <div className="segmented sm">
-                <button className={tab === 'books' ? 'on' : ''} onClick={() => setTab('books')}>
+                <button className={tab === 'books' ? 'on' : ''} aria-pressed={tab === 'books'} onClick={() => setTab('books')}>
                   {t('dict.tab.books', { n: ctx ? Math.max(0, ctx.total - (ctx.hits.length - otherHits.length)) : '…' })}
                 </button>
-                <button className={tab === 'examples' ? 'on' : ''} onClick={() => setTab('examples')}>
+                <button className={tab === 'examples' ? 'on' : ''} aria-pressed={tab === 'examples'} onClick={() => setTab('examples')}>
                   {t('dict.tab.examples', { n: examples.length })}
                 </button>
               </div>
@@ -326,7 +328,7 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
                       <span className="t-example">
                         <Marked text={h.snippet} />
                       </span>
-                      <span className="t-body-s c-secondary">
+                      <span className="t-caption c-secondary">
                         {t('dict.hitSource', { title: h.title, page: h.page })}
                       </span>
                     </div>
@@ -334,7 +336,7 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
                   </button>
                 ))
               ) : (
-                <span className="t-body-s c-secondary">
+                <span className="t-caption c-secondary">
                   {ctx ? t('dict.noOtherHits') : t('dict.searchingBooks')}
                 </span>
               ))}
@@ -351,30 +353,24 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
                   </div>
                 ))
               ) : (
-                <span className="t-body-s c-secondary">{t('dict.noExamples')}</span>
+                <span className="t-caption c-secondary">{t('dict.noExamples')}</span>
               ))}
           </div>
         </div>
 
         <div className="foot">
           {saved ? (
-            <button className="btn btn-secondary" onClick={() => go({ name: 'saved', tab: 'words', term: saved.term })}>
-              <BookmarkCheck color="var(--accent-ink)" /> {t('dict.viewSaved')}
+            <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => go({ name: 'saved', tab: 'words', term: saved.term })}>
+              <BookmarkCheck color="var(--ember)" /> {t('dict.viewSaved')}
             </button>
           ) : (
-            <button className="btn btn-primary" onClick={() => void save()}>
-              <Bookmark /> {t('dict.saveWord')}
-            </button>
+            <PrimaryButton arrow={false} onClick={() => void save()}>
+              {t('dict.saveWord')}
+            </PrimaryButton>
           )}
           <button className="btn btn-secondary" onClick={copy}>
-            <Copy /> {t('dict.copy')}
+            {t('dict.copy')}
           </button>
-          <div className="spacer" />
-          {entry?.fromCache && (
-            <span className="t-body-s c-secondary" style={{ whiteSpace: 'nowrap' }} title={t('dict.offlineReadyHint')}>
-              {t('dict.offlineReady')}
-            </span>
-          )}
         </div>
       </div>
     </>
@@ -421,10 +417,10 @@ export function PhrasePopover({ text, docId, page, anchor, onClose }: PhraseProp
         <div className="scroll">
           <div className="head">
             <div className="row">
-              <span className="t-label-s c-tertiary" style={{ flex: 1 }}>
+              <span className="t-overline c-secondary" style={{ flex: 1 }}>
                 {t('dict.phrase.title', { page })}
               </span>
-              <button className="icon-btn" aria-label={t('dict.close')} onClick={onClose}>
+              <button className="icon-btn sm" aria-label={t('dict.close')} title={t('dict.close')} onClick={onClose}>
                 <X />
               </button>
             </div>
@@ -435,11 +431,11 @@ export function PhrasePopover({ text, docId, page, anchor, onClose }: PhraseProp
               <div className="translation">
                 <Languages />
                 <div className="col" style={{ gap: 4, flex: 1 }}>
-                  <span className="t-label-s c-ink">{t(TARGET_LABEL[target])}</span>
+                  <span className="label">{t(TARGET_LABEL[target])}</span>
                   {tr === 'loading' ? (
                     <span className="skeleton" style={{ width: '90%' }} />
                   ) : (
-                    <span className="t-body-m">{tr ?? t('dict.phrase.translateFailed')}</span>
+                    <span className="t-body">{tr ?? t('dict.phrase.translateFailed')}</span>
                   )}
                 </div>
               </div>
@@ -447,15 +443,17 @@ export function PhrasePopover({ text, docId, page, anchor, onClose }: PhraseProp
           </div>
         </div>
         <div className="foot">
-          <button className="btn btn-primary" onClick={() => void saveQuote()}>
-            <Highlighter /> {t('dict.phrase.save')}
-          </button>
+          <PrimaryButton arrow={false} onClick={() => void saveQuote()}>
+            {t('dict.phrase.save')}
+          </PrimaryButton>
           <button className="btn btn-secondary" onClick={() => speak(text)}>
             <Volume2 /> {t('dict.listen')}
           </button>
           <button
-            className="icon-btn"
+            className="icon-btn outline"
+            style={{ width: 56, height: 56 }}
             aria-label={t('dict.copy')}
+            title={t('dict.copy')}
             onClick={() => {
               void navigator.clipboard.writeText(text)
               toast({ message: t('dict.copied') })
