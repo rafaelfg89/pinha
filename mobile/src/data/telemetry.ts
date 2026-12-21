@@ -2,7 +2,7 @@ import { randomUUID } from 'expo-crypto'
 import { Storage } from 'expo-sqlite/kv-store'
 import { AppState } from 'react-native'
 import { bookState } from '@/lib/format'
-import { accessToken, accountState, onAccountChange, takeEntry } from './account'
+import { accessToken, accountState, onAccountChange, syncTerms, takeEntry } from './account'
 import { ApiError, appVersion, platform, request } from './api'
 import { getDb, localDay } from './db'
 import { listBooks } from './library'
@@ -168,6 +168,8 @@ async function send(): Promise<void> {
     db.runSync('DELETE FROM event_queue WHERE id NOT IN (SELECT id FROM event_queue ORDER BY ts DESC LIMIT ?)', MAX_QUEUE)
     const token = await accessToken()
     if (!token || !accepted()) return
+    // Nesta ordem: o servidor recusa livros e hábitos sem o aceite e o consentimento da conta.
+    await syncTerms(token)
     await syncConsent(token)
     let sent = MAX_BATCH
     while (sent === MAX_BATCH && accepted()) sent = await sendBatch(token)
@@ -195,9 +197,9 @@ async function sendBatch(token: string): Promise<number> {
       },
     })
   } catch (err) {
-    // Lote recusado por formato nunca vai passar: sai da fila. Rede, limite e erro do servidor esperam.
-    if (!(err instanceof ApiError) || err.status !== 400) throw err
-    // Servidor ainda sem os eventos novos: o retrato de amanhã manda os livros de novo.
+    // Lote recusado por formato (400 ou 422) nunca vai passar: sai da fila. Rede, limite e erro do servidor esperam.
+    if (!(err instanceof ApiError) || (err.status !== 400 && err.status !== 422)) throw err
+    // O retrato de amanhã manda os livros de novo.
     Storage.removeItemSync(BOOKS_SENT_KEY)
   }
   for (const r of rows) db.runSync('DELETE FROM event_queue WHERE id = ?', r.id)

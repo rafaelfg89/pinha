@@ -102,8 +102,8 @@ export { messages } from '@/i18n/messages'`,
 }
 
 // ---------- Servidor de mentira ----------
-const server = { calls: [], events: [], refresh: null, down: false, rejectEvents: false }
-const person = { id: 'acc-1', email: 'leitora@example.com', providers: ['google'], createdAt: '2026-12-01T12:00:00.000Z', cloud: { mode: 'none' } }
+const server = { calls: [], events: [], refresh: null, down: false, rejectEvents: 0 }
+const person = { termsVersion: null, id: 'acc-1', email: 'leitora@example.com', providers: ['google'], createdAt: '2026-12-01T12:00:00.000Z', cloud: { mode: 'none' } }
 globalThis.fetch = async (url, { method, body, headers }) => {
   if (server.down) throw new TypeError('sem rede')
   const route = `${method} ${new URL(url).pathname}`
@@ -115,11 +115,12 @@ globalThis.fetch = async (url, { method, body, headers }) => {
   if (route === 'GET /v1/me') return send(200, { data: person })
   if (route === 'GET /v1/me/export') return send(200, { data: { account: person } })
   if (route === 'POST /v1/events') {
-    if (server.rejectEvents) return send(400, { error: { code: 'VALIDATION' } })
+    if (server.rejectEvents) return send(server.rejectEvents, { error: { code: 'VALIDATION' } })
     server.events.push(...json.events)
     return send(200, { data: { accepted: json.events.length } })
   }
   if (route === 'POST /v1/events/forget') server.events.length = 0
+  if (route === 'POST /v1/me/terms') person.termsVersion = json.version
   return send(204)
 }
 const called = route => server.calls.filter(c => c.route === route)
@@ -193,6 +194,9 @@ try {
   assert.equal(profile.books_finished_year, 1)
   assert.equal(profile.avg_minutes_active_day, 30)
   assert.equal(called('POST /v1/me/analytics-consent').at(-1).body.granted, true)
+  const order = server.calls.map(c => c.route).filter(r => /terms|consent|events/.test(r))
+  assert.deepEqual(order.slice(0, 3), ['POST /v1/me/terms', 'POST /v1/me/analytics-consent', 'POST /v1/events'], 'aceite e consentimento chegam antes dos dados')
+  assert.equal(called('POST /v1/me/terms')[0].body.version, app.events.TERMS_VERSION)
   const batch = called('POST /v1/events')[0]
   assert.equal(batch.body.platform, 'android')
   assert.match(batch.body.anonId, /^[0-9a-f-]{36}$/)
@@ -214,15 +218,15 @@ try {
   await settle()
   assert.equal(called('POST /v1/me/analytics-consent').at(-1).body.granted, false, 'tudo desligado: o servidor é avisado')
 
-  // Servidor que ainda recusa os eventos novos: a fila não trava, e o livro volta no próximo retrato.
-  server.rejectEvents = true
+  // Lote recusado por formato: a fila não trava, e o livro volta no próximo retrato.
+  server.rejectEvents = 422
   app.telemetry.setSharing('books', true)
   await settle()
   db.prepare("UPDATE books SET title = 'Dom Casmurro (edição nova)' WHERE id = 'b1'").run()
   app.telemetry.setSharing('books', true)
   await settle()
   assert.equal(queue().length, 0)
-  server.rejectEvents = false
+  server.rejectEvents = 0
   const before = sent('book_reading_updated').length
   app.telemetry.setSharing('books', true)
   await settle()
@@ -256,8 +260,32 @@ try {
   assert.equal(called('DELETE /v1/me').at(-1).body.confirm, 'DELETE_MY_ACCOUNT')
   assert.equal(app.account.accountState().account, null)
 
+  // ---------- O aceite é da conta, não do aparelho ----------
+  kv.delete('terms_acceptance')
+  const accepts = called('POST /v1/me/terms').length
+  app.account.openSession(session(false), 'google')
+  assert.equal(app.account.accountState().termsAccepted, true, 'aceito em outro aparelho: não pergunta de novo')
+  await settle()
+  assert.equal(called('POST /v1/me/terms').length, accepts, 'nem registra de novo')
+  await app.account.signOut()
+  kv.delete('terms_acceptance')
+  person.termsVersion = '2020-01-01'
+  app.account.openSession(session(false), 'google')
+  assert.equal(app.account.accountState().termsAccepted, false, 'versão antiga: pergunta de novo')
+  // Sem internet no aceite: o registro fica para o próximo envio.
+  server.down = true
+  app.account.acceptTerms()
+  await settle()
+  assert.equal(app.account.accountState().termsAccepted, true)
+  server.down = false
+  app.telemetry.setSharing('habits', true)
+  await settle()
+  assert.equal(person.termsVersion, app.events.TERMS_VERSION)
+  await app.account.signOut()
+
   // ---------- Recusar os termos ----------
   kv.delete('terms_acceptance')
+  person.termsVersion = null
   const deletions = called('DELETE /v1/me').length
   app.account.openSession(session(false), 'apple')
   await app.account.declineTerms()
@@ -271,6 +299,7 @@ try {
   // ---------- Quem respondeu "Agora não" na versão anterior ----------
   kv.clear()
   kv.set('analytics_consent', '0')
+  person.termsVersion = null
   server.calls.length = server.events.length = 0
   app = await openApp()
   stop = app.telemetry.initTelemetry()

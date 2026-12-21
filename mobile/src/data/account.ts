@@ -35,6 +35,8 @@ interface ServerAccount {
   email: string | null
   providers: SignInProvider[]
   createdAt: string
+  /** Última versão dos termos aceita nesta conta, em qualquer aparelho. */
+  termsVersion?: string | null
   cloud?: { mode: 'full' | 'read_only' | 'none' }
 }
 interface TokenPair {
@@ -61,8 +63,18 @@ function readJson<T>(key: string): T | null {
   }
 }
 
-type Acceptances = Record<string, { version: string; acceptedAt: number }>
+/** `synced`: o servidor já sabe deste aceite. */
+type Acceptances = Record<string, { version: string; acceptedAt: number; synced: boolean }>
 const readAcceptances = (): Acceptances => readJson<Acceptances>(TERMS_KEY) ?? {}
+
+function writeAcceptance(accountId: string, version: string, synced: boolean): void {
+  Storage.setItemSync(TERMS_KEY, JSON.stringify({ ...readAcceptances(), [accountId]: { version, acceptedAt: Date.now(), synced } }))
+}
+
+/** O aceite é da conta: feito em outro aparelho, vale aqui. As versões são datas AAAA-MM-DD. */
+function applyServerTerms(a: ServerAccount): void {
+  if (a.termsVersion && a.termsVersion >= TERMS_VERSION) writeAcceptance(a.id, TERMS_VERSION, true)
+}
 
 function buildState(account: AccountInfo | null): AccountState {
   return { account, termsAccepted: !!account && readAcceptances()[account.id]?.version === TERMS_VERSION }
@@ -139,7 +151,9 @@ async function refreshAccount(): Promise<void> {
   if (!token) return
   try {
     const me = await request<ServerAccount>('GET', '/v1/me', { token })
-    if (me?.id === state.account?.id) setAccount(toInfo(me))
+    if (!me || me.id !== state.account?.id) return
+    applyServerTerms(me)
+    setAccount(toInfo(me))
   } catch {
     // tenta na próxima abertura
   }
@@ -194,6 +208,7 @@ export function openSession(session: ServerSession, method: SignInProvider): voi
   entry = { method, newAccount: session.newAccount }
   if (session.newAccount) Storage.setItemSync(NEW_ACCOUNT_KEY, session.account.id)
   else Storage.removeItemSync(NEW_ACCOUNT_KEY)
+  applyServerTerms(session.account)
   setAccount(toInfo(session.account))
 }
 
@@ -202,12 +217,24 @@ export function openSession(session: ServerSession, method: SignInProvider): voi
 export function acceptTerms(): void {
   const { account } = state
   if (!account) return
-  Storage.setItemSync(TERMS_KEY, JSON.stringify({ ...readAcceptances(), [account.id]: { version: TERMS_VERSION, acceptedAt: Date.now() } }))
+  writeAcceptance(account.id, TERMS_VERSION, false)
   Storage.removeItemSync(NEW_ACCOUNT_KEY)
   setAccount(account)
 }
 
-/** Não aceitou: sai da conta. Se ela nasceu nesta entrada, é apagada, porque ninguém aceitou mantê-la. */
+/** Registra o aceite na conta. Vem antes de qualquer envio: sem ele, o servidor não conhece a resposta. */
+export async function syncTerms(token: string): Promise<void> {
+  const id = state.account?.id
+  if (!id || !state.termsAccepted || readAcceptances()[id]?.synced) return
+  await request('POST', '/v1/me/terms', { token, body: { version: TERMS_VERSION } })
+  writeAcceptance(id, TERMS_VERSION, true)
+}
+
+/**
+ * Não aceitou: sai da conta. Se ela nasceu nesta entrada, é apagada, porque ninguém aceitou
+ * mantê-la. Pelo navegador da Apple `newAccount` vem sempre falso, e aí a conta só fecha:
+ * na dúvida, nunca apagar uma conta que já podia existir.
+ */
 export async function declineTerms(): Promise<void> {
   if (state.account && Storage.getItemSync(NEW_ACCOUNT_KEY) === state.account.id) {
     try {
