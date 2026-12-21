@@ -16,7 +16,9 @@ flowchart LR
   BO -- exportar / excluir --> DB
 ```
 
-## 2. O que nunca sai do aparelho
+## 2. O que nunca entra nos eventos
+
+> A sincronização da conta é outra coisa: ela guarda palavras, trechos e notas só para mostrar à própria pessoa nos outros aparelhos dela (ver [CONTA-E-ASSINATURA.md](CONTA-E-ASSINATURA.md), seção 5). Esses dados ficam em `sync_item` e **não alimentam estatística nenhuma**; o backoffice vê só a quantidade de registros.
 
 Nome de arquivo, texto do livro, palavras consultadas ou salvas, trechos, destaques e notas. Título e autor só vão no evento `book_reading_updated`, com conta e consentimento, e um PDF só conta como livro se tiver autor e pelo menos 49 páginas (contrato e exame também são PDF). O servidor **descarta** qualquer propriedade que não esteja na lista, então nem um bug no app consegue gravar isso.
 

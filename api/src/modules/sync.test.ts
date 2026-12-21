@@ -11,7 +11,8 @@ import { and, eq } from 'drizzle-orm'
 import { closeConnection, db } from '../db/client.ts'
 import { blob, cloudFile, syncState } from '../db/schema.ts'
 import { DomainError } from '../lib/http.ts'
-import { cleanupAccounts, makeAccount } from '../test/helpers.ts'
+import { cleanupAccounts, grantCloud, makeAccount } from '../test/helpers.ts'
+import { purgeLapsedClouds } from './lifecycle.ts'
 import { pull, push, type IncomingChange } from './sync.ts'
 
 let accountId: string
@@ -97,6 +98,62 @@ describe('sync', () => {
     const w = (await pull(db, accountId, 0)).changes.find((c) => c.id === id)!
     assert.equal(w.data.lookupCount, 5)
     assert.equal(w.data.status, 'known')
+  })
+
+  it('no mesmo lote, o que aponta para um livro ou palavra juntados segue o id que ficou', async () => {
+    const md5 = 'd'.repeat(32)
+    const book = (id: string): IncomingChange => ({
+      collection: 'book', id, updatedAt: t0, data: { md5, title: 'Iracema', format: 'pdf', sizeBytes: 9, addedAt: t0 },
+    })
+    const firstBook = randomUUID()
+    const firstWord = randomUUID()
+    await push(db, accountId, PHONE, [book(firstBook), word(firstWord, 'jandaia', 1, t0)])
+
+    const [pcBook, pcWord, occurrence, position] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()]
+    // Os filhos vêm antes dos pais: a ordem do lote não pode importar.
+    const res = await push(db, accountId, PC, [
+      { collection: 'word_occurrence', id: occurrence, updatedAt: t0, data: { wordId: pcWord, bookId: pcBook, page: 3, sentence: 'Cantava a jandaia.' } },
+      { collection: 'position', id: position, updatedAt: t0, data: { bookId: pcBook, page: 3, progress: 0.1 } },
+      word(pcWord, 'jandaia', 1, t0),
+      book(pcBook),
+    ])
+    assert.equal(res.remapped.length, 2)
+    const all = (await pull(db, accountId, 0)).changes
+    assert.deepEqual(
+      [all.find((c) => c.id === occurrence)!.data.wordId, all.find((c) => c.id === occurrence)!.data.bookId, all.find((c) => c.id === position)!.data.bookId],
+      [firstWord, firstBook, firstBook],
+    )
+  })
+
+  it('leitura no papel: livro, nota e sessão vão e voltam inteiros', async () => {
+    const bookId = randomUUID()
+    const paper = { title: 'Torto Arado', author: 'Itamar Vieira Junior', pageCount: 264, currentPage: 40, status: 'reading', coverColor: 'sage', genre: null, isbn: null, rating: null, addedAt: t0, startedAt: t0, finishedAt: null }
+    const note = { bookId, page: 12, text: 'Reler este trecho.', createdAt: t0 }
+    const session = { bookId, mode: 'pomodoro', startedAt: t0, endedAt: t0 + 1000, readSeconds: 1500, restSeconds: 300, blocksDone: 1, startPage: 30, endPage: 40 }
+    const ids = { paper: randomUUID(), note: randomUUID(), session: randomUUID() }
+    const res = await push(db, accountId, PHONE, [
+      { collection: 'paper_book', id: ids.paper, updatedAt: t0, data: paper },
+      { collection: 'paper_note', id: ids.note, updatedAt: t0, data: note },
+      { collection: 'reading_session', id: ids.session, updatedAt: t0, data: session },
+    ])
+    assert.equal(res.rejected.length, 0)
+    const all = (await pull(db, accountId, 0)).changes
+    assert.deepEqual(all.find((c) => c.id === ids.paper)!.data, paper)
+    assert.deepEqual(all.find((c) => c.id === ids.note)!.data, note)
+    assert.deepEqual(all.find((c) => c.id === ids.session)!.data, session)
+  })
+
+  it('o fim da assinatura leva os arquivos, nunca os dados de leitura', async () => {
+    const lapsed = await makeAccount()
+    await grantCloud(lapsed, 200)
+    const hash = 'e'.repeat(32)
+    const sha = 'f'.repeat(64)
+    await push(db, lapsed, PHONE, [word(randomUUID(), 'ficar', 1, t0)])
+    await db.insert(blob).values({ sha256: sha, sizeBytes: 10, storageKey: sha }).onConflictDoNothing()
+    await db.insert(cloudFile).values({ accountId: lapsed, md5: hash, sha256: sha, sizeBytes: 10, format: 'pdf' })
+    await purgeLapsedClouds(db)
+    assert.equal((await db.select().from(cloudFile).where(eq(cloudFile.accountId, lapsed))).length, 0)
+    assert.equal((await pull(db, lapsed, 0)).changes.length, 1)
   })
 
   it('estatística: um registro por aparelho, que só cresce', async () => {

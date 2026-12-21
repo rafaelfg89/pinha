@@ -59,6 +59,9 @@ function Shell(): React.ReactNode {
     if (!needsTerms) void window.folio.sharing.screenViewed(SCREEN_NAMES[route.name])
   }, [route.name, needsTerms])
 
+  // Chegou leitura de outro aparelho: as telas abertas leem de novo.
+  useEffect(() => window.folio.onSync(() => invalidate('docs', 'paper', 'vocab', 'highlights', 'bookmarks', 'stats', 'settings')), [])
+
   // Sessão de leitura no papel: espelho do estado e avisos de troca de fase (som + aviso do app).
   useEffect(() => startSessionMirror(), [])
   const routeRef = useRef(route)

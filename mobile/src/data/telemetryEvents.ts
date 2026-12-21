@@ -13,7 +13,7 @@ import type { BookFormat } from '@/lib/formats'
 export const EVENT_SCHEMA_VERSION = 2
 
 /** Versão dos termos em vigor. Mudou o texto do TERMOS.md? Mude aqui e o app pede o aceite de novo. */
-export const TERMS_VERSION = '2026-12-21'
+export const TERMS_VERSION = '2026-12-22'
 
 export const SHARING_GROUPS = ['books', 'habits', 'usage'] as const
 export type SharingGroup = (typeof SHARING_GROUPS)[number]

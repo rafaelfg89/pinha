@@ -12,7 +12,7 @@ type Kind = 'all' | 'paper' | 'digital'
 /** Coleção de concluídos, papel e digital (Figma › F07). */
 export function FinishedPage(): React.ReactNode {
   const { t } = useI18n()
-  const { go, openBook } = useApp()
+  const { go, openBook, toast } = useApp()
   const thisYear = new Date().getFullYear()
   const [year, setYear] = useState(thisYear)
   const [kind, setKind] = useState<Kind>('all')
@@ -81,7 +81,9 @@ export function FinishedPage(): React.ReactNode {
               width={124}
               height={178}
               title={t('finished.itemA11y', { title: b.title, kind: t(`finished.kind.${b.kind}`), when: month(b.finishedAt) })}
-              onClick={() => (b.kind === 'paper' ? go({ name: 'paper', id: b.id }) : openBook(b.id))}
+              onClick={() =>
+                b.kind === 'paper' ? go({ name: 'paper', id: b.id }) : b.onDevice ? openBook(b.id) : toast({ message: t('finished.elsewhere') })
+              }
             />
             {b.rating ? <StarRating value={b.rating} size={14} /> : null}
             <span className="row t-caption c-secondary" style={{ gap: 4 }}>

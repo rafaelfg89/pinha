@@ -13,7 +13,7 @@
  */
 
 import { randomUUID } from 'node:crypto'
-import { and, desc, eq, inArray, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
 import {
   account,
@@ -29,7 +29,7 @@ import {
   termsAcceptance,
 } from '../db/schema.ts'
 import { decrypt, encrypt, lookupHash, pseudonymFor } from '../lib/crypto.ts'
-import { errors } from '../lib/http.ts'
+import { DomainError, errors } from '../lib/http.ts'
 import { revokeAppleToken, type SocialProfile } from '../auth/providers.ts'
 import { openSession, type DeviceInfo, type TokenPair } from '../auth/session.ts'
 import { cloudAccess, listEntitlements, type CloudAccess } from './entitlements.ts'
@@ -187,6 +187,16 @@ export async function publicAccount(db: Database, accountId: string): Promise<Pu
 /** Registra o aceite. Repetir a mesma versão não muda a data do primeiro aceite. */
 export async function acceptTerms(db: Database, accountId: string, version: string): Promise<void> {
   await db.insert(termsAcceptance).values({ accountId, version }).onConflictDoNothing()
+}
+
+/** Recusa a conta que ainda não aceitou esta versão dos termos (ou uma mais nova). */
+export async function requireTerms(db: Database, accountId: string, version: string) {
+  const [accepted] = await db
+    .select({ version: termsAcceptance.version })
+    .from(termsAcceptance)
+    .where(and(eq(termsAcceptance.accountId, accountId), gte(termsAcceptance.version, version)))
+    .limit(1)
+  if (!accepted) throw new DomainError(403, 'TERMS_REQUIRED', `A conta não aceitou os termos de ${version}`)
 }
 
 function safeDecrypt(sealed: string): string | null {

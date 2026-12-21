@@ -298,15 +298,12 @@ export function listSessions(bookId: string, limit = 20): ReadingSession[] {
   }))
 }
 
-/** Segundos lidos hoje, somando papel e digital. */
+/** Segundos lidos hoje, somando papel, digital e outros aparelhos. */
 export function readSecondsToday(): number {
   const day = localDay()
   const r = getDb()
-    .prepare(
-      `SELECT (SELECT COALESCE(SUM(seconds), 0) FROM reading_days WHERE day = ?)
-            + (SELECT COALESCE(SUM(seconds), 0) FROM paper_reading_days WHERE day = ?) AS s`
-    )
-    .get(day, day) as { s: number }
+    .prepare('SELECT COALESCE(SUM(seconds), 0) AS s FROM all_reading_days WHERE day = ?')
+    .get(day) as { s: number }
   return Number(r.s)
 }
 
@@ -353,13 +350,14 @@ export function listFinished(year: number): FinishedBook[] {
     rating: r.rating,
     coverColor: cleanColor(r.cover_color),
     coverImage: readCover(r.cover_file),
-    pages: r.page_count
+    pages: r.page_count,
+    onDevice: true
   }))
   // Digitais: chegaram à última página dentro do ano (mesma regra das estatísticas).
   const digital = (
     db
       .prepare(
-        `SELECT d.id, d.title, d.author, d.cover, d.page_count, p.updated_at FROM reading_positions p
+        `SELECT d.id, d.title, d.author, d.cover, d.page_count, d.file_path, p.updated_at FROM reading_positions p
          JOIN documents d ON d.id = p.document_id
          WHERE d.deleted_at IS NULL AND d.page_count > 0 AND p.max_page >= d.page_count - 1
            AND p.updated_at >= ? AND p.updated_at < ?`
@@ -370,6 +368,7 @@ export function listFinished(year: number): FinishedBook[] {
       author: string | null
       cover: string | null
       page_count: number | null
+      file_path: string
       updated_at: number
     }[]
   ).map<FinishedBook>((r) => ({
@@ -381,7 +380,8 @@ export function listFinished(year: number): FinishedBook[] {
     rating: null,
     coverColor: null,
     coverImage: r.cover,
-    pages: r.page_count
+    pages: r.page_count,
+    onDevice: !!r.file_path
   }))
   return [...paper, ...digital].sort((a, b) => b.finishedAt - a.finishedAt)
 }
@@ -392,11 +392,8 @@ export function finishedSeconds(ids: string[]): number {
   if (!list.length) return 0
   const q = list.map(() => '?').join(',')
   const r = getDb()
-    .prepare(
-      `SELECT (SELECT COALESCE(SUM(seconds), 0) FROM reading_days WHERE document_id IN (${q}))
-            + (SELECT COALESCE(SUM(seconds), 0) FROM paper_reading_days WHERE book_id IN (${q})) AS s`
-    )
-    .get(...list, ...list) as { s: number }
+    .prepare(`SELECT COALESCE(SUM(seconds), 0) AS s FROM all_reading_days WHERE book_id IN (${q})`)
+    .get(...list) as { s: number }
   return Number(r.s)
 }
 

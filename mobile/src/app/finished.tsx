@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { BookCover } from '@/components/BookCover'
 import { IconButton } from '@/components/IconButton'
 import { StarRating } from '@/components/reading'
+import { useToast } from '@/components/Toast'
 import { Chip } from '@/components/ui'
 import { useLive } from '@/data/live'
 import { finishedYearSeconds, listFinished } from '@/data/paperBooks'
@@ -21,6 +22,7 @@ type Kind = 'all' | 'paper' | 'digital'
 export default function FinishedScreen() {
   const { t, locale } = useI18n()
   const { c } = useTheme()
+  const toast = useToast()
   const { gutter, widthClass } = useWindowLayout()
   const thisYear = new Date().getFullYear()
   const [year, setYear] = useState(thisYear)
@@ -75,7 +77,11 @@ export default function FinishedScreen() {
               key={`${b.kind}-${b.id}`}
               accessibilityRole="button"
               accessibilityLabel={t('finished.itemA11y', { title: b.title, kind: t(`finished.kind.${b.kind}`), when: month(b.finishedAt) })}
-              onPress={() => (b.kind === 'paper' ? router.push({ pathname: '/paper/[id]', params: { id: b.id } }) : router.push({ pathname: '/reader/[id]', params: { id: b.id } }))}
+              onPress={() => {
+                if (b.kind === 'paper') router.push({ pathname: '/paper/[id]', params: { id: b.id } })
+                else if (b.onDevice) router.push({ pathname: '/reader/[id]', params: { id: b.id } })
+                else toast({ message: t('finished.elsewhere') })
+              }}
               style={[styles.item, { width: itemW }]}
             >
               <BookCover title={b.title} author={b.author} seed={b.id} color={b.coverColor ?? undefined} imageUri={b.coverUri} width={itemW} />

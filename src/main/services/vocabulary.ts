@@ -10,6 +10,7 @@ interface VocabRow {
   entry: string | null
   status: VocabStatus
   lookup_count: number
+  other_lookups: number
   created_at: number
 }
 
@@ -47,7 +48,7 @@ function toItem(r: VocabRow, occ: VocabOccurrence[]): VocabItem {
     translation: r.translation,
     entry,
     status: r.status,
-    lookupCount: r.lookup_count,
+    lookupCount: r.lookup_count + r.other_lookups,
     createdAt: r.created_at,
     occurrences: occ
   }

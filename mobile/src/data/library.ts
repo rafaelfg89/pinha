@@ -59,7 +59,8 @@ const SELECT = `SELECT b.*, p.progress, p.page, p.updated_at FROM books b LEFT J
 /** Mais recentes primeiro: lidos por último, depois adicionados por último. */
 export function listBooks(): Book[] {
   return getDb()
-    .getAllSync<Row>(`${SELECT} WHERE b.deleted_at IS NULL ORDER BY COALESCE(b.last_opened_at, 0) DESC, b.added_at DESC`)
+    // Sem arquivo, o livro só existe em outro aparelho (sync.ts).
+    .getAllSync<Row>(`${SELECT} WHERE b.deleted_at IS NULL AND b.file_uri <> '' ORDER BY COALESCE(b.last_opened_at, 0) DESC, b.added_at DESC`)
     .map(toBook)
 }
 
@@ -195,15 +196,15 @@ export async function importFromPicker(): Promise<ImportResult | null> {
     const info = await FS.getInfoAsync(tmp, { md5: true })
     const size = info.exists ? info.size : (asset.size ?? 0)
     const fingerprint = (info.exists && info.md5) || `${asset.name}:${size}`
-    const existing = db.getFirstSync<{ id: string; deleted_at: number | null }>('SELECT id, deleted_at FROM books WHERE fingerprint = ?', fingerprint)
-    if (existing?.deleted_at) {
+    const existing = db.getFirstSync<{ id: string; deleted_at: number | null; file_uri: string }>('SELECT id, deleted_at, file_uri FROM books WHERE fingerprint = ?', fingerprint)
+    if (existing?.file_uri && existing.deleted_at) {
       // estava fora da biblioteca: volta com o progresso de antes
       db.runSync('UPDATE books SET deleted_at = NULL WHERE id = ?', existing.id)
       await FS.deleteAsync(tmp, { idempotent: true })
       out.added++
       continue
     }
-    if (existing) {
+    if (existing?.file_uri) {
       await FS.deleteAsync(tmp, { idempotent: true })
       out.duplicates++
       continue
@@ -212,6 +213,12 @@ export async function importFromPicker(): Promise<ImportResult | null> {
     const dest = `${dir}${fingerprint}.${ext}`
     if ((await FS.getInfoAsync(dest)).exists) await FS.deleteAsync(tmp, { idempotent: true })
     else await FS.moveAsync({ from: tmp, to: dest })
+    if (existing) {
+      // já veio de outro aparelho pela conta: ganha o arquivo e segue de onde a leitura estava
+      db.runSync('UPDATE books SET file_uri = ?, format = ?, size = ?, added_at = ?, deleted_at = NULL WHERE id = ?', dest, format, size, Date.now(), existing.id)
+      out.added++
+      continue
+    }
     const { title, author } = parseFileName(asset.name)
     db.runSync(
       'INSERT INTO books (id, fingerprint, title, author, format, file_uri, size, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',

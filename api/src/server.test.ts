@@ -206,6 +206,27 @@ describe('o servidor', () => {
     await db.delete(events).where(eq(events.userId, account.id))
   })
 
+  it('sincronizar é da conta gratuita, depois do aceite; guardar arquivos pede assinatura', async () => {
+    const { accessToken } = await login(`srv-sync-${Date.now()}`)
+    const headers = auth(accessToken)
+    const post = (url: string, payload: object) => app.inject({ method: 'POST', url, headers, payload })
+    const push = () =>
+      post('/v1/sync/push', {
+        ...device('sync'),
+        changes: [{ collection: 'setting', id: randomUUID(), updatedAt: Date.now(), data: { key: 'daily_goal', value: 30 } }],
+      })
+    const pull = () => app.inject({ method: 'GET', url: '/v1/sync/pull?since=0', headers })
+
+    // O aceite da versão anterior não falava desta guarda.
+    await post('/v1/me/terms', { version: '2026-12-21' })
+    for (const res of [await push(), await pull()]) assert.deepEqual([res.statusCode, res.json().error.code], [403, 'TERMS_REQUIRED'])
+
+    await post('/v1/me/terms', { version: '2026-12-22' })
+    assert.equal((await push()).statusCode, 200)
+    assert.equal((await pull()).json().data.changes.length, 1)
+    assert.equal((await post('/v1/uploads', { md5: 'a'.repeat(32), sizeBytes: 10, format: 'pdf' })).json().error.code, 'CLOUD_REQUIRED')
+  })
+
   it('retorno da Apple com state inventado não abre nada', async () => {
     const res = await app.inject({
       method: 'POST', url: '/v1/auth/apple/callback',

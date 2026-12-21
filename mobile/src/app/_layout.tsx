@@ -15,6 +15,7 @@ import { DialogProvider } from '@/components/Dialog'
 import { ToastProvider } from '@/components/Toast'
 import { initAccount, useAccount } from '@/data/account'
 import { purgeRemoved } from '@/data/library'
+import { initSync } from '@/data/sync'
 import { initTelemetry, track } from '@/data/telemetry'
 import type { ScreenName } from '@/data/telemetryEvents'
 import { onLiveAction } from '@/reading/liveSurface'
@@ -81,7 +82,8 @@ export default function RootLayout() {
   const needsTerms = !!account && !termsAccepted
   useEffect(() => {
     initAccount()
-    return initTelemetry()
+    const stops = [initTelemetry(), initSync()]
+    return () => stops.forEach(stop => stop())
   }, [])
   useScreenViews()
   // Livros tirados da biblioteca há mais de 30 dias saem de vez (arquivo e índice).
