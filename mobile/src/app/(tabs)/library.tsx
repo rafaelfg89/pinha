@@ -196,7 +196,7 @@ export default function LibraryScreen() {
               onLongPress={() => void paperOptions(p)}
               style={[styles.item, { width: itemW }]}
             >
-              <BookCover title={p.title} author={p.author} seed={p.id} color={p.coverColor} width={itemW} />
+              <BookCover title={p.title} author={p.author} seed={p.id} color={p.coverColor} imageUri={p.coverUri} width={itemW} />
               <View style={styles.paperMeta}>
                 <PaperTag />
                 <Text style={[type.caption, { color: c.textSecondary }]}>{status}</Text>

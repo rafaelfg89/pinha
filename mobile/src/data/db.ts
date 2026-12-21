@@ -101,6 +101,17 @@ const MIGRATIONS: string[] = [
      updated_at INTEGER NOT NULL
    );
    CREATE INDEX book_notes_book ON book_notes(book_id, created_at);`,
+  // 5: fila do que a pessoa compartilha, até o envio (telemetry.ts)
+  `CREATE TABLE event_queue (
+     id TEXT PRIMARY KEY,
+     ts INTEGER NOT NULL,
+     sharing_group TEXT NOT NULL,
+     name TEXT NOT NULL,
+     props TEXT NOT NULL
+   );`,
+  // 6: gênero e ISBN do livro de papel (a busca preenche; a pessoa pode corrigir)
+  `ALTER TABLE paper_books ADD COLUMN genre TEXT;
+   ALTER TABLE paper_books ADD COLUMN isbn TEXT;`,
 ]
 
 export function getDb(): SQLiteDatabase {

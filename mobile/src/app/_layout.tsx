@@ -92,7 +92,7 @@ export default function RootLayout() {
             options={{
               presentation: 'formSheet',
               sheetGrabberVisible: true,
-              sheetAllowedDetents: [0.85],
+              sheetAllowedDetents: [0.45],
             }}
           />
           <Stack.Screen name="reader/[id]" />
