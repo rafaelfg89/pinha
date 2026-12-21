@@ -36,7 +36,7 @@ Usamos isso só para mostrar a sua leitura a você. Não entra nas estatísticas
 
 ## Outros dados que enviamos quando você tem conta
 
-**Conta.** Do Google ou da Apple recebemos um identificador e, se o provedor informar, o seu e-mail, que fica cifrado. Não guardamos o seu nome. Registramos também os aparelhos conectados (plataforma e versão do app).
+**Conta.** Do Google (ou da Apple, se você entrar com ela) recebemos um identificador e, se o provedor informar, o seu e-mail, que fica cifrado. Não guardamos o seu nome. Registramos também os aparelhos conectados (plataforma e versão do app).
 
 **Livros.** Título, autor, número de páginas, se é digital ou de papel, situação, andamento e minutos lidos. Um PDF, texto ou CBZ só entra aqui se tiver autor e pelo menos 49 páginas, para deixar de fora documentos pessoais. Não enviamos o arquivo nem o nome dele. O título pode vir do nome do arquivo.
 
@@ -95,7 +95,7 @@ A câmera serve para ler o código de barras e fotografar a capa. As imagens do 
 
 ## Crianças
 
-O Pinha Book não é dirigido a crianças. A conta segue a idade mínima das contas Google e Apple.
+O Pinha Book não é dirigido a crianças. A conta segue a idade mínima da conta que você usa para entrar.
 
 ## Contato
 
@@ -141,7 +141,7 @@ We use this only to show your reading to you. It is not part of the statistics o
 
 ## Other data we send when you have an account
 
-**Account.** From Google or Apple we receive an identifier and, if the provider shares it, your email, which is stored encrypted. We do not store your name. We also record connected devices (platform and app version).
+**Account.** From Google (or Apple, if you sign in with it) we receive an identifier and, if the provider shares it, your email, which is stored encrypted. We do not store your name. We also record connected devices (platform and app version).
 
 **Books.** Title, author, page count, whether it is digital or paper, status, progress and minutes read. A PDF, text file or CBZ is only included if it has an author and at least 49 pages, to leave personal documents out. We do not send the file or its name. The title may come from the file name.
 
@@ -200,7 +200,7 @@ The camera is used to read the barcode and photograph the cover. Barcode images 
 
 ## Children
 
-Pinha Book is not directed at children. Accounts follow the minimum age of Google and Apple accounts.
+Pinha Book is not directed at children. Accounts follow the minimum age of the account you use to sign in.
 
 ## Contact
 
@@ -246,7 +246,7 @@ Usamos esto solo para mostrarte tu lectura. No entra en las estadísticas ni en 
 
 ## Otros datos que enviamos cuando tienes cuenta
 
-**Cuenta.** De Google o Apple recibimos un identificador y, si el proveedor lo informa, tu correo, que se guarda cifrado. No guardamos tu nombre. También registramos los dispositivos conectados (plataforma y versión de la app).
+**Cuenta.** De Google (o de Apple, si entras con ella) recibimos un identificador y, si el proveedor lo informa, tu correo, que se guarda cifrado. No guardamos tu nombre. También registramos los dispositivos conectados (plataforma y versión de la app).
 
 **Libros.** Título, autor, número de páginas, si es digital o en papel, estado, avance y minutos leídos. Un PDF, texto o CBZ solo entra aquí si tiene autor y al menos 49 páginas, para dejar fuera documentos personales. No enviamos el archivo ni su nombre. El título puede venir del nombre del archivo.
 
@@ -305,7 +305,7 @@ La cámara sirve para leer el código de barras y fotografiar la portada. Las im
 
 ## Niños
 
-Pinha Book no está dirigido a niños. La cuenta sigue la edad mínima de las cuentas de Google y Apple.
+Pinha Book no está dirigido a niños. La cuenta sigue la edad mínima de la cuenta que usas para entrar.
 
 ## Contacto
 

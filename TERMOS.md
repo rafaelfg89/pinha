@@ -12,8 +12,8 @@ Estes termos valem para quem cria uma conta no Pinha Book, feito pelo Studio Ara
 
 ## Sua conta
 
-- Você entra com Google ou Apple. Cuide do acesso a essas contas.
-- A conta é pessoal, e você precisa ter a idade mínima exigida pela conta Google ou Apple que usa.
+- Você entra com a sua conta Google. Cuide do acesso a ela.
+- A conta é pessoal, e você precisa ter a idade mínima exigida pela conta Google que usa.
 - Você pode sair ou excluir a conta quando quiser, em Ajustes › Conta.
 
 ## Seus livros
@@ -67,8 +67,8 @@ These terms apply to anyone who creates an account on Pinha Book, made by Studio
 
 ## Your account
 
-- You sign in with Google or Apple. Look after your access to those accounts.
-- The account is personal, and you must meet the minimum age required by the Google or Apple account you use.
+- You sign in with your Google account. Look after your access to it.
+- The account is personal, and you must meet the minimum age required by the Google account you use.
 - You can sign out or delete your account anytime in Settings › Account.
 
 ## Your books
@@ -122,8 +122,8 @@ Estos términos valen para quien crea una cuenta en Pinha Book, hecho por Studio
 
 ## Tu cuenta
 
-- Entras con Google o Apple. Cuida el acceso a esas cuentas.
-- La cuenta es personal, y debes tener la edad mínima que exige la cuenta de Google o Apple que usas.
+- Entras con tu cuenta de Google. Cuida el acceso a ella.
+- La cuenta es personal, y debes tener la edad mínima que exige la cuenta de Google que usas.
 - Puedes cerrar sesión o eliminar la cuenta cuando quieras, en Ajustes › Cuenta.
 
 ## Tus libros
