@@ -8,6 +8,8 @@ const override = (name: string): string | undefined => (app.isPackaged ? undefin
 
 export const GOOGLE_CLIENT_ID = override('PINHA_GOOGLE_CLIENT_ID') ?? import.meta.env.MAIN_VITE_GOOGLE_CLIENT_ID ?? ''
 export const GOOGLE_AUTH_URL = override('PINHA_GOOGLE_AUTH_URL') ?? 'https://accounts.google.com/o/oauth2/v2/auth'
+/** A entrada com a Apple só aparece quando a conta da Apple existir e o servidor tiver as chaves dela. */
+export const APPLE_SIGN_IN = (override('PINHA_APPLE_SIGN_IN') ?? import.meta.env.MAIN_VITE_APPLE_SIGN_IN) === 'on'
 const API_URL = (override('PINHA_API_URL') ?? import.meta.env.MAIN_VITE_API_URL ?? '').replace(/\/$/, '')
 
 /** No app instalado, a conversa com o servidor é sempre cifrada. */

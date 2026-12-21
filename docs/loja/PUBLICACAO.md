@@ -68,7 +68,7 @@ Regras do Google para as imagens: mostrar o app de verdade; legenda em até 20% 
 | Texto promocional | Traga seus livros em PDF ou EPUB, toque nas palavras novas e volte sempre ao ponto em que parou. | Bring your PDF or EPUB books, tap new words and always come back to where you left off. | Trae tus libros en PDF o EPUB, toca las palabras nuevas y vuelve siempre a donde lo dejaste. |
 | Palavras-chave | pdf,epub,ebook,mobi,dicionário,inglês,leitura,hábito,meta,estante | pdf,epub,ebook,mobi,dictionary,vocabulary,habit,goal,tracker,library | pdf,epub,ebook,mobi,diccionario,inglés,lectura,hábito,meta,biblioteca |
 
-- **Microsoft Store:** existem em LISTAGEM.md, mas dizem "sem rastreamento" e "tudo fica no seu computador". Com conta e dados compartilhados isso deixa de ser verdade: **corrigir antes de enviar**.
+- **Microsoft Store:** em LISTAGEM.md, revisados em 21/12/2026 para a conta, a sincronização com o celular e os livros de papel, sem citar a Apple.
 
 ## 3. Páginas web
 
@@ -88,7 +88,7 @@ A landing page, os planos e `/baixar/` saem do mesmo gerador. O que ainda não a
 
 ## 4. Login social
 
-**Android:** ligado em 21/12/2026, com um módulo próprio (`mobile/modules/google-sign-in`). Testado no emulador contra o servidor de verdade: entrada, conta criada e termos aceitos. **Windows e iOS:** faltam.
+**Android:** ligado em 21/12/2026, com um módulo próprio (`mobile/modules/google-sign-in`). Testado no emulador contra o servidor de verdade: entrada, conta criada e termos aceitos. **Windows:** ligado em 21/12/2026 e testado contra o servidor de verdade. **iOS:** falta.
 
 ### Google Cloud
 
@@ -100,14 +100,14 @@ Projeto `pinha-book`, configurado em 21/12/2026 com nome, e-mail de suporte, lin
 | Android, "desenvolvimento" | `172176408721-9qja…` (pacote `com.studioaraucaria.pinhabook`, SHA-1 `5E:8F:…:F6:25`) | só no Google Cloud |
 | Android, "envio (EAS)" | SHA-1 `38:D1:…:1B:B7`, da chave guardada no Expo | só no Google Cloud |
 | Android, "Play (atual)", "(anterior)" e "(pos-quantica)" | SHA-1 `D4:E6:…`, `BC:B2:…` e `10:E5:…`. O Play assina com uma ou outra conforme o aparelho, então as três são necessárias | só no Google Cloud |
+| Desktop, "Pinha Book Windows" | `172176408721-q4gdv…mmrdf`, criada em 21/12/2026. A chave secreta está só na Hostinger (`GOOGLE_DESKTOP_CLIENT_SECRET`); o identificador vai no `.env` do app | Hostinger e `.env` da raiz |
 
 O identificador é público. O segredo da credencial web não é usado: o servidor só confere a assinatura do token.
 
 Falta criar, na ordem:
 
-1. **Desktop** → `GOOGLE_DESKTOP_CLIENT_ID` e `_SECRET`, para o login no Windows. A API sobe sem ela.
-2. **Web, "Backoffice"**, com a origem do backoffice → `GOOGLE_BACKOFFICE_CLIENT_IDS` e `VITE_GOOGLE_CLIENT_ID`.
-3. **iOS**, junto com a conta da Apple.
+1. **Web, "Backoffice"**, com a origem do backoffice → `GOOGLE_BACKOFFICE_CLIENT_IDS` e `VITE_GOOGLE_CLIENT_ID`.
+2. **iOS**, junto com a conta da Apple.
 
 Antes do lançamento:
 
@@ -154,9 +154,9 @@ npx eas-cli@latest build --platform android --profile production
 1. **Gerar o pacote a partir da `main`**, depois de juntar os PRs do login e da API.
 2. **Login do Google no ar.** O botão da Apple já não aparece no Android, e a API já sobe em produção sem as chaves da Apple. Falta abrir para todos no Google Cloud, que hoje está em modo de teste.
 3. **Compartilhamento ligado por padrão.** A política diz que a base é o aceite da pessoa, e a LGPD pede consentimento livre e específico. Aceite único com tudo já ligado, incluindo ofertas, é um ponto para um advogado olhar antes do lançamento.
-4. **Prazo de 15 dias** nas páginas de exclusão: confirmar se dá para cumprir.
+4. **Prazo de resposta** nas páginas de exclusão: decidido em 21/12/2026 prometer menos que os 15 dias da LGPD, 7 dias. Já está nos textos do site.
 5. **Servidor no ar desde 21/12/2026**, em `api-pinha.studioaraucaria.com`, com as tabelas criadas e o endereço já no `eas.json`. As chaves estão em `api/.env.production.local` (fora do Git) e nas variáveis da Hostinger. Antes da Pinha Cloud: backup da pasta dos livros.
-6. **Páginas e textos citam a Apple** (política, termos, exclusão, início). Enquanto o botão não existir, conferir se a menção não confunde.
+6. **Apple fora dos textos** desde 21/12/2026: termos, exclusão e site falam só do Google; a política cita a Apple só como possibilidade futura. Quando o botão da Apple voltar, os textos voltam junto.
 
 ## 8. Contas
 
