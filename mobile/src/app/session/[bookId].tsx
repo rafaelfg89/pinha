@@ -130,7 +130,7 @@ export default function SessionScreen() {
         ) : null}
 
         <Text style={[type.handSmall, styles.cheer, { color: rest ? c.sage : c.emberText }]}>
-          {rest ? t('session.restHand') : t('session.todayHand', { time: duration(t, today + s.readSeconds) })}
+          {rest ? t('session.restHand') : today + s.readSeconds < 60 ? t('session.startHand') : t('session.todayHand', { time: duration(t, today + s.readSeconds) })}
         </Text>
 
         <View style={styles.controls}>
@@ -154,12 +154,9 @@ export default function SessionScreen() {
         {pomodoro && !rest ? (
           <Card style={styles.next}>
             <Coffee size={22} color={c.textPrimary} />
-            <View style={styles.flex}>
-              <Text style={[type.callout, { color: c.textPrimary }]}>
-                {s.block >= s.blocks ? t('session.nextDone') : t('session.nextRest', { min: session.plan.restMinutes })}
-              </Text>
-              <Text style={[type.caption, { color: c.textSecondary }]}>{session.sound ? t('session.nextHint') : t('session.nextHintSilent')}</Text>
-            </View>
+            <Text style={[type.callout, styles.flex, { color: c.textPrimary }]}>
+              {s.block >= s.blocks ? t('session.nextDone') : t('session.nextRest', { min: session.plan.restMinutes })}
+            </Text>
           </Card>
         ) : null}
         {rest ? (

@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router'
-import { Bookmark, Check, ChevronLeft, MoreHorizontal, NotebookPen, RotateCcw, Trash2 } from 'lucide-react-native'
+import { Bookmark, Camera, Check, ChevronLeft, ImageOff, Images, MoreHorizontal, NotebookPen, RotateCcw, Trash2 } from 'lucide-react-native'
 import { useState } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { BookCover } from '@/components/BookCover'
 import { Button } from '@/components/Button'
 import { useDialog } from '@/components/Dialog'
+import { deleteCover, pickCover } from '@/data/coverImage'
 import { IconButton } from '@/components/IconButton'
 import { PaperTag, StarRating } from '@/components/reading'
 import { StateView } from '@/components/StateView'
@@ -81,12 +82,28 @@ export default function PaperBookScreen() {
       options: [
         done ? { id: 'again', label: t('paper.readAgain'), icon: RotateCcw } : { id: 'done', label: t('paper.markDone'), icon: Check },
         ...(book.status !== 'want' && !done ? [{ id: 'want', label: t('paper.moveToWant'), icon: Bookmark }] : []),
+        { id: 'camera', label: t('cover.camera'), icon: Camera },
+        { id: 'library', label: t('cover.library'), icon: Images },
+        ...(book.coverUri ? [{ id: 'noPhoto', label: t('cover.remove'), icon: ImageOff }] : []),
         { id: 'remove', label: t('library.removeConfirm'), icon: Trash2, destructive: true },
       ],
     })
     if (choice === 'again') setPaperStatus(book.id, 'reading')
     if (choice === 'done') setPaperStatus(book.id, 'done')
     if (choice === 'want') setPaperStatus(book.id, 'want')
+    if (choice === 'noPhoto') {
+      deleteCover(book.coverUri)
+      updatePaperBook(book.id, { coverUri: null })
+    }
+    if (choice === 'camera' || choice === 'library') {
+      const r = await pickCover(choice)
+      // Depois da recusa o sistema não pergunta de novo: o caminho é abrir os ajustes.
+      if (r.status === 'denied' && (await dialog.confirm({ title: t('cover.deniedTitle'), message: t('cover.deniedCamera'), confirm: t('cover.openSettings'), icon: Camera }))) await Linking.openSettings()
+      if (r.status === 'ok') {
+        deleteCover(book.coverUri)
+        updatePaperBook(book.id, { coverUri: r.uri })
+      }
+    }
     if (choice === 'remove') {
       const undo = hidePaperBook(book.id)
       router.back()
@@ -96,13 +113,14 @@ export default function PaperBookScreen() {
 
   const header = (
     <View style={styles.hero}>
-      <BookCover title={book.title} author={book.author} seed={book.id} color={book.coverColor} width={twoPane ? 132 : 104} />
+      <BookCover title={book.title} author={book.author} seed={book.id} color={book.coverColor} imageUri={book.coverUri} width={twoPane ? 132 : 104} />
       <View style={styles.heroText}>
         <PaperTag />
         <Text accessibilityRole="header" style={[type.title, { color: c.textPrimary }]}>
           {book.title}
         </Text>
         {book.author ? <Text style={[type.callout, { color: c.textSecondary }]}>{book.author}</Text> : null}
+        {book.genre ? <Text style={[type.caption, { color: c.textSecondary }]}>{t(`genre.${book.genre}`)}</Text> : null}
         <ProgressBar value={progressOf(book)} label={t('home.percentRead', { pct })} style={styles.progress} />
         <Text style={[type.caption, { color: c.textSecondary }]}>
           {done
@@ -120,7 +138,7 @@ export default function PaperBookScreen() {
   const numbers = (
     <View style={styles.numbers}>
       {[
-        [book.readSeconds ? duration(t, book.readSeconds) : '0', t('paper.stat.time')],
+        [duration(t, book.readSeconds), t('paper.stat.time')],
         [String(book.sessions), t('paper.stat.sessions', { count: book.sessions })],
         [pph ? String(pph) : '–', t('paper.stat.pph')],
       ].map(([v, l]) => (
@@ -154,7 +172,6 @@ export default function PaperBookScreen() {
           ))}
         </View>
       ) : null}
-      <Text style={[type.caption, { color: c.textSecondary }]}>{mode === 'free' ? t('paper.modeHint.free') : t('paper.modeHint.pomodoro')}</Text>
       <Button label={starting ? t('common.loading') : t('paper.start')} onPress={start} disabled={starting} />
     </View>
   )

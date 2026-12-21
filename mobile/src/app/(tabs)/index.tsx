@@ -173,7 +173,7 @@ function PaperCard({ book, primary }: { book: PaperBook; primary: boolean }) {
   return (
     <View style={[styles.card, { backgroundColor: c.card, borderColor: c.lineSoft }]}>
       <View style={styles.continueRow}>
-        <BookCover title={book.title} author={book.author} seed={book.id} color={book.coverColor} width={72} />
+        <BookCover title={book.title} author={book.author} seed={book.id} color={book.coverColor} imageUri={book.coverUri} width={72} />
         <View style={styles.info}>
           <PaperTag />
           <Text style={[type.headline, { color: c.textPrimary }]} numberOfLines={2}>

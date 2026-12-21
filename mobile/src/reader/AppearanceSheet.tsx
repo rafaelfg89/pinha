@@ -79,9 +79,7 @@ export function AppearanceSheet({ visible, reflowable, onClose }: { visible: boo
             </View>
           </Group>
         </>
-      ) : (
-        <Text style={[type.body, { color: c.textSecondary }]}>{t('appearance.pdfNote')}</Text>
-      )}
+      ) : null}
 
       <Group title={t('appearance.theme')}>
         <View accessibilityRole="radiogroup" style={styles.themes}>

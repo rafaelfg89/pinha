@@ -269,7 +269,7 @@ export default function ReaderScreen() {
                   <Button label={t('reader.backToLibrary')} variant="secondary" onPress={() => router.back()} />
                 </StateView>
               ) : (
-                <StateView pose="reading" title={t('reader.opening', { title: book.title })} text={t('reader.opening.text')} />
+                <StateView pose="reading" title={t('reader.opening', { title: book.title })} />
               )}
             </View>
           ) : null}

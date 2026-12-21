@@ -1,14 +1,13 @@
 import { router } from 'expo-router'
-import { ChevronRight, Info, X } from 'lucide-react-native'
+import { ChevronRight, X } from 'lucide-react-native'
 import { useState } from 'react'
 import { AccessibilityInfo, ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { PaperIcon } from '@/components/brand'
 import { useDialog } from '@/components/Dialog'
 import { IconButton } from '@/components/IconButton'
-import { FormatBadge, ListRow, RowGroup } from '@/components/ui'
+import { ListRow, RowGroup } from '@/components/ui'
 import { importFromPicker } from '@/data/library'
 import { useI18n } from '@/i18n'
-import { FORMATS } from '@/lib/formats'
 import { type } from '@/theme/tokens'
 import { useTheme } from '@/theme/useTheme'
 
@@ -57,32 +56,11 @@ export default function AddBooksScreen() {
         />
         <ListRow
           title={t('add.paper')}
-          subtitle={t('add.paper.sub')}
           left={<PaperIcon name="reader" size={22} />}
           right={<ChevronRight size={20} color={c.textSecondary} />}
           onPress={() => router.replace('/paper/new')}
         />
-        <ListRow title={t('add.share')} subtitle={t('add.share.sub')} left={<PaperIcon name="sync" size={22} />} />
       </RowGroup>
-
-      <Text accessibilityRole="header" style={[type.headline, { color: c.textPrimary }]}>
-        {t('library.formats')}
-      </Text>
-      {FORMATS.map(f => {
-        const d = t(f.descriptionKey)
-        return (
-          <View key={f.format} style={styles.format} accessible accessibilityLabel={t('library.formatA11y', { label: f.label, description: d })}>
-            <View style={styles.badgeCol}>
-              <FormatBadge label={f.label} />
-            </View>
-            <Text style={[type.subhead, styles.desc, { color: c.textPrimary }]}>{d}</Text>
-          </View>
-        )
-      })}
-      <View style={[styles.note, { backgroundColor: c.paper2 }]}>
-        <Info size={20} color={c.textPrimary} />
-        <Text style={[type.subhead, styles.desc, { color: c.textPrimary }]}>{t('add.drm')}</Text>
-      </View>
     </ScrollView>
   )
 }
@@ -91,8 +69,4 @@ const styles = StyleSheet.create({
   content: { padding: 20, gap: 14, paddingBottom: 40 },
   head: { flexDirection: 'row', alignItems: 'center' },
   title: { flex: 1 },
-  format: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  badgeCol: { width: 64 },
-  desc: { flex: 1 },
-  note: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 12, alignItems: 'flex-start' },
 })
