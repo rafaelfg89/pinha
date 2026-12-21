@@ -1,12 +1,13 @@
 /**
- * As consultas do backoffice, uma função por tela (B01–B06 do
+ * As consultas do backoffice, uma função por tela (B01–B07 do
  * `docs/DADOS-E-RASTREAMENTO.md`).
  *
  * SQL direto, como o documento sugere: são leituras agregadas, e o Drizzle
  * só atrapalharia a legibilidade de um `count(distinct …) filter (…)`.
  *
- * **Nenhuma consulta daqui devolve e-mail, título ou palavra.** As pessoas
- * aparecem pelo pseudônimo; os livros, pelo formato.
+ * **Nenhuma consulta daqui devolve e-mail ou palavra, nem liga um título a uma
+ * conta.** As pessoas aparecem pelo pseudônimo. Título só em `reading`, somado,
+ * e só de livro com pelo menos `MIN_GROUP` leitores.
  */
 
 import { sql } from 'drizzle-orm'
@@ -87,7 +88,8 @@ export async function overview(db: Database, days: number) {
     db,
     sql`select name, count(*) as count, count(distinct anon_id) as installs from events
          where ts >= now() - make_interval(days => ${days})
-           and name not in ('screen_viewed', 'app_opened', 'analytics_consent_set')
+           -- Os retratos do dia saem sozinhos: não são recurso que alguém usou.
+           and name not in ('screen_viewed', 'app_opened', 'analytics_consent_set', 'book_reading_updated', 'reading_profile_updated')
            and name not like '%\\_failed'
          group by name order by installs desc limit 12`,
   )
@@ -265,7 +267,8 @@ export async function userDetail(db: Database, accountId: string) {
     ),
     rows<Row>(
       db,
-      sql`select e.ts, e.name, e.platform, e.app_version, e.props from events e
+      // Sem título nem autor: que livros a pessoa lê só sai na exportação que ela pede.
+      sql`select e.ts, e.name, e.platform, e.app_version, e.props - 'title' - 'author' as props from events e
            where e.user_id = ${accountId}
               or e.anon_id in (select anon_id from identities where user_id = ${accountId})
            order by e.ts desc limit 200`,
@@ -406,11 +409,13 @@ export async function privacyOverview(db: Database) {
         name,
         answers: spec.answers,
         serverOnly: spec.serverOnly ?? false,
+        requiresAccount: spec.requiresAccount ?? false,
         props: Object.entries(spec.props).map(([prop, p]) => ({
           name: prop,
           type: p.type,
           values: p.type === 'enum' ? p.values : undefined,
           range: p.type === 'int' ? [p.min, p.max] : undefined,
+          maxLength: p.type === 'text' ? p.max : undefined,
         })),
       })),
       errorCodes: ERROR_CODES,
@@ -422,5 +427,111 @@ export async function privacyOverview(db: Database) {
     },
     consentRevokedLast30Days: num(consent?.revoked),
     requests,
+  }
+}
+
+// ======================================================= B07 · Leitura
+
+/** Abaixo disto o número fala de alguém, não de um grupo: a tela não mostra. */
+export const MIN_GROUP = 5
+
+/**
+ * O que e quanto se lê, somado. Conta só quem **hoje** consente: desligar o
+ * compartilhamento tira a conta destes números na hora, mesmo antes de os
+ * eventos vencerem.
+ */
+export async function reading(db: Database, days: number) {
+  const sharing = sql`sharing as (
+    select account_id from (
+      select distinct on (account_id) account_id, granted from analytics_consent order by account_id, id desc
+    ) c where granted
+  )`
+
+  const [habits] = await rows(
+    db,
+    sql`with ${sharing}, latest as (
+          select distinct on (e.user_id) e.props from events e join sharing s on s.account_id = e.user_id
+           where e.name = 'reading_profile_updated' and e.ts >= now() - make_interval(days => ${days})
+           order by e.user_id, e.ts desc
+        ), profile as (
+          select (props->>'books_total')::int as books,
+                 (props->>'books_finished_year')::int as finished_year,
+                 (props->>'avg_minutes_active_day')::int as minutes,
+                 (props->>'active_days_30')::int as active_days
+            from latest
+        )
+        select count(*) as accounts,
+               avg(minutes) filter (where active_days > 0) as avg_minutes,
+               avg(active_days) as avg_active_days,
+               avg(books) as avg_books,
+               avg(finished_year) as avg_finished_year,
+               count(*) filter (where books = 0) as books_0,
+               count(*) filter (where books between 1 and 5) as books_1,
+               count(*) filter (where books between 6 and 20) as books_6,
+               count(*) filter (where books between 21 and 50) as books_21,
+               count(*) filter (where books > 50) as books_51,
+               count(*) filter (where minutes = 0) as minutes_0,
+               count(*) filter (where minutes between 1 and 15) as minutes_1,
+               count(*) filter (where minutes between 16 and 30) as minutes_16,
+               count(*) filter (where minutes between 31 and 60) as minutes_31,
+               count(*) filter (where minutes > 60) as minutes_61
+          from profile`,
+  )
+
+  // O mesmo livro em dois apps ou com caixa diferente é um livro só; de cada
+  // pessoa vale o último retrato.
+  const books = await rows<Row>(
+    db,
+    sql`with ${sharing}, latest as (
+          select distinct on (e.user_id, lower(e.props->>'title'), lower(coalesce(e.props->>'author', '')))
+                 e.user_id, e.props,
+                 lower(e.props->>'title') as title_key, lower(coalesce(e.props->>'author', '')) as author_key
+            from events e join sharing s on s.account_id = e.user_id
+           where e.name = 'book_reading_updated' and e.ts >= now() - make_interval(days => ${days})
+           order by e.user_id, lower(e.props->>'title'), lower(coalesce(e.props->>'author', '')), e.ts desc
+        ), book as (
+          select mode() within group (order by props->>'title') as title,
+                 mode() within group (order by props->>'author') as author,
+                 count(*) as readers,
+                 count(*) filter (where props->>'status' = 'finished') as finished,
+                 count(*) filter (where props->>'medium' = 'paper') as paper,
+                 avg((props->>'progress')::int) as avg_progress,
+                 avg((props->>'minutes')::int) as avg_minutes
+            from latest group by title_key, author_key
+        )
+        select b.*, count(*) filter (where readers < ${MIN_GROUP}) over () as hidden from book b
+         order by (readers >= ${MIN_GROUP}) desc, readers desc, title limit 50`,
+  )
+
+  const accounts = num(habits?.accounts)
+  const enough = accounts >= MIN_GROUP
+  const average = (v: unknown) => (enough && v !== null && v !== undefined ? num(v) : null)
+  const buckets = (keys: Array<[string, string]>) => (enough ? keys.map(([key, column]) => ({ key, accounts: num(habits?.[column]) })) : [])
+
+  return {
+    days,
+    minGroup: MIN_GROUP,
+    accounts,
+    averages: {
+      minutesPerActiveDay: average(habits?.avg_minutes),
+      activeDays30: average(habits?.avg_active_days),
+      books: average(habits?.avg_books),
+      booksFinishedYear: average(habits?.avg_finished_year),
+    },
+    booksPerAccount: buckets([['0', 'books_0'], ['1-5', 'books_1'], ['6-20', 'books_6'], ['21-50', 'books_21'], ['51+', 'books_51']]),
+    minutesPerActiveDay: buckets([['0', 'minutes_0'], ['1-15', 'minutes_1'], ['16-30', 'minutes_16'], ['31-60', 'minutes_31'], ['61+', 'minutes_61']]),
+    topBooks: books
+      .filter((b) => num(b.readers) >= MIN_GROUP)
+      .map((b) => ({
+        title: b.title as string,
+        author: (b.author as string | null) ?? null,
+        readers: num(b.readers),
+        finished: num(b.finished),
+        paper: num(b.paper),
+        avgProgress: Math.round(num(b.avg_progress)),
+        avgMinutes: Math.round(num(b.avg_minutes)),
+      })),
+    // Só quantos ficaram de fora, para a lista curta não parecer completa.
+    booksBelowMinimum: num(books[0]?.hidden),
   }
 }

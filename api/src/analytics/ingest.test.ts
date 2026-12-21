@@ -1,6 +1,7 @@
 /**
- * Analytics: a lista fechada é o que impede título, nome de arquivo e palavra
+ * Analytics: a lista fechada é o que impede nome de arquivo, trecho e palavra
  * consultada de chegarem ao banco. Os testes tentam passar exatamente isso.
+ * Livros e hábitos, que têm regras próprias: `modules/readingData.test.ts`.
  */
 
 import assert from 'node:assert/strict'
@@ -44,7 +45,7 @@ describe('ingestão de eventos', () => {
     assert.ok(!JSON.stringify(row).includes('Casmurro'))
   })
 
-  it('valor fora do formato recusa o evento — não há campo de texto livre', async () => {
+  it('valor fora do formato recusa o evento', async () => {
     const before = await rejectionCount('invalid_props')
     const result = await ingest(db, batch(randomUUID(), [ev('word_looked_up', { kind: 'serendipity', result: 'found', from_cache: false })]))
     assert.equal(result.rejected, 1)
@@ -97,7 +98,7 @@ describe('ingestão de eventos', () => {
     await db.insert(identities).values({ anonId: anon, userId: accountId })
     const input = { accountId, platform: 'android' as const, name: 'sync_completed', props: { changes: 3, conflicts: 0, duration_ms: 40 } }
 
-    assert.equal(await emitServerEvent(db, input), false, 'sem registro, opt-in vale não')
+    assert.equal(await emitServerEvent(db, input), false, 'sem registro, vale não')
     await recordConsent(db, accountId, true)
     assert.equal(await emitServerEvent(db, input), true)
     await recordConsent(db, accountId, false)

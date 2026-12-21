@@ -5,7 +5,7 @@ _Revisado em 20/12/2026: sem ferramentas de terceiros (sem RevenueCat e sem Stri
 ## 1. O que queremos
 
 - **Sem login, o app é completo** no Windows, no Android e no iOS.
-- **Login é opcional** e serve para a assinatura. **Só login social: Google ou Apple.** Não existe cadastro por e-mail nem senha.
+- **Login é opcional.** A conta é gratuita, e a Pinha Nuvem é a parte paga. Logo depois da primeira entrada vem o aceite dos termos, com o compartilhamento de dados de leitura (ver [DADOS-E-RASTREAMENTO.md](DADOS-E-RASTREAMENTO.md)). **Só login social: Google ou Apple.** Não existe cadastro por e-mail nem senha.
 - **Pinha Nuvem (pago):** guarda os livros e os dados de leitura no servidor do Pinha Book e sincroniza entre aparelhos. Uma assinatura vale em todas as plataformas.
 
 ## 2. Arquitetura (tudo no servidor do Pinha Book)

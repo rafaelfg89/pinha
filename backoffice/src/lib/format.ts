@@ -57,6 +57,8 @@ export const LABELS: Record<string, string> = {
   word_looked_up: 'Consultou palavra',
   read_5_minutes: 'Leu 5 min',
   reading_session_ended: 'Sessão de leitura',
+  book_reading_updated: 'Atualizou livro',
+  reading_profile_updated: 'Atualizou hábitos',
   word_saved: 'Salvou palavra',
   word_removed: 'Removeu palavra',
   phrase_translated: 'Traduziu frase',

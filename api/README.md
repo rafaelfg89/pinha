@@ -32,7 +32,7 @@ npm run dev              # http://localhost:3340
 ```powershell
 npm run typecheck
 npm test                 # 85 testes contra o Postgres real, em série
-npm run smoke            # 33 passos por HTTP de verdade (ver "Testes")
+npm run smoke            # 35 passos por HTTP de verdade (ver "Testes")
 ```
 
 Sem as variáveis obrigatórias o processo **não sobe** — de propósito, como no
@@ -119,10 +119,16 @@ feita aqui, para o instalador não carregar segredo nenhum.
 
 | Rota | |
 |---|---|
-| `GET /v1/me` | conta, `cloud` (`mode: full | read_only | none`) e `usage` (bytes, livros, cota) |
+| `GET /v1/me` | conta, `cloud` (`mode: full | read_only | none`), `termsVersion` (ou null) e `usage` (bytes, livros, cota) |
 | `GET /v1/me/export` | JSON com tudo que o servidor tem sobre a pessoa (LGPD) |
 | `DELETE /v1/me` | corpo `{ "confirm": "DELETE_MY_ACCOUNT" }`. Exclui e revoga a Apple |
-| `POST /v1/me/analytics-consent` | `{ granted }` — o servidor só emite `sync_completed` com isto |
+| `POST /v1/me/terms` | `{ version: "2026-12-21" }` — aceite dos termos (`TERMS_VERSION` do app). Repetir não muda a data do primeiro aceite |
+| `POST /v1/me/analytics-consent` | `{ granted }` — sem isto o servidor recusa livros e hábitos, e não emite `sync_completed` |
+
+**Primeira entrada.** Toda resposta de login traz `account.termsVersion`. Se
+for null ou mais velha que a do app, o app mostra os termos antes de qualquer
+outra tela; no aceite, manda `/v1/me/terms` e depois `/v1/me/analytics-consent`.
+Use este campo, e não `newAccount`: pelo navegador da Apple ele vem sempre falso.
 
 Antes de excluir, o app **avisa que a assinatura continua na loja** e mostra
 como cancelar (exigência da App Store).
@@ -205,11 +211,15 @@ avisa renovação).
 | Rota | |
 |---|---|
 | `POST /v1/events` | `{ anonId, platform, appVersion, schemaVersion, events: [{ eventId, name, ts, props }] }` (≤ 200) |
-| `POST /v1/events/forget` | `{ anonId }` — "apagar meus dados de uso" de quem não tem conta |
+| `POST /v1/events/forget` | `{ anonId }` — apaga o que uma instalação já enviou, com ou sem conta |
 
 A lista fechada é [`src/analytics/events.ts`](src/analytics/events.ts): dado
-puro, para os apps copiarem e validarem antes de enfileirar. Só envie com
-consentimento; ao revogar, mande um lote sem `anonId` com um único
+puro, para os apps copiarem e validarem antes de enfileirar. Só envie depois do
+aceite dos termos e com o grupo ligado em Ajustes › Privacidade. Eventos com
+`requiresAccount` (`book_reading_updated`, `reading_profile_updated`) só entram
+com `Authorization` e consentimento registrado; sem isso são recusados um a um
+(`no_consent`), sem derrubar o lote. Lotes na versão 1 continuam aceitos. Lote
+malformado é **422**. Ao revogar, mande um lote sem `anonId` com um único
 `analytics_consent_set { granted: false }`.
 
 ### Backoffice
@@ -272,9 +282,12 @@ e passa. O formato declarado tem de bater com a assinatura do arquivo.
 quando duas transações confirmam fora de ordem. Por conta e com `FOR UPDATE`,
 as escritas de uma conta ficam em fila e o `pull` nunca perde nada.
 
-**Analytics opt-in, lista fechada, 12 meses.** Sem campo de texto livre em
-evento nenhum: todo valor é enum, número com faixa ou booleano. O recusado vira
-contagem por motivo, nunca conteúdo. `events` é particionada por mês; o laço
+**Analytics ligado no aceite dos termos, lista fechada, 12 meses.** O app é
+freemium, e as contas gratuitas geram dados de leitura (decisão do dono do
+produto, 21/12/2026). O único texto é o título e o autor do livro, limpos e
+cortados, só com conta e consentimento; o resto é enum, número com faixa ou
+booleano. No backoffice, título só somado e com 5 leitores ou mais, e quem
+desliga o compartilhamento sai dos números na hora. O recusado vira contagem por motivo, nunca conteúdo. `events` é particionada por mês; o laço
 agrega `daily_metrics` e apaga a partição inteira depois de 12 meses.
 
 **Log sem segredo.** Sem corpo de requisição, sem `Authorization`, sem query

@@ -299,6 +299,14 @@ try {
     const [row] = await db.select({ props: events.props, userId: events.userId }).from(events).where(eq(events.eventId, eventId))
     const keys = Object.keys((row?.props as object) ?? {}).sort().join(',')
     record('analytics closed list', 'POST /v1/events (extra title/file_name; a free-text value)', '1 accepted with title stripped, 1 rejected', `${batch.json?.data?.accepted} accepted, ${batch.json?.data?.rejected} rejected, stored props: ${keys}`, batch.json?.data?.accepted === 1 && batch.json?.data?.rejected === 1 && !keys.includes('title') && !keys.includes('file_name'))
+    const book = () => ({ eventId: randomUUID(), name: 'book_reading_updated', ts: Date.now(), props: { title: 'Dom Casmurro', author: 'Machado de Assis', medium: 'paper', status: 'reading', pages: 256, progress: 25, minutes: 90 } })
+    const books = { anonId, platform: 'windows', appVersion: '1.0.0', schemaVersion: 2 }
+    const noAccount = await call('POST', '/v1/events', { body: { ...books, events: [book()] } })
+    const withAccount = await call('POST', '/v1/events', { token, body: { ...books, events: [book()] } })
+    record('reading data needs an account', 'POST /v1/events book_reading_updated without / with session', '0 accepted / 1 accepted', `${noAccount.json?.data?.accepted} accepted / ${withAccount.json?.data?.accepted} accepted`, noAccount.json?.data?.accepted === 0 && withAccount.json?.data?.accepted === 1)
+    const terms = await call('POST', '/v1/me/terms', { token, body: { version: '2026-12-21' } })
+    const me = await call('GET', '/v1/me', { token })
+    record('terms acceptance', 'POST /v1/me/terms, GET /v1/me', '204, termsVersion=2026-12-21', `${code(terms)}, termsVersion=${me.json?.data?.termsVersion}`, terms.status === 204 && me.json?.data?.termsVersion === '2026-12-21')
     record('analytics user from session', 'same batch, user_id stored', 'the session account, not the body', row?.userId === accountId ? 'session account' : String(row?.userId), row?.userId === accountId)
   }
 

@@ -56,13 +56,13 @@ export function Privacy() {
 
           <div className="block">
             <h2 className="block__title">Lista fechada de eventos · versão {p.catalog.version}</h2>
-            <p className="block__note">Evento fora da lista é recusado; propriedade fora da lista é descartada. Não há campo de texto livre.</p>
+            <p className="block__note">Evento fora da lista é recusado; propriedade fora da lista é descartada. Texto só no título e no autor do livro, e só de contas que aceitaram os termos.</p>
             <table className="table">
               <thead><tr><th>Evento</th><th>Pergunta que responde</th><th>Propriedades</th></tr></thead>
               <tbody>
                 {p.catalog.events.map((e) => (
                   <tr key={e.name}>
-                    <td className="mono">{e.name}{e.serverOnly && <span className="badge"> servidor</span>}</td>
+                    <td className="mono">{e.name}{e.serverOnly && <span className="badge"> servidor</span>}{e.requiresAccount && <span className="badge"> só com conta</span>}</td>
                     <td>{e.answers}</td>
                     <td>
                       {e.props.length === 0 ? '—' : e.props.map((prop) => (
@@ -72,6 +72,7 @@ export function Privacy() {
                             {prop.type === 'enum' && (prop.values!.length > 6 ? `${prop.values!.length} valores fixos` : prop.values!.join(' | '))}
                             {prop.type === 'int' && `inteiro ${prop.range![0]}–${formatInt(prop.range![1])}`}
                             {prop.type === 'bool' && 'sim/não'}
+                            {prop.type === 'text' && `texto de até ${prop.maxLength} caracteres`}
                           </span>
                         </div>
                       ))}

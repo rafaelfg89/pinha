@@ -13,7 +13,7 @@
  */
 
 import { randomUUID } from 'node:crypto'
-import { and, eq, inArray, or, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
 import {
   account,
@@ -26,6 +26,7 @@ import {
   privacyRequest,
   socialIdentity,
   syncItem,
+  termsAcceptance,
 } from '../db/schema.ts'
 import { decrypt, encrypt, lookupHash, pseudonymFor } from '../lib/crypto.ts'
 import { errors } from '../lib/http.ts'
@@ -48,6 +49,8 @@ export type PublicAccount = {
   providers: Array<'google' | 'apple'>
   storeAccountToken: string
   cloud: CloudAccess
+  /** A versão mais nova dos termos que a conta aceitou. Null: o app mostra os termos. */
+  termsVersion: string | null
   createdAt: string
 }
 
@@ -163,14 +166,27 @@ export async function publicAccount(db: Database, accountId: string): Promise<Pu
     .from(socialIdentity)
     .where(eq(socialIdentity.accountId, accountId))
 
+  const [terms] = await db
+    .select({ version: termsAcceptance.version })
+    .from(termsAcceptance)
+    .where(eq(termsAcceptance.accountId, accountId))
+    .orderBy(desc(termsAcceptance.version))
+    .limit(1)
+
   return {
     id: row.id,
     email: row.emailEncrypted ? safeDecrypt(row.emailEncrypted) : null,
     providers: [...new Set(providers.map((p) => p.provider))],
     storeAccountToken: row.storeAccountToken,
     cloud: await cloudAccess(db, accountId),
+    termsVersion: terms?.version ?? null,
     createdAt: row.createdAt.toISOString(),
   }
+}
+
+/** Registra o aceite. Repetir a mesma versão não muda a data do primeiro aceite. */
+export async function acceptTerms(db: Database, accountId: string, version: string): Promise<void> {
+  await db.insert(termsAcceptance).values({ accountId, version }).onConflictDoNothing()
 }
 
 function safeDecrypt(sealed: string): string | null {
@@ -189,7 +205,7 @@ function safeDecrypt(sealed: string): string | null {
  */
 export async function exportAccount(db: Database, accountId: string) {
   const me = await publicAccount(db, accountId)
-  const [items, files, sessions, consent, installs, purchases] = await Promise.all([
+  const [items, files, sessions, consent, terms, installs, purchases] = await Promise.all([
     db
       .select({
         collection: syncItem.collection,
@@ -217,6 +233,10 @@ export async function exportAccount(db: Database, accountId: string) {
       .select({ granted: analyticsConsent.granted, at: analyticsConsent.createdAt })
       .from(analyticsConsent)
       .where(eq(analyticsConsent.accountId, accountId)),
+    db
+      .select({ version: termsAcceptance.version, acceptedAt: termsAcceptance.acceptedAt })
+      .from(termsAcceptance)
+      .where(eq(termsAcceptance.accountId, accountId)),
     db.select({ anonId: identities.anonId }).from(identities).where(eq(identities.userId, accountId)),
     listEntitlements(db, accountId),
   ])
@@ -235,6 +255,7 @@ export async function exportAccount(db: Database, accountId: string) {
     cloudFiles: files,
     sessions,
     analyticsConsent: consent,
+    termsAccepted: terms,
     usageEvents: usage,
   }
 }
@@ -256,7 +277,8 @@ export type DeletionReport = {
  *
  * - a conta, as identidades sociais, as sessões, a biblioteca sincronizada, os
  *   livros da nuvem e os envios em andamento (tudo por `CASCADE`);
- * - os eventos de uso da conta e das instalações ligadas a ela;
+ * - os eventos da conta e das instalações ligadas a ela, com os livros e os
+ *   hábitos de leitura;
  * - o acesso do Pinha à Apple ID, revogado na Apple.
  *
  * O que fica: a linha de `entitlement`, **sem dono** (`SET NULL`) — prova de

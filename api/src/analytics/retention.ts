@@ -45,6 +45,20 @@ export async function rollupDay(db: Database, day: string): Promise<void> {
       select platform, 'reading_minutes', coalesce(sum((props->>'minutes')::int) filter (where name = 'reading_session_ended'), 0) from events
         where ts >= ${day}::date and ts < ${day}::date + 1 group by platform
       union all
+      -- Hábitos: somas e contagem do dia, de onde saem as médias. Um retrato por conta.
+      select platform, m.metric, m.value from (
+        select platform, count(*)::numeric as profiles,
+               sum((props->>'avg_minutes_active_day')::int)::numeric as minutes,
+               sum((props->>'books_total')::int)::numeric as books
+          from (
+            select distinct on (user_id) platform, props from events
+             where name = 'reading_profile_updated' and ts >= ${day}::date and ts < ${day}::date + 1
+             order by user_id, ts desc
+          ) latest group by platform
+      ) p cross join lateral (values
+        ('reading_profiles', p.profiles), ('profile_minutes', p.minutes), ('profile_books', p.books)
+      ) as m(metric, value)
+      union all
       select platform, 'failures', count(*) filter (where name like '%\\_failed') from events
         where ts >= ${day}::date and ts < ${day}::date + 1 group by platform
     ) m

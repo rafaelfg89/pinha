@@ -12,6 +12,7 @@
  *   GET    /v1/admin/subscriptions         B05 · Assinaturas
  *   GET    /v1/admin/privacy               B06 · Privacidade e dados
  *   GET    /v1/admin/audit                 B06 · registro de auditoria
+ *   GET    /v1/admin/reading?days          B07 · Leitura (só somas, mínimo de 5 contas)
  *   GET    /v1/admin/admins                quem entra no backoffice  (admin)
  *   POST   /v1/admin/admins                convidar                  (admin, rastro)
  *   PATCH  /v1/admin/admins/:id            papel / ativo             (admin, rastro)
@@ -26,7 +27,7 @@ import { currentAdmin, requireAdmin } from '../auth/admin.ts'
 import { errors, ok } from '../lib/http.ts'
 import { deleteAccount, exportAccount } from '../modules/account.ts'
 import { readAuditTrail, recordAdminAudit } from '../modules/audit.ts'
-import { health, listUsers, overview, privacyOverview, retention, subscriptions, userDetail } from '../modules/metrics.ts'
+import { health, listUsers, overview, privacyOverview, reading, retention, subscriptions, userDetail } from '../modules/metrics.ts'
 import { privacyRequest } from '../db/schema.ts'
 
 const days = z.object({ days: z.coerce.number().int().refine((d) => [7, 30, 90].includes(d)).default(30) })
@@ -117,6 +118,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
   app.get('/v1/admin/health', analyst, async (req) => ok(await health(db, days.parse(req.query).days)))
   app.get('/v1/admin/subscriptions', analyst, async () => ok(await subscriptions(db)))
+  app.get('/v1/admin/reading', analyst, async (req) => ok(await reading(db, days.parse(req.query).days)))
   app.get('/v1/admin/privacy', analyst, async () => ok(await privacyOverview(db)))
 
   app.get('/v1/admin/audit', analyst, async (req) => {
