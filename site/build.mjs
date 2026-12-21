@@ -101,7 +101,7 @@ const BODY = {
 </section>
 <div class="ribbon" aria-hidden="true"><div><ul>${[...h.ribbon, ...h.ribbon].map(r => `<li>${escape(r)}</li>`).join('')}</ul></div></div>
 <section class="resume wrap">
-  <div class="photo"><div class="photo__sheet">${picture('app-desktop-home', 1504, 936)}</div></div>
+  <div class="photo"><div class="photo__sheet">${picture('app-desktop-home', 1504, 956)}</div></div>
   <div><h2>${escape(h.resume[0])}</h2><p class="lead">${escape(h.resume[1])}</p></div>
 </section>
 <section class="wrap block">
