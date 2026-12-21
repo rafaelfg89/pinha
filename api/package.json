@@ -16,6 +16,8 @@
     "db:studio": "drizzle-kit studio",
     "db:seed": "node --env-file-if-exists=.env --experimental-strip-types src/db/seed.ts",
     "env:local": "node scripts/make-local-env.mjs",
+    "env:production": "node scripts/make-production-env.mjs",
+    "db:migrate:production": "node --env-file=.env.production.local node_modules/drizzle-kit/bin.cjs migrate",
     "typecheck": "tsc --noEmit",
     "test": "node --import ./src/test/setup.ts --env-file-if-exists=.env --experimental-strip-types --test-concurrency=1 --test-timeout=30000 --test \"src/**/*.test.ts\"",
     "smoke": "node --import ./src/test/setup.ts --env-file-if-exists=.env --experimental-strip-types scripts/smoke-test.ts"

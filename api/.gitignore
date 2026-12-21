@@ -11,3 +11,6 @@ dist/
 # para não levar junto o código de src/storage.
 /storage/
 /storage-test/
+
+# O alvo do deploy: tem o usuario da hospedagem.
+.hostinger/site.json

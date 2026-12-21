@@ -11,6 +11,7 @@
  */
 
 import { z } from 'zod'
+import { cleanDatabaseUrl } from './db/url.ts'
 
 const list = z
   .string()
@@ -46,7 +47,7 @@ const envShape = z.object({
   PORT: z.coerce.number().int().positive().default(3340),
   HOST: z.string().default('0.0.0.0'),
 
-  DATABASE_URL: z.string().url(),
+  DATABASE_URL: z.string().url().transform(cleanDatabaseUrl),
 
   /**
    * O endereço público da API, com esquema e sem barra no fim. Entra nas URLs
@@ -226,12 +227,17 @@ const parsed = envShape
     if (value.GOOGLE_CLIENT_IDS.length === 0) {
       fail('GOOGLE_CLIENT_IDS', 'obrigatória em produção: sem ela ninguém entra com Google')
     }
-    if (!value.APPLE_BUNDLE_ID) {
-      fail('APPLE_BUNDLE_ID', 'obrigatória em produção: sem ela ninguém entra com a Apple no iOS')
-    }
-    // Sem a chave da Apple, excluir a conta não revoga o token — e a App Store exige.
-    if (!value.APPLE_TEAM_ID || !value.APPLE_KEY_ID || !value.APPLE_PRIVATE_KEY) {
-      fail('APPLE_PRIVATE_KEY', 'obrigatórias em produção: APPLE_TEAM_ID, APPLE_KEY_ID e APPLE_PRIVATE_KEY')
+    // A entrada com a Apple é opcional: sem nenhuma variável dela, as rotas respondem
+    // APPLE_NOT_CONFIGURED. Pela metade, não sobe: sem a chave, excluir a conta não
+    // revoga o token — e a App Store exige.
+    const apple = [value.APPLE_BUNDLE_ID, value.APPLE_SERVICES_ID, value.APPLE_TEAM_ID, value.APPLE_KEY_ID, value.APPLE_PRIVATE_KEY]
+    if (apple.some(Boolean)) {
+      if (!value.APPLE_BUNDLE_ID && !value.APPLE_SERVICES_ID) {
+        fail('APPLE_BUNDLE_ID', 'com a Apple ligada, informe APPLE_BUNDLE_ID (iOS) ou APPLE_SERVICES_ID (navegador)')
+      }
+      if (!value.APPLE_TEAM_ID || !value.APPLE_KEY_ID || !value.APPLE_PRIVATE_KEY) {
+        fail('APPLE_PRIVATE_KEY', 'com a Apple ligada, são obrigatórias: APPLE_TEAM_ID, APPLE_KEY_ID e APPLE_PRIVATE_KEY')
+      }
     }
     const secrets = [
       value.JWT_SECRET,

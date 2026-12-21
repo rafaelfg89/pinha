@@ -1,4 +1,5 @@
 {
   "domain": "api.SEU-DOMINIO",
+  "username": "USUARIO-DA-HOSPEDAGEM",
   "type": "nodejs"
 }
