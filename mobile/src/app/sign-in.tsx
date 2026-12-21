@@ -48,7 +48,6 @@ export default function SignInScreen() {
         {/* Figma "Mobile v2 · Telas" › V03: leitores de todo tipo, título grande e os botões oficiais */}
         <Image source={ART.readerAvatars} style={[styles.art, { width: artW, height: artW / ART_RATIO.readerAvatars, backgroundColor: c.paper2 }]} resizeMode="cover" accessible={false} />
         <Text style={[type.largeTitle, { color: c.textPrimary }]}>{t('signin.title')}</Text>
-        <Text style={[type.body, { color: c.textSecondary }]}>{t('signin.text')}</Text>
 
         <Pressable accessibilityRole="button" onPress={() => void enter('apple')} style={({ pressed }) => [styles.social, styles.apple, { opacity: pressed ? 0.85 : 1 }]}>
           <Svg width={18} height={22} viewBox="0 0 814 1000" accessibilityElementsHidden importantForAccessibility="no">

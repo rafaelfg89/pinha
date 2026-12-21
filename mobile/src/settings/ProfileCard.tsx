@@ -39,7 +39,7 @@ export function ProfileCard() {
         <Avatar name={name || account?.email || ''} />
         <View style={styles.text}>
           <Text style={[type.title, { color: c.textPrimary }]}>{name || account?.email?.split('@')[0] || t('account.guest')}</Text>
-          <Text style={[type.subhead, { color: c.textSecondary }]}>{account ? (account.email ?? t('account.hiddenEmail')) : t('account.guest.desc')}</Text>
+          {account ? <Text style={[type.subhead, { color: c.textSecondary }]}>{account.email ?? t('account.hiddenEmail')}</Text> : null}
           {since ? <Text style={[type.caption, { color: c.textSecondary }]}>{t('account.since', { date: since })}</Text> : null}
           {account ? (
             <View style={[styles.plan, { backgroundColor: c.paper2 }]}>

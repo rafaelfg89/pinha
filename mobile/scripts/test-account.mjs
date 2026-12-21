@@ -326,6 +326,12 @@ try {
     for (const [key, text] of Object.entries(texts))
       if (!/^(terms|legal|privacy)\.|^settings\.section\.privacy$/.test(key)) assert.ok(!PRIVACY.test(text), `${locale} ${key} fala de privacidade fora da área própria`)
 
+  // Nada de bastidores nos Ajustes, na entrada e na conta: nem serviços, nem servidor.
+  const BACKSTAGE = /\bAPI\b|MyMemory|Free Dictionary|Open Library|servidor|\bserver|banco de dados|database|identificador|identifier/i
+  for (const [locale, texts] of Object.entries(app.messages))
+    for (const [key, text] of Object.entries({ ...texts, ...app.accountMessages[locale] }))
+      if (key in app.accountMessages[locale] || /^(settings|signin)\./.test(key)) assert.ok(!BACKSTAGE.test(text), `${locale} ${key} fala dos bastidores`)
+
   console.log('conta e dados: tudo certo')
 } finally {
   rmSync(dir, { recursive: true, force: true })

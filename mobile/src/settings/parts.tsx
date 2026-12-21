@@ -50,9 +50,8 @@ export function SwitchRow({ title, desc, value, onChange }: { title: string; des
 }
 
 /** Uma ação (sair, baixar, apagar). As que apagam algo ficam em vermelho e sempre pedem confirmação. */
-export function ActionRow({ title, desc, icon: Icon, destructive, disabled, role = 'button', onPress }: {
+export function ActionRow({ title, icon: Icon, destructive, disabled, role = 'button', onPress }: {
   title: string
-  desc: string
   icon: LucideIcon
   destructive?: boolean
   disabled?: boolean
@@ -69,10 +68,7 @@ export function ActionRow({ title, desc, icon: Icon, destructive, disabled, role
       onPress={onPress}
       style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.paper2 : c.card, opacity: disabled ? 0.6 : 1 }]}
     >
-      <View style={styles.text}>
-        <Text style={[type.body, { color }]}>{title}</Text>
-        <Text style={[type.subhead, { color: c.textSecondary }]}>{desc}</Text>
-      </View>
+      <Text style={[type.body, styles.text, { color }]}>{title}</Text>
       <Icon size={20} color={color} strokeWidth={2} />
     </Pressable>
   )

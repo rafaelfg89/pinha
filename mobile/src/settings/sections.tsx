@@ -95,7 +95,7 @@ function AccountSection() {
 
   return (
     <>
-      <Group title={t('settings.name.title')} desc={t('settings.name.desc')}>
+      <Group title={t('settings.name.title')}>
         <TextInput
           value={name}
           onChangeText={v => {
@@ -116,13 +116,13 @@ function AccountSection() {
           <RowGroup>
             <ListRow
               title={account.email ?? t('account.hiddenEmail')}
-              subtitle={t('account.email.desc', { provider: account.providers.map(p => t(`account.provider.${p}`)).join(' + ') })}
+              subtitle={account.providers.map(p => t(`account.provider.${p}`)).join(' + ')}
             />
-            <ListRow title={t(`account.plan.${account.plan}`)} subtitle={t(`account.plan.${account.plan}.desc`)} />
+            <ListRow title={t('account.plan')} value={t(`account.plan.${account.plan}`)} />
           </RowGroup>
           <RowGroup>
-            <ActionRow title={t('account.signOut')} desc={t('account.signOut.desc')} icon={LogOut} disabled={busy} onPress={() => void leave()} />
-            <ActionRow destructive title={t('account.delete')} desc={t('account.delete.desc')} icon={Trash2} disabled={busy} onPress={() => void remove()} />
+            <ActionRow title={t('account.signOut')} icon={LogOut} disabled={busy} onPress={() => void leave()} />
+            <ActionRow destructive title={t('account.delete')} icon={Trash2} disabled={busy} onPress={() => void remove()} />
           </RowGroup>
         </>
       ) : null}
@@ -135,7 +135,7 @@ function AppearanceSection() {
   const theme = useSetting(settings.theme)
   return (
     <>
-      <Group title={t('settings.theme.title')} desc={t('settings.theme.desc')}>
+      <Group title={t('settings.theme.title')}>
         <OptionGroup<ThemeSetting>
           label={t('settings.theme.title')}
           value={theme}
@@ -160,7 +160,7 @@ function GoalsSection() {
   const yearly = useSetting(settings.yearlyGoalBooks)
   return (
     <>
-      <Group title={t('settings.dailyGoal.title')} desc={t('settings.dailyGoal.desc')}>
+      <Group title={t('settings.dailyGoal.title')}>
         <Stepper label={t('settings.dailyGoal.title')} value={daily} unit={t('settings.dailyGoal.unit')} onChange={settings.setDailyGoalMinutes} step={5} min={5} max={600} />
       </Group>
       <Group title={t('settings.yearlyGoal.title')}>
@@ -176,7 +176,7 @@ function DictionarySection() {
   const translateTo = useSetting(settings.translateTo)
   return (
     <>
-      <Group title={t('settings.translateTo.title')} desc={t('settings.translateTo.desc')}>
+      <Group title={t('settings.translateTo.title')}>
         <OptionGroup<TranslateSetting>
           label={t('settings.translateTo.title')}
           value={translateTo}
@@ -189,7 +189,7 @@ function DictionarySection() {
           ]}
         />
       </Group>
-      <Group title={t('settings.dictionary.title')} desc={t('settings.dictionary.desc')}>
+      <Group title={t('settings.dictionary.title')}>
         <Button
           variant="secondary"
           label={t('settings.dictionary.clear')}
@@ -240,7 +240,7 @@ function PrivacySection() {
 
   return (
     <>
-      <Group title={t('privacy.share.title')} desc={account ? t('privacy.share.desc') : `${t('privacy.share.desc')} ${t('privacy.share.signedOut')}`}>
+      <Group title={t('privacy.share.title')} desc={t(account ? 'privacy.share.desc' : 'privacy.share.signedOut')}>
         <RowGroup>
           {SHARING_GROUPS.map(group => (
             <SharingSwitch key={group} group={group} />
@@ -250,12 +250,11 @@ function PrivacySection() {
       {account ? (
         <Group title={t('privacy.data.title')}>
           <RowGroup>
-            <ActionRow title={t('privacy.export')} desc={t('privacy.export.desc')} icon={Download} disabled={busy} onPress={() => void exportData()} />
-            <ActionRow destructive title={t('privacy.forget')} desc={t('privacy.forget.desc')} icon={Trash2} disabled={busy} onPress={() => void forget()} />
+            <ActionRow title={t('privacy.export')} icon={Download} disabled={busy} onPress={() => void exportData()} />
+            <ActionRow destructive title={t('privacy.forget')} icon={Trash2} disabled={busy} onPress={() => void forget()} />
           </RowGroup>
         </Group>
       ) : null}
-      <Group title={t('privacy.lookup.title')} desc={t('privacy.lookup.desc')} />
       <Group title={t('privacy.documents')}>
         <LegalLinks />
       </Group>
@@ -268,7 +267,7 @@ function AboutSection() {
   return (
     <RowGroup>
       <ListRow title="Pinha Book" subtitle={`${t('about.version', { version: appVersion() })}. ${t('about.madeBy')}`} left={<PaperIcon name="pineNut" size={22} />} />
-      <ActionRow role="link" title={t('about.site')} desc={t('about.site.desc')} icon={ExternalLink} onPress={() => void Linking.openURL(PROJECT_URL)} />
+      <ActionRow role="link" title={t('about.site')} icon={ExternalLink} onPress={() => void Linking.openURL(PROJECT_URL)} />
     </RowGroup>
   )
 }
