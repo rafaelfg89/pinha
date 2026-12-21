@@ -36,13 +36,15 @@ Usamos isso só para mostrar a sua leitura a você. Não entra nas estatísticas
 
 ## Outros dados que enviamos quando você tem conta
 
-**Conta.** Do Google ou da Apple recebemos um identificador e, se o provedor informar, o seu e-mail, que fica cifrado. Não guardamos o seu nome. Registramos também os aparelhos conectados (plataforma e versão do app).
+**Conta.** Do Google (ou da Apple, se você entrar com ela) recebemos um identificador e, se o provedor informar, o seu e-mail, que fica cifrado. Não guardamos o seu nome. Registramos também os aparelhos conectados (plataforma e versão do app).
 
 **Livros.** Título, autor, número de páginas, se é digital ou de papel, situação, andamento e minutos lidos. Um PDF, texto ou CBZ só entra aqui se tiver autor e pelo menos 49 páginas, para deixar de fora documentos pessoais. Não enviamos o arquivo nem o nome dele. O título pode vir do nome do arquivo.
 
 **Hábitos de leitura.** Minutos e dias lidos nos últimos 30 dias, média por dia, sequência, meta diária e quantidade de livros na biblioteca, em leitura e concluídos.
 
 **Uso do app.** Telas abertas, recursos usados (como abrir um livro, consultar ou salvar uma palavra, sem dizer qual) e tema escolhido, com um identificador aleatório da instalação, a plataforma e a versão do app.
+
+**Assinatura.** Se você assina a Pinha Cloud no site, o pagamento é feito pelo Asaas, que recebe nome, CPF e e-mail. No cartão, você digita os dados na página do Asaas, e eles não passam por nós. No Pix, você digita nome e CPF no nosso site: eles passam pelo nosso servidor direto para o Asaas e não ficam guardados. Nós recebemos só a confirmação, o plano, as datas e os últimos números do cartão.
 
 Nesses dados nunca vão o texto dos livros, trechos, notas ou as palavras que você consulta ou salva.
 
@@ -93,7 +95,7 @@ A câmera serve para ler o código de barras e fotografar a capa. As imagens do 
 
 ## Crianças
 
-O Pinha Book não é dirigido a crianças. A conta segue a idade mínima das contas Google e Apple.
+O Pinha Book não é dirigido a crianças. A conta segue a idade mínima da conta que você usa para entrar.
 
 ## Contato
 
@@ -139,13 +141,15 @@ We use this only to show your reading to you. It is not part of the statistics o
 
 ## Other data we send when you have an account
 
-**Account.** From Google or Apple we receive an identifier and, if the provider shares it, your email, which is stored encrypted. We do not store your name. We also record connected devices (platform and app version).
+**Account.** From Google (or Apple, if you sign in with it) we receive an identifier and, if the provider shares it, your email, which is stored encrypted. We do not store your name. We also record connected devices (platform and app version).
 
 **Books.** Title, author, page count, whether it is digital or paper, status, progress and minutes read. A PDF, text file or CBZ is only included if it has an author and at least 49 pages, to leave personal documents out. We do not send the file or its name. The title may come from the file name.
 
 **Reading habits.** Minutes and days read in the last 30 days, daily average, streak, daily goal and number of books in the library, in progress and finished.
 
 **App usage.** Screens opened, features used (such as opening a book, looking up or saving a word, without saying which one) and the chosen theme, with a random installation identifier, the platform and the app version.
+
+**Subscription.** If you subscribe to Pinha Cloud on the website, payment is handled by Asaas, which receives your name, CPF (Brazilian tax ID) and email. With a card, you enter the details on the Asaas page, and they never pass through us. With Pix, you enter your name and CPF on our website: they go through our server straight to Asaas and are not stored. We only receive the confirmation, the plan, the dates and the last digits of the card.
 
 This data never includes book text, passages, notes or the words you look up or save.
 
@@ -196,7 +200,7 @@ The camera is used to read the barcode and photograph the cover. Barcode images 
 
 ## Children
 
-Pinha Book is not directed at children. Accounts follow the minimum age of Google and Apple accounts.
+Pinha Book is not directed at children. Accounts follow the minimum age of the account you use to sign in.
 
 ## Contact
 
@@ -242,13 +246,15 @@ Usamos esto solo para mostrarte tu lectura. No entra en las estadísticas ni en 
 
 ## Otros datos que enviamos cuando tienes cuenta
 
-**Cuenta.** De Google o Apple recibimos un identificador y, si el proveedor lo informa, tu correo, que se guarda cifrado. No guardamos tu nombre. También registramos los dispositivos conectados (plataforma y versión de la app).
+**Cuenta.** De Google (o de Apple, si entras con ella) recibimos un identificador y, si el proveedor lo informa, tu correo, que se guarda cifrado. No guardamos tu nombre. También registramos los dispositivos conectados (plataforma y versión de la app).
 
 **Libros.** Título, autor, número de páginas, si es digital o en papel, estado, avance y minutos leídos. Un PDF, texto o CBZ solo entra aquí si tiene autor y al menos 49 páginas, para dejar fuera documentos personales. No enviamos el archivo ni su nombre. El título puede venir del nombre del archivo.
 
 **Hábitos de lectura.** Minutos y días leídos en los últimos 30 días, promedio por día, racha, meta diaria y cantidad de libros en la biblioteca, en lectura y terminados.
 
 **Uso de la app.** Pantallas abiertas, funciones usadas (como abrir un libro, consultar o guardar una palabra, sin decir cuál) y el tema elegido, con un identificador aleatorio de la instalación, la plataforma y la versión de la app.
+
+**Suscripción.** Si te suscribes a Pinha Cloud en el sitio, el pago lo hace Asaas, que recibe tu nombre, CPF (número fiscal de Brasil) y correo. Con tarjeta, escribes los datos en la página de Asaas, y no pasan por nosotros. Con Pix, escribes nombre y CPF en nuestro sitio: pasan por nuestro servidor directo a Asaas y no se guardan. Nosotros recibimos solo la confirmación, el plan, las fechas y los últimos números de la tarjeta.
 
 Estos datos nunca incluyen el texto de los libros, fragmentos, notas ni las palabras que consultas o guardas.
 
@@ -299,7 +305,7 @@ La cámara sirve para leer el código de barras y fotografiar la portada. Las im
 
 ## Niños
 
-Pinha Book no está dirigido a niños. La cuenta sigue la edad mínima de las cuentas de Google y Apple.
+Pinha Book no está dirigido a niños. La cuenta sigue la edad mínima de la cuenta que usas para entrar.
 
 ## Contacto
 

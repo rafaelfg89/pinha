@@ -40,23 +40,7 @@ footer .wrap { padding-block: 24px }
 .button { display: inline-flex; align-items: center; min-height: 52px; padding: 10px 24px; border-radius: 4px; background: var(--button); color: var(--on-button); font-weight: 700; text-decoration: none }
 .lead { font-size: 20px; line-height: 1.55 }
 
-/* A arte tem o lado esquerdo vazio, na cor do fundo: o texto mora nele. */
-.hero { background: #2C4F3B url(img/books.jpg) right max(0px, calc(50vw - 640px)) top 42% / 760px no-repeat; color: #F6EEE3 }
-.hero .wrap { min-height: 560px; display: flex; flex-direction: column; justify-content: center; padding-block: 56px }
-.hero h1 { max-width: 11ch; font-size: clamp(42px, 5.4vw, 66px); line-height: 1.02 }
-.hand { font: 700 30px/1.2 PinhaHand, Shantell, cursive; color: #F3C969; margin-top: 16px }
-.hero .lead { max-width: 25em; margin-top: 24px }
-.status { margin-top: 20px; font-weight: 700 }
-
-.features { display: grid; grid-template-columns: repeat(2, 1fr); gap: 44px 64px; padding-block: 76px }
-.features p { margin-top: 10px; color: var(--ink-2); max-width: 33em }
-/* O papel da ilustração é claro: a faixa segue a cor dela nos dois temas. */
-.closing { background: #F4EADA; color: #161513 }
-.closing .wrap { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 56px }
-.closing h2 { font-size: 34px; font-weight: 900 }
-.closing p { margin-top: 16px; max-width: 30em }
-.closing .button { background: #161513; color: #F6EEE3; margin-top: 8px }
-.home footer { margin-top: 0 }
+.hand { font: 700 30px/1.2 PinhaHand, Shantell, cursive; margin-top: 12px }
 
 .prose { max-width: 720px; padding-top: 44px }
 .prose h2 { margin-top: 44px }
@@ -65,13 +49,6 @@ footer .wrap { padding-block: 24px }
 .prose li + li { margin-top: 6px }
 .prose a { overflow-wrap: anywhere }
 
-@media (max-width: 900px) {
-  .hero { background-size: 480px; background-position: center bottom -130px }
-  .hero .wrap { min-height: 0; padding-block: 44px 350px }
-}
 @media (max-width: 700px) {
-  .features { grid-template-columns: 1fr; gap: 32px; padding-block: 52px }
-  .closing .wrap { grid-template-columns: 1fr; gap: 8px; padding-bottom: 52px }
-  .closing img { max-width: 380px; margin-inline: auto }
   .lead { font-size: 18px }
 }

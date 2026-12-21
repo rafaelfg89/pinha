@@ -149,6 +149,30 @@ const envShape = z.object({
   MS_CLIENT_ID: z.string().optional(),
   MS_CLIENT_SECRET: z.string().optional(),
 
+  // ------------------------------------------------------------ venda no site
+
+  /**
+   * O Asaas, que cobra a assinatura do site. Sem a chave, os planos aparecem
+   * fechados e a rota de pagamento responde `BILLING_NOT_CONFIGURED`.
+   */
+  ASAAS_API_KEY: z.string().min(10).optional(),
+  ASAAS_ENVIRONMENT: z.enum(['sandbox', 'production']).default('sandbox'),
+  /** O segredo que o Asaas devolve em todo aviso (`asaas-access-token`). */
+  ASAAS_WEBHOOK_TOKEN: z.string().min(32).optional(),
+  /** Só para o provedor de mentira de `scripts/fake-asaas.ts`, na própria máquina. */
+  ASAAS_API_URL: z.string().url().optional(),
+  /** Onde a área da conta está publicada, sem barra no fim. */
+  ACCOUNT_URL: z
+    .string()
+    .url()
+    .default('http://127.0.0.1:4321/conta')
+    .transform((v) => v.replace(/\/$/, '')),
+
+  /** E-mails de serviço (recibo, renovação). Sem a chave, nada é enviado. */
+  RESEND_API_KEY: z.string().min(10).optional(),
+  MAIL_FROM: z.string().default('Pinha Book <pinhabook@mail.studioaraucaria.com>'),
+  MAIL_REPLY_TO: z.string().email().default('contato@studioaraucaria.com'),
+
   // -------------------------------------------------------------- arquivos
 
   /** Onde ficam os livros e os envios em andamento. Fora de qualquer pasta pública. */
@@ -157,7 +181,7 @@ const envShape = z.object({
   MAX_BOOK_BYTES: z.coerce.number().int().positive().default(300 * 1024 * 1024),
   /** Teto de uma parte do envio. Pequena o bastante para o 4G não perder tudo. */
   UPLOAD_CHUNK_MAX_BYTES: z.coerce.number().int().positive().default(8 * 1024 * 1024),
-  /** Cota do Pinha Nuvem por conta. */
+  /** Cota da Pinha Cloud por conta. */
   CLOUD_QUOTA_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024 * 1024),
   /** Quanto tempo a nuvem fica só leitura depois que a assinatura acaba. */
   CLOUD_GRACE_DAYS: z.coerce.number().int().positive().default(90),
@@ -173,6 +197,11 @@ const envShape = z.object({
    * Entrada do backoffice sem Google, só para desenvolvimento local. Em
    * produção ligar isto é erro de configuração, e o processo não sobe.
    */
+  /** Entrada no site sem Google, com as mesmas travas da do backoffice logo abaixo. */
+  WEB_DEV_LOGIN: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   ADMIN_DEV_LOGIN: z
     .enum(['true', 'false'])
     .default('false')
@@ -216,7 +245,28 @@ const parsed = envShape
       }
     }
 
+    if (value.WEB_DEV_LOGIN && (value.NODE_ENV === 'production' || !isLocalUrl(value.PUBLIC_API_URL))) {
+      fail('WEB_DEV_LOGIN', 'a entrada sem Google do site só existe na máquina de quem desenvolve')
+    }
+    if (value.ASAAS_API_URL && (value.NODE_ENV === 'production' || !isLocalUrl(value.ASAAS_API_URL))) {
+      fail('ASAAS_API_URL', 'só para o provedor de mentira, na própria máquina; use ASAAS_ENVIRONMENT')
+    }
+
+    // Chave de um ambiente no endereço do outro: em teste, cobraria de verdade; no ar, não cobraria ninguém.
+    const keyEnvironment = value.ASAAS_API_KEY?.startsWith('$aact_prod_') ? 'production' : value.ASAAS_API_KEY?.startsWith('$aact_hmlg_') ? 'sandbox' : null
+    if (keyEnvironment && keyEnvironment !== value.ASAAS_ENVIRONMENT) {
+      fail('ASAAS_API_KEY', `a chave é de ${keyEnvironment}, e ASAAS_ENVIRONMENT diz ${value.ASAAS_ENVIRONMENT}`)
+    }
+
     if (value.NODE_ENV !== 'production') return
+
+    // Pela metade não sobe: sem o segredo do aviso, um pagamento só entraria na conferência diária.
+    if (value.ASAAS_API_KEY && !value.ASAAS_WEBHOOK_TOKEN) {
+      fail('ASAAS_WEBHOOK_TOKEN', 'com o Asaas ligado, é obrigatório: 32 caracteres ou mais, o mesmo do painel deles')
+    }
+    if (value.ASAAS_API_KEY && !value.ACCOUNT_URL.startsWith('https://')) {
+      fail('ACCOUNT_URL', 'com o Asaas ligado, diga o endereço HTTPS da área da conta')
+    }
 
     if (value.CORS_ORIGINS.length === 0) {
       fail('CORS_ORIGINS', 'obrigatória em produção: diga quais origens de navegador podem chamar a API')

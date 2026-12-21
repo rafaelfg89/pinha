@@ -1,0 +1,171 @@
+/* A área da conta. Cores, fontes, botões e colinas vêm de site/assets. */
+:root { --danger: #C03A25; --danger-text: #C03A25 }
+@media (prefers-color-scheme: dark) { :root { --danger-text: #F08A74 } }
+
+button { font: inherit; color: inherit; cursor: pointer }
+button:disabled { cursor: default; opacity: .6 }
+button.button { border: 0; font-weight: 700 }
+button.button--line { border: 1.5px solid currentColor }
+.button--danger { background: var(--danger); color: #FFFCF6 }
+.link { min-height: 44px; padding: 0; border: 0; background: none; color: var(--link); font-weight: 700; text-decoration: underline; text-underline-offset: 4px }
+.link--danger { color: var(--danger-text) }
+.quiet { color: var(--ink-2) }
+.center { text-align: center }
+.error { padding: 14px 18px; border-left: 4px solid var(--danger); background: var(--paper-2); color: var(--ink) }
+
+#root { display: flex; flex-direction: column; min-height: 100dvh }
+#root > main, .account__layout { flex: 1 0 auto }
+.account .account__hills { flex: none; margin-top: 48px }
+
+/* ---------------------------------------------------------------- moldura */
+.account__layout { display: grid; grid-template-columns: 288px minmax(0, 1fr); gap: 56px; align-items: start; align-content: start; padding-block: 32px }
+.account__menu { display: grid; gap: 4px; padding: 20px 16px; border-radius: 20px; background: var(--card); box-shadow: var(--lift) }
+.account__menu p { padding: 0 16px 8px; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); font-size: 15px }
+.account__menu a, .account__menu button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: var(--ink-2); text-align: left; text-decoration: none }
+.account__menu a:hover, .account__menu button:hover { background: var(--paper-2); text-decoration: none }
+.account__menu a.active { background: var(--button); color: var(--on-button); font-weight: 700; text-decoration: none }
+.account__page { display: grid; gap: 32px }
+.account__page .hand { margin-top: 4px; font-size: 25px }
+
+.plan-card { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 32px 40px; border-radius: 14px; background: var(--card); box-shadow: var(--lift) }
+.showcase .plan-card h2 { margin-top: 10px; font-size: 32px }
+.plan-card p { margin-top: 8px }
+.plan-card .button { flex: none }
+.plan-card--live { background: #223D31; color: #F6EEE3 }
+.plan-card--attention { background: #FBE1D0; color: #161513 }
+.plan-card--attention .button { background: #161513; color: #F6EEE3 }
+.paper--sage::before { background: var(--sage) }
+.tag { display: inline-block; padding: 3px 14px; border-radius: 999px; font-size: 15px; background: var(--paper-2); color: var(--ink) }
+.tag--live { background: #9AAE8E; color: #161513 }
+.tag--attention { background: #F9D98A; color: #161513 }
+
+.card { padding: 24px 32px; border-radius: 14px; background: var(--card); box-shadow: var(--lift) }
+.showcase .card h2 { font-size: 24px; letter-spacing: 0 }
+.card > p, .card > .button { margin-top: 14px }
+.row { display: flex; align-items: center; gap: 16px; padding-block: 18px }
+.row + .row { border-top: 1px solid var(--line) }
+.row > div { flex: 1 }
+.row span { display: block; color: var(--ink-2); font-size: 15px }
+.row > a, .row > .link { flex: none; font-weight: 700 }
+
+.aside { display: flex; align-items: center; justify-content: space-between; gap: 32px }
+.showcase .aside h2 { font-size: 18px; font-weight: 700; letter-spacing: 0; line-height: 1.4 }
+.aside p { color: var(--ink-2) }
+.aside > button { flex: none }
+
+.points { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none }
+.points li { display: flex; gap: 14px }
+.points strong { display: block }
+
+.dialog { width: min(600px, calc(100% - 32px)); margin: auto; padding: 40px; border: 0; border-radius: 14px; background: var(--card); color: var(--ink) }
+.dialog::backdrop { background: rgb(22 21 19 / .62) }
+.showcase .dialog h2 { margin-bottom: 20px; font-size: 32px }
+.dialog .points div { color: var(--ink-2) }
+.dialog .points strong { color: var(--ink) }
+.dialog .error { margin-top: 20px }
+.dialog__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 28px }
+
+/* ----------------------------------------------------------------- entrar */
+.sign-in { display: grid; place-items: center; padding-block: 40px }
+.sign-in__card { display: grid; justify-items: center; gap: 20px; width: min(520px, 100%); padding: 40px; border-radius: 14px; background: var(--card); box-shadow: var(--lift); text-align: center }
+.sign-in__card > img { width: 100%; border-radius: 8px }
+.showcase .sign-in h1 { font-size: 32px }
+.sign-in__card > p { color: var(--ink-2) }
+.sign-in__google { min-height: 44px; max-width: 100%; color-scheme: light }
+.sign-in form { display: grid; gap: 12px; width: 100%; text-align: left }
+.sign-in input { width: 100%; min-height: 48px; padding: 8px 14px; border: 1.5px solid var(--ink); border-radius: 4px; background: transparent; color: inherit; font: inherit }
+.sign-in__card > .sign-in__terms { font-size: 14px }
+
+/* ---------------------------------------------------------------- assinar */
+.subscribe { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 72px; align-items: start; align-content: start; padding-block: 40px }
+.subscribe__choices { display: grid; gap: 40px }
+.showcase .subscribe__choices h2, .subscribe legend { padding: 0; margin-bottom: 12px; font: 700 19px/1.4 Fraunces, Georgia, serif; letter-spacing: 0 }
+.subscribe__account { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 8px 20px; border-radius: 4px; background: var(--paper-2) }
+.subscribe__account strong { flex: 1; overflow-wrap: anywhere }
+.subscribe__account + p { margin-top: 10px; font-size: 15px }
+.subscribe fieldset { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0 }
+.option { display: flex; align-items: center; gap: 16px; min-height: 88px; padding: 16px 20px; border: 2px solid var(--line); border-radius: 4px; background: var(--card); cursor: pointer }
+.option:has(:checked) { border-color: var(--ink) }
+.option:has(:focus-visible) { outline: 3px solid var(--link); outline-offset: 3px }
+.option input { flex: none; width: 22px; height: 22px; accent-color: var(--ember) }
+.option input:focus-visible { outline: 0 }
+.option span { flex: 1; color: var(--ink-2); font-size: 15px }
+.option strong { display: block; color: var(--ink); font-size: 17px }
+.option b { flex: none; font: 700 19px Fraunces, Georgia, serif }
+.subscribe__summary { margin-top: 24px }
+.subscribe__summary::after { content: ''; position: absolute; top: -14px; left: 37%; width: 110px; height: 28px; background: #9AAE8E; opacity: .92; transform: rotate(-2deg) }
+.subscribe__summary > section { display: grid; gap: 18px; padding: 32px; border-radius: 14px; background: var(--card); box-shadow: var(--lift) }
+.showcase .subscribe__summary h2 { font-size: 24px }
+.subscribe__summary .icon { color: var(--ember-text) }
+.subscribe__total { display: flex; align-items: baseline; justify-content: space-between; padding-top: 18px; border-top: 1px solid var(--line); font-weight: 700 }
+.subscribe__total strong { font: 900 32px Fraunces, Georgia, serif }
+.subscribe__summary .quiet { font-size: 15px }
+
+/* --------------------------------------------------------------------- Pix */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.pix-fields { display: grid; gap: 10px; margin-top: 4px }
+.pix-fields__row { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 16px }
+.pix-fields .quiet { font-size: 15px }
+.field { display: grid; gap: 8px; align-content: start; font-weight: 700 }
+.field input { width: 100%; min-height: 52px; padding: 12px 16px; border: 2px solid var(--line); border-radius: 4px; background: var(--card); color: var(--ink); font-family: inherit; font-size: 17px; font-weight: 400; line-height: 1.4 }
+.field input:focus-visible { border-color: var(--ink); outline: 3px solid var(--link); outline-offset: 2px }
+.field input[aria-invalid='true'] { border-color: var(--danger) }
+.field__error { color: var(--danger-text); font-size: 15px; font-weight: 600 }
+.pix__lead { margin-top: -16px }
+.pix__narrow { display: none }
+.pix__steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: step }
+.pix__steps li { display: flex; align-items: center; gap: 16px; counter-increment: step }
+.pix__steps li::before { content: counter(step); display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--paper-2); font-weight: 700 }
+.pix__waiting { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-radius: 4px; background: var(--paper-2); color: var(--ink-2); font-size: 15px }
+.pix__waiting strong { display: block; color: var(--ink); font-size: 17px }
+.pix__dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ember); animation: pix-pulse 1.6s ease-in-out infinite }
+@keyframes pix-pulse { 50% { opacity: .35; transform: scale(.8) } }
+@media (prefers-reduced-motion: reduce) { .pix__dot { animation: none } }
+.pix__qr { justify-self: center; width: 220px; height: 220px; padding: 10px; border-radius: 4px; background: #fff; image-rendering: pixelated }
+.pix__copy { display: inline-flex; align-items: center; justify-content: center; gap: 10px }
+.pix__copy .icon { color: currentColor }
+
+/* ------------------------------------------------------- volta do pagamento */
+.notice { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 560px); gap: 72px; align-items: center; padding-block: 40px }
+.notice__frame { padding: 20px; border-radius: 28px; background: #FFFCF6; box-shadow: var(--lift); transform: rotate(-1.4deg) }
+.notice__frame img { border-radius: 20px; background: #F6EEE3 }
+
+/* No celular o menu fica só na visão geral, depois do plano; as outras telas têm a volta. */
+.account__back { display: none }
+
+@media (max-width: 960px) {
+  .account__layout, .subscribe, .notice { grid-template-columns: minmax(0, 1fr); gap: 32px }
+  .account__layout { padding-block: 16px }
+  .account__menu { order: 1 }
+  .account__layout--inner .account__menu { display: none }
+  .account__back { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; margin-bottom: -20px }
+  .account__back::before { content: '←'; margin-right: 8px }
+  /* No celular, copiar vem antes do QR Code: ler a própria tela não dá. */
+  .pix__steps { display: none }
+  .pix .subscribe__summary > section { display: flex; flex-direction: column }
+  .pix .subscribe__summary h2 { order: -2 }
+  .pix .subscribe__total { order: -1 }
+  .pix__copy { order: 0 }
+  .pix__qr { order: 1; width: 180px; height: 180px }
+  .pix .subscribe__summary .quiet { order: 2 }
+  .pix__wide { display: none }
+  .pix__narrow { display: inline }
+  .notice__frame { max-width: 360px }
+}
+@media (max-width: 700px) {
+  .account header .wrap > nav { display: flex }
+  .account header .wrap > nav a:not(:has(strong)) { display: none }
+  .subscribe__account strong { flex-basis: 70% }
+  .pix-fields__row { grid-template-columns: minmax(0, 1fr) }
+  .plan-card { flex-direction: column; align-items: stretch; gap: 20px; padding: 24px }
+  .showcase .plan-card h2 { font-size: 26px }
+  .card { padding: 20px }
+  .aside { flex-direction: column; align-items: stretch; gap: 12px }
+  .aside > .link { text-align: left }
+  .row { flex-wrap: wrap; gap: 4px 16px }
+  .row > div { flex: 1 0 60% }
+  .dialog { padding: 28px 20px }
+  .dialog__actions { grid-template-columns: 1fr }
+  .sign-in__card { padding: 24px 20px }
+  .actions .button { width: 100% }
+}

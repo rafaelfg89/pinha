@@ -27,7 +27,7 @@ export function Overview() {
             <StatTile label="Leitores ativos hoje" value={formatInt(data.activeReaders.day)} hint={`${formatInt(data.activeReaders.week)} na semana · ${formatInt(data.activeReaders.month)} no mês`} />
             <StatTile label="Retomadas certas" value={formatPercent(data.resumeAccuracy)} hint="Aberturas que retomaram e não voltaram ao início" />
             <StatTile label="Palavras por leitor" value={formatDecimal(data.wordsPerReader)} hint={`Consultas no período de ${days} dias`} />
-            <StatTile label="Assinantes" value={formatInt(data.subscribers)} hint="Pinha Nuvem, assinatura viva" />
+            <StatTile label="Assinantes" value={formatInt(data.subscribers)} hint="Pinha Cloud, assinatura viva" />
           </div>
           <div className="block">
             <h2 className="block__title">Leitores ativos por dia</h2>

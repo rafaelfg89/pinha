@@ -3,7 +3,7 @@
  * mês e meio de uso inventado, para o backoffice ter o que mostrar.
  *
  * **Recusa rodar em produção.** Os planos e preços daqui são de exemplo — o
- * preço do Pinha Nuvem ainda é decisão pendente do dono do produto.
+ * preço da Pinha Cloud ainda é decisão pendente do dono do produto.
  *
  *   npm run db:seed            planos + administrador
  *   npm run db:seed -- --demo  + contas, eventos e assinaturas de mentira

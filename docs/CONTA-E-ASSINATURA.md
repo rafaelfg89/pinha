@@ -5,9 +5,9 @@ _Revisado em 20/12/2026: sem ferramentas de terceiros (sem RevenueCat e sem Stri
 ## 1. O que queremos
 
 - **Sem login, o app é completo** no Windows, no Android e no iOS.
-- **Login é opcional.** A conta é gratuita, e a Pinha Nuvem é a parte paga. Logo depois da primeira entrada vem o aceite dos termos, com o compartilhamento de dados de leitura (ver [DADOS-E-RASTREAMENTO.md](DADOS-E-RASTREAMENTO.md)). **Só login social: Google ou Apple.** Não existe cadastro por e-mail nem senha.
+- **Login é opcional.** A conta é gratuita, e a Pinha Cloud é a parte paga. Logo depois da primeira entrada vem o aceite dos termos, com o compartilhamento de dados de leitura (ver [DADOS-E-RASTREAMENTO.md](DADOS-E-RASTREAMENTO.md)). **Só login social: Google ou Apple.** Não existe cadastro por e-mail nem senha.
 - **Sincronizar os dados de leitura é grátis** para quem tem conta (decisão de 21/12/2026): progresso, palavras, marcadores, trechos, notas, livros de papel, metas e tempo de leitura.
-- **Pinha Nuvem (pago):** guarda os arquivos dos livros no servidor do Pinha Book e os leva para os outros aparelhos. Uma assinatura vale em todas as plataformas.
+- **Pinha Cloud (pago):** guarda os arquivos dos livros no servidor do Pinha Book e os leva para os outros aparelhos. Uma assinatura vale em todas as plataformas.
 
 ## 2. Arquitetura (tudo no servidor do Pinha Book)
 
@@ -57,6 +57,8 @@ flowchart LR
 - **Apple pela web:** a Apple só devolve em HTTPS num domínio registrado (localhost é recusado). Ela volta para a API, que devolve ao app um código de uso único de 2 minutos, trocado por sessão só com o segredo PKCE que o app gerou — um link `pinhabook://` interceptado não serve para nada.
 - **Exclusão de conta dentro do app** (App Store 5.1.1(v) e LGPD, tela M20): apaga a conta e revoga o acesso à Apple ID na própria Apple. Antes de confirmar, o app avisa que a assinatura continua na loja e mostra como cancelar.
 - **Sair de todos os aparelhos:** derruba todas as sessões na hora.
+
+> **Mudou em 21/12/2026:** a assinatura é vendida **só no site**, pelo Asaas. Vale o que está em [SITE-E-ASSINATURA.md](SITE-E-ASSINATURA.md); a seção 4 abaixo fica como registro.
 
 ## 4. Cobrança: cada loja cobra, o servidor valida
 
@@ -115,7 +117,7 @@ A nuvem é um **armário pessoal**: arquivos privados, sem compartilhamento nem 
 | **0** | Windows na Microsoft Store, só local (pacote pronto) |
 | **1** | App mobile local (React Native): biblioteca, leitor PDF/EPUB/MOBI/AZW3/FB2/CBZ/TXT, dicionário, salvos, estatísticas |
 | **2** | Servidor próprio: analytics + backoffice (ver [DADOS-E-RASTREAMENTO.md](DADOS-E-RASTREAMENTO.md)) |
-| **3** | Login social (Google e Apple) + Pinha Nuvem (sync, arquivos, recibos das três lojas). **Servidor pronto em `api/`**; falta ligar nos apps e criar as contas |
+| **3** | Login social (Google e Apple) + Pinha Cloud (sync, arquivos, recibos das três lojas). **Servidor pronto em `api/`**; falta ligar nos apps e criar as contas |
 | **4** | Publicação no Google Play e na App Store |
 
 ## 9. Decisões pendentes
