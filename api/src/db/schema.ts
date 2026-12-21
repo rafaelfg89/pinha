@@ -181,7 +181,8 @@ export const appleRevocation = pgTable('apple_revocation', {
 
 // ===================================================================== lojas
 
-export const storeEnum = pgEnum('store', ['apple', 'google', 'microsoft'])
+/** `web` é a venda no site, cobrada pelo provedor de pagamento. As lojas ficaram de fora em 21/12/2026. */
+export const storeEnum = pgEnum('store', ['apple', 'google', 'microsoft', 'web'])
 
 export const entitlementStatusEnum = pgEnum('entitlement_status', [
   'active',
@@ -258,6 +259,92 @@ export const storeEvent = pgTable(
     result: text().notNull(),
   },
   (t) => [uniqueIndex('store_event_notification').on(t.store, t.notificationId)],
+)
+
+// ============================================================ venda no site
+
+export const billingMethodEnum = pgEnum('billing_method', ['card', 'pix'])
+
+/**
+ * Uma contratação feita no site. O direito de uso continua em `entitlement`
+ * (store `web`, `store_ref` = id daqui); aqui fica o que a pessoa vê em
+ * "Assinatura": plano, forma de pagamento, próxima cobrança, cancelamento.
+ *
+ * Nome, CPF e cartão ficam só no provedor. No cartão, a pessoa preenche tudo na
+ * página dele; no Pix, nome e CPF passam por aqui a caminho dele, sem ficar.
+ */
+export const webSubscription = pgTable(
+  'web_subscription',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** `SET NULL` na exclusão da conta: o registro da cobrança fica, sem dono. */
+    accountId: uuid().references(() => account.id, { onDelete: 'set null' }),
+    productId: text().notNull(),
+    /** Troca de plano pedida, que passa a valer na próxima cobrança. */
+    nextProductId: text(),
+    method: billingMethodEnum().notNull(),
+    /** A página de pagamento no provedor. */
+    checkoutRef: text(),
+    checkoutUrl: text(),
+    /** A recorrência no provedor. Só existe no cartão, depois do primeiro pagamento. */
+    providerRef: text(),
+    /** A cobrança Pix criada daqui, paga na nossa própria tela. */
+    paymentRef: text(),
+    /** Quem assina de novo antes de acabar não perde dias: o período novo começa aqui. */
+    startsAfter: timestamp({ withTimezone: true }),
+    /** Até quando está pago. Null enquanto nada foi pago. */
+    paidUntil: timestamp({ withTimezone: true }),
+    cardLastDigits: text(),
+    /** A pessoa cancelou. Vale na hora; `providerCancelledAt` diz quando o provedor confirmou. */
+    cancelledAt: timestamp({ withTimezone: true }),
+    providerCancelledAt: timestamp({ withTimezone: true }),
+    refundedAt: timestamp({ withTimezone: true }),
+    lastSyncedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('web_subscription_checkout').on(t.checkoutRef),
+    uniqueIndex('web_subscription_provider').on(t.providerRef),
+    uniqueIndex('web_subscription_payment').on(t.paymentRef),
+    index('web_subscription_account').on(t.accountId),
+  ],
+)
+
+/** Cada cobrança, como o provedor a descreve. Reescrita a cada conferência. */
+export const webPayment = pgTable(
+  'web_payment',
+  {
+    /** O id no provedor. */
+    id: text().primaryKey(),
+    subscriptionId: uuid()
+      .notNull()
+      .references(() => webSubscription.id, { onDelete: 'cascade' }),
+    productId: text().notNull(),
+    amountCents: integer().notNull(),
+    status: text({ enum: ['pending', 'paid', 'overdue', 'refunding', 'refunded', 'disputed'] }).notNull(),
+    dueOn: text().notNull(),
+    paidAt: timestamp({ withTimezone: true }),
+    /** Página do provedor para pagar esta cobrança ou ver o comprovante. */
+    payUrl: text(),
+    receiptUrl: text(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('web_payment_subscription').on(t.subscriptionId)],
+)
+
+/** E-mails de serviço já enviados: o laço roda toda hora e não pode repetir. */
+export const billingNotice = pgTable(
+  'billing_notice',
+  {
+    subscriptionId: uuid()
+      .notNull()
+      .references(() => webSubscription.id, { onDelete: 'cascade' }),
+    /** `activated`, `renewal_30:2027-12-21`… */
+    kind: text().notNull(),
+    sentAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.subscriptionId, t.kind] })],
 )
 
 // ============================================================ sincronização

@@ -1,0 +1,224 @@
+/*
+  Landing page, planos e baixar. O visual está no Figma, página "Site e assinatura":
+  a composição do studioaraucaria.com (moldura de papel, faixa inclinada, papel colorido
+  atrás dos cartões, colinas entre seções) com as cores do Pinha Book.
+*/
+:root {
+  --card: #FFFCF6; --forest: #223D31; --on-forest: #F6EEE3;
+  --ember: #E25A10; --ember-text: #B04A10; --blush: #F4B3B6; --sage: #9AAE8E; --butter: #F3C969;
+  --tree: #161513; --sky: #F4B3B6;
+  --lift: 0 2px 0 rgb(90 42 20 / .1), 0 8px 18px rgb(90 42 20 / .08);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --card: #22382D; --forest: #0F1C16; --ember: #F2823F; --ember-text: #F2A06B;
+    --blush: #7A4548; --sage: #5E7359; --butter: #8A6A1E; --sky: #7A4548;
+    --lift: 0 2px 0 rgb(0 0 0 / .25), 0 8px 18px rgb(0 0 0 / .25);
+  }
+}
+
+.symbols { position: absolute; width: 0; height: 0 }
+/* As colinas e a faixa passam da borda de propósito. */
+html, .showcase { overflow-x: clip }
+.showcase h1 { font-size: clamp(38px, 4.6vw, 52px) }
+.showcase h2 { font-size: clamp(30px, 3.8vw, 48px); font-weight: 900; letter-spacing: -.015em; line-height: 1.08 }
+.showcase h3 { font-size: 24px }
+.showcase .hand { color: var(--ember-text); font-size: clamp(24px, 2.6vw, 34px) }
+.icon { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+
+.button { justify-content: center; gap: 12px; min-height: 56px; padding: 10px 28px; transition: transform .15s ease }
+.button--ink { background: var(--button); color: var(--on-button) }
+.button--line { background: none; color: var(--ink); border: 1.5px solid currentColor }
+.button--ember { background: var(--ember); color: #161513 }
+.button:hover { transform: translateY(-2px) }
+.actions { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 28px }
+.soon { display: inline-flex; align-items: center; min-height: 40px; padding: 4px 18px; border-radius: 999px; background: var(--paper-2); color: var(--ink); font-weight: 700 }
+
+.showcase header .button { min-height: 48px; padding: 6px 24px }
+.showcase header nav { align-items: center; gap: 0 30px }
+.menu { display: none }
+.menu summary { display: grid; place-items: center; width: 48px; height: 48px; cursor: pointer; list-style: none }
+.menu summary::-webkit-details-marker { display: none }
+.menu nav { position: absolute; z-index: 2; right: 12px; display: grid; min-width: 220px; padding: 12px 24px; border-radius: 14px; background: var(--card); box-shadow: var(--lift), 0 0 0 1px var(--line) }
+
+/* ---------------------------------------------------------------- abertura */
+.hero { display: grid; grid-template-columns: 1.12fr 1fr; align-items: center; gap: 40px; padding-block: 24px 48px }
+.showcase .hero h1 { font-size: clamp(46px, 6.1vw, 80px); line-height: 1.03 }
+.hero h1 em { position: relative; font-style: normal; color: var(--ember-text); white-space: nowrap }
+.hero h1 em::after { content: ''; position: absolute; left: 0; right: -4%; bottom: -.1em; height: .15em; background: var(--ember); clip-path: polygon(0 62%, 22% 18%, 50% 8%, 78% 30%, 100% 0, 100% 40%, 78% 74%, 50% 52%, 22% 62%, 0 100%); border-radius: 99px }
+.showcase .lead { margin-top: 20px }
+.hero .lead { max-width: 27em }
+.note { margin-top: 18px; color: var(--ink-2); font-size: 15px }
+.hero__scene { width: 100%; height: auto; overflow: visible; transform: rotate(1.6deg) }
+.sky { fill: var(--sky) }
+.sun { fill: #F3C969 }
+.sun-halo { fill: #FFFCF6 }
+.cloud, .frame, .hill-card { fill: #FFFCF6; color: #FFFCF6 }
+.hill-butter { fill: var(--butter) }
+.hill-sage { fill: var(--sage) }
+.hill-forest { fill: var(--forest) }
+.hill-ember { fill: var(--ember) }
+.hill-paper { fill: var(--paper) }
+.tree { color: var(--tree) }
+.tree--far { color: var(--forest) }
+
+/* ------------------------------------------------------------------- faixa */
+.ribbon { margin: 8px 0 40px; padding-block: 34px; overflow: hidden }
+.ribbon > div { margin-inline: -40px; padding-block: 16px; overflow: hidden; background: var(--forest); color: var(--on-forest); box-shadow: var(--lift); transform: rotate(-1.4deg) }
+.ribbon ul { display: flex; width: max-content; padding: 0; list-style: none }
+.ribbon li { display: flex; align-items: center; gap: 28px; padding-left: 28px; font: 700 18px/1.4 Fraunces, Georgia, serif; white-space: nowrap }
+.ribbon li::after { content: ''; width: 26px; height: 27px; background: url(img/pine-nut.webp) center / contain no-repeat }
+
+/* ------------------------------------------------------------------ blocos */
+.block { padding-block: 64px }
+.block--first { padding-top: 48px }
+.block--center { text-align: center }
+.block--center > h2, .block--center > h1 { max-width: 18em; margin-inline: auto }
+.wide { max-width: 16em }
+.narrow { max-width: 800px }
+.split { display: grid; grid-template-columns: 5fr 8fr; gap: 72px; align-items: start }
+.split > div > p { margin-top: 16px; color: var(--ink-2) }
+.split > div > .hand { color: var(--ember-text) }
+
+/* Papel colorido, torto, atrás do cartão. */
+.paper { position: relative; display: grid }
+.paper::before { content: ''; position: absolute; inset: 6px -4px -10px; border-radius: 16px; transform: rotate(-1.4deg) }
+.paper--left::before { transform: rotate(1.4deg) }
+.paper--blush::before { background: var(--blush) }
+.paper--butter::before { background: var(--butter) }
+.paper--ember::before { background: var(--ember) }
+.paper > * { position: relative }
+
+.resume { display: grid; grid-template-columns: 8fr 7fr; gap: 72px; align-items: center; padding-block: 56px 72px }
+.resume .lead { margin-top: 16px; color: var(--ink-2) }
+.photo { position: relative }
+.photo::before { content: ''; position: absolute; inset: 14px -8px -14px 6px; border-radius: 14px; background: var(--sage); transform: rotate(-2.4deg) }
+.photo__sheet { position: relative; padding: 14px; border-radius: 14px; background: #FFFCF6; box-shadow: var(--lift); transform: rotate(1deg) }
+.photo__sheet::after { content: ''; position: absolute; top: -16px; left: 41%; width: 120px; height: 30px; background: #F3C969; opacity: .88; transform: rotate(-3deg) }
+.photo img { border-radius: 6px }
+
+.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 52px; padding: 0; list-style: none }
+.features li:nth-child(even)::before { transform: rotate(1.4deg) }
+.feature { overflow: hidden; border-radius: 20px; background: var(--card); box-shadow: var(--lift); padding-bottom: 32px }
+.feature__screen { height: 310px; padding: 28px 36px 0; overflow: hidden; background: #EDE3D4 }
+.feature__screen img { border-radius: 18px 18px 0 0; box-shadow: 0 0 0 1px rgb(22 21 19 / .05) }
+.feature h3 { margin: 28px 32px 0 }
+.feature p { margin: 12px 32px 0; color: var(--ink-2) }
+
+/* ---------------------------------------------------------------- colinas */
+.hills { display: block; width: max(100%, 1100px); margin-inline: 50%; transform: translateX(-50%); overflow: visible; background: var(--paper); clip-path: inset(-140px 0 0) }
+.hills--to-paper { background: var(--forest) }
+/* Sobe um pouco: arredondamento de pixel deixaria um fio claro na emenda. */
+.hills + .forest, .showcase .hills + footer, .hills + .block { position: relative; margin-top: -3px }
+.hills--to-paper { position: relative; margin-top: -3px }
+.showcase main + .hills { margin-top: 72px }
+
+.forest { background: var(--forest); color: var(--on-forest) }
+.devices { display: grid; grid-template-columns: 5fr 7fr; gap: 72px; align-items: center; padding-block: 56px }
+.devices .lead { margin-top: 20px }
+.devices__set { position: relative; padding-bottom: 72px }
+.devices__desktop { width: 90%; padding: 12px; border-radius: 14px; background: #FFFCF6; box-shadow: 0 12px 28px rgb(0 0 0 / .25) }
+.devices__desktop img { border-radius: 6px }
+.devices__phone { position: absolute; right: 0; top: 46px; width: 31%; aspect-ratio: 190 / 404; padding: 8px; overflow: hidden; border-radius: 28px; background: #FFFCF6; box-shadow: 0 12px 28px rgb(0 0 0 / .3) }
+.devices__phone img { border-radius: 20px }
+.sticky { position: absolute; left: 6%; bottom: 0; padding: 18px 26px; background: #F3C969; color: #161513; font-weight: 700; box-shadow: 0 8px 18px rgb(0 0 0 / .2); transform: rotate(-3deg) }
+.sticky span { display: block; font: 700 25px/1.2 PinhaHand, Shantell, cursive }
+
+/* ----------------------------------------------------------------- planos */
+.plans { display: grid; grid-template-columns: repeat(2, minmax(0, 520px)); justify-content: center; gap: 56px; margin-top: 52px; text-align: left }
+.plan { display: flex; flex-direction: column; padding: 40px; border-radius: 6px; background: var(--card); box-shadow: var(--lift) }
+.plan--cloud { background: #223D31; color: #F6EEE3 }
+.plan .plan__hand { margin-top: 4px }
+.plan__hand { font: 700 19px/1.4 PinhaHand, Shantell, cursive; color: var(--ember-text) }
+.plan__price { margin-block: 16px 8px }
+.plan__price strong { font: 900 44px/1.1 Fraunces, Georgia, serif; letter-spacing: -.02em }
+.plan ul { display: grid; gap: 12px; margin: 24px 0 28px; padding: 0; list-style: none }
+.plan li { display: flex; gap: 12px }
+.plan li .icon { color: var(--ember-text) }
+.plan--cloud .plan__hand, .plan--cloud li .icon { color: #F3C969 }
+.plan .button, .plan .soon { margin-top: auto; justify-content: center }
+.plan--cloud .soon { background: #F3C969; color: #161513; min-height: 56px; border-radius: 4px }
+
+.perks { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px 72px; margin-top: 60px; padding: 0; list-style: none; text-align: left }
+.perks li { display: flex; align-items: center; gap: 16px }
+.perks span { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--paper-2) }
+.perks strong { display: block }
+.perks div { color: var(--ink-2) }
+.perks div strong { color: var(--ink) }
+
+/* -------------------------------------------------------------- perguntas */
+.faq { display: grid; gap: 16px; margin-top: 4px }
+.narrow .faq { margin-top: 24px }
+.faq details { border-radius: 14px; background: var(--card); box-shadow: var(--lift); border: 1.5px solid transparent }
+.faq details[open] { border-color: var(--ink) }
+.faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 14px 24px; cursor: pointer; font: 700 18px/1.35 Fraunces, Georgia, serif; list-style: none }
+.faq summary::-webkit-details-marker { display: none }
+.faq summary::after { content: ''; flex: none; width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(#161513 0 0) center / 14px 2px no-repeat, linear-gradient(#161513 0 0) center / 2px 14px no-repeat, #F3C969 }
+.faq [open] summary::after { background: linear-gradient(var(--on-button) 0 0) center / 14px 2px no-repeat, var(--button) }
+.faq p { padding: 0 76px 22px 24px; color: var(--ink-2) }
+
+/* ---------------------------------------------------------------- convite */
+.showcase .closing { position: relative; min-height: 520px; overflow: hidden; border: 12px solid var(--card); border-radius: 28px; background: #223D31; color: #F6EEE3; box-shadow: var(--lift) }
+.closing__scene { position: absolute; inset: 0; width: 100%; height: 100% }
+.closing > div { position: relative; padding: 60px }
+.closing h2 { max-width: 10em }
+.showcase .closing .hand { color: #F3C969; font-size: 25px }
+.closing p { margin-top: 14px }
+.closing .actions { margin-top: 24px }
+
+/* ----------------------------------------------------------------- baixar */
+.stores { display: grid; gap: 20px; padding: 0; list-style: none }
+.stores li { display: flex; align-items: center; gap: 20px; padding: 28px 32px; border-radius: 14px; background: var(--card); box-shadow: var(--lift) }
+.stores li > div { flex: 1 }
+.stores h2 { font-size: 24px }
+.stores p { color: var(--ink-2) }
+.stores .soon { color: var(--ink) }
+
+/* ----------------------------------------------------------------- rodapé */
+.showcase footer { margin-top: 0; border: 0; background: var(--forest); color: var(--on-forest) }
+.showcase footer .wrap { display: block; padding-block: 56px 32px }
+.footer__top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 40px }
+.footer__top nav { gap: 32px 72px }
+.footer__top nav div { display: grid; align-content: start }
+.footer__top nav h2 { font: 700 17px/1.5 Shantell, sans-serif; letter-spacing: 0 }
+.showcase footer .hand { margin-top: 8px; color: #F3C969; font-size: 25px }
+.footer__base { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 28px; width: 100% }
+.showcase .footer__base { margin-top: 48px; font-size: 15px }
+.showcase footer a { color: inherit }
+
+/* -------------------------------------------------------------- movimento */
+@media (prefers-reduced-motion: no-preference) {
+  .drift { animation: drift 16s ease-in-out infinite alternate }
+  .drift--slow { animation-duration: 24s; animation-direction: alternate-reverse }
+  .ribbon ul { animation: ribbon 60s linear infinite }
+}
+@keyframes drift { from { transform: translateX(-14px) } to { transform: translateX(18px) } }
+/* A lista vem duas vezes: andar metade da largura fecha a volta sem salto. */
+@keyframes ribbon { to { transform: translateX(-50%) } }
+
+/* ------------------------------------------------------------ telas menores */
+@media (max-width: 960px) {
+  .hero, .resume, .devices, .split { grid-template-columns: 1fr; gap: 40px }
+  .hero { padding-block: 16px 24px }
+  .hero__scene { max-width: 460px; margin-inline: auto }
+  .features, .plans { grid-template-columns: minmax(0, 520px); justify-content: center }
+  .features { gap: 44px }
+  .plans { gap: 40px }
+  .block { padding-block: 44px }
+}
+@media (max-width: 700px) {
+  .showcase header .wrap { flex-wrap: nowrap; padding-block: 8px }
+  .showcase header .wrap > nav { display: none }
+  .menu { display: block }
+  .hero .button, .plan .button { width: 100% }
+  .hero .actions { gap: 12px }
+  .plan { padding: 28px 24px }
+  .stores li { flex-wrap: wrap; padding: 24px }
+  .stores .button, .stores .soon { width: 100%; justify-content: center }
+  .showcase .closing { min-height: 600px; border-width: 8px }
+  .closing__scene { inset: auto 0 0; height: 58% }
+  .closing > div { padding: 32px 24px }
+  .perks { flex-direction: column; align-items: flex-start }
+  .faq p { padding-right: 24px }
+  .footer__top nav { gap: 28px 40px }
+}

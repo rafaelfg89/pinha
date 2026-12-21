@@ -212,7 +212,7 @@ O formulário descreve a versão enviada. **As respostas mudam quando o login ab
 
 - Dados criptografados em trânsito: **sim**.
 - A pessoa pode pedir a exclusão: **sim**, com o link de exclusão de conta.
-- Quando a Pinha Nuvem abrir: acrescentar **Arquivos e documentos** e **Histórico de compras**.
+- Quando a Pinha Cloud abrir: acrescentar **Arquivos e documentos** e **Histórico de compras**.
 
 O enquadramento de título de livro e hábito de leitura é nossa leitura das categorias: o Google não cita esses exemplos.
 

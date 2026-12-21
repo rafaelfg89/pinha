@@ -6,6 +6,8 @@
  *   DELETE /v1/me  { confirm }         exclui a conta (App Store 5.1.1(v), LGPD)
  *   POST   /v1/me/analytics-consent    { granted }
  *   POST   /v1/me/terms                { version }  aceite dos termos
+ *   GET    /v1/me/devices              aparelhos conectados
+ *   DELETE /v1/me/devices/:id          tira um aparelho da conta
  */
 
 import type { FastifyInstance } from 'fastify'
@@ -13,6 +15,7 @@ import { z } from 'zod'
 import { db } from '../db/client.ts'
 import { recordConsent } from '../analytics/ingest.ts'
 import { currentAccount, requireAccount } from '../auth/guard.ts'
+import { endDevice, listDevices } from '../auth/session.ts'
 import { ok } from '../lib/http.ts'
 import { acceptTerms, accountSummary, deleteAccount, exportAccount } from '../modules/account.ts'
 import { privacyRequest } from '../db/schema.ts'
@@ -22,6 +25,17 @@ export async function meRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAccount)
 
   app.get('/v1/me', async (req) => ok(await accountSummary(db, currentAccount(req).id)))
+
+  app.get('/v1/me/devices', async (req) => {
+    const { id, sessionId } = currentAccount(req)
+    return ok(await listDevices(db, id, sessionId))
+  })
+
+  app.delete('/v1/me/devices/:id', async (req, reply) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params)
+    await endDevice(db, currentAccount(req).id, id)
+    return reply.status(204).send()
+  })
 
   app.get('/v1/me/export', async (req, reply) => {
     const { id } = currentAccount(req)

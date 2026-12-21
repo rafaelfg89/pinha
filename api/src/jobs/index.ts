@@ -16,6 +16,7 @@ import { dropExpiredPartitions, ensurePartitions, rollupDay } from '../analytics
 import { purgeExpiredFlows } from '../auth/webFlow.ts'
 import { processAppleRevocations } from '../modules/account.ts'
 import { collectBlobs, purgeStaleUploads } from '../modules/cloudFiles.ts'
+import { reconcileBilling, sendRenewalNotices } from '../modules/billing.ts'
 import { purgeDeadSessions, purgeLapsedClouds } from '../modules/lifecycle.ts'
 import { purgeTombstones } from '../modules/sync.ts'
 import { listUploadKeys, removeUpload } from '../storage/blobStore.ts'
@@ -53,6 +54,9 @@ export async function runHourly(db: Database, log: FastifyBaseLogger): Promise<v
     ['envios vencidos', () => purgeStaleUploads(db)],
     ['envios órfãos', () => purgeOrphanUploads(db)],
     ['conteúdo sem dono', () => collectBlobs(db)],
+    // Antes das nuvens vencidas: um pagamento que o aviso perdeu não pode custar os livros de ninguém.
+    ['assinaturas do site', () => reconcileBilling(db)],
+    ['avisos de renovação', () => sendRenewalNotices(db)],
     ['nuvens vencidas', () => purgeLapsedClouds(db)],
     ['lápides', () => purgeTombstones(db)],
     ['sessões mortas', () => purgeDeadSessions(db)],

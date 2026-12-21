@@ -8,7 +8,8 @@ import { useLoad } from '../lib/useLoad.ts'
 
 /** A cor acompanha a loja, não a posição: filtrar uma não repinta as outras. */
 const STORE_COLOR: Record<string, string> = {
-  apple: 'var(--series-1)',
+  // A venda é no site; as lojas ficaram só no histórico. Nunca houve venda na App Store.
+  web: 'var(--series-1)',
   google: 'var(--series-2)',
   microsoft: 'var(--series-3)',
 }
@@ -39,7 +40,7 @@ export function Subscriptions() {
             <LineChart
               unit="assinantes"
               formatX={formatDate}
-              series={['apple', 'google', 'microsoft']
+              series={['web', 'google', 'microsoft']
                 .filter((s) => data.trend.some((t) => t.store === s))
                 .map((s) => ({
                   key: s,

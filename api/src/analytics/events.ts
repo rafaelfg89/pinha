@@ -170,7 +170,7 @@ export const EVENTS: Record<string, EventSpec> = {
   logout: { answers: 'Quanta gente sai da conta', props: { method } },
 
   paywall_viewed: {
-    answers: 'O que leva as pessoas à oferta do Pinha Nuvem',
+    answers: 'O que leva as pessoas à oferta da Pinha Cloud',
     props: { trigger: e('upload', 'sync', 'settings', 'onboarding', 'quota') },
   },
   checkout_started: {

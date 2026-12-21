@@ -7,7 +7,7 @@ Estes termos valem para quem cria uma conta no Pinha Book, feito pelo Studio Ara
 ## O serviço
 
 - O Pinha Book ajuda você a ler: guarda onde você parou, mostra o significado das palavras e acompanha suas leituras digitais e de papel.
-- A conta gratuita não custa nada. Recursos pagos, como a Pinha Nuvem, são opcionais e cobrados pela loja do seu aparelho.
+- A conta gratuita não custa nada. O plano pago, a Pinha Cloud, é opcional. Você assina, troca e cancela no nosso site, com a mesma conta. Ao assinar pela internet, você tem 7 dias para desistir e receber o valor de volta.
 - Podemos mudar, criar ou encerrar recursos. Se uma mudança afetar o que você já usa, avisamos no app antes.
 
 ## Sua conta
@@ -57,7 +57,7 @@ These terms apply to anyone who creates an account on Pinha Book, made by Studio
 ## The service
 
 - Pinha Book helps you read: it remembers where you stopped, shows what words mean and follows your digital and paper reading.
-- The free account costs nothing. Paid features, such as Pinha Cloud, are optional and charged by your device's store.
+- The free account costs nothing. The paid plan, Pinha Cloud, is optional. You subscribe, change and cancel on our website, with the same account. When you subscribe online, you have 7 days to change your mind and get your money back.
 - We may change, add or end features. If a change affects something you already use, we tell you in the app first.
 
 ## Your account
@@ -107,7 +107,7 @@ Estos términos valen para quien crea una cuenta en Pinha Book, hecho por Studio
 ## El servicio
 
 - Pinha Book te ayuda a leer: recuerda dónde te quedaste, muestra el significado de las palabras y acompaña tus lecturas digitales y en papel.
-- La cuenta gratuita no cuesta nada. Las funciones de pago, como Pinha Nube, son opcionales y las cobra la tienda de tu dispositivo.
+- La cuenta gratuita no cuesta nada. El plan de pago, Pinha Cloud, es opcional. Lo contratas, cambias y cancelas en nuestro sitio web, con la misma cuenta. Al contratar por internet, tienes 7 días para arrepentirte y recibir tu dinero de vuelta.
 - Podemos cambiar, crear o terminar funciones. Si un cambio afecta algo que ya usas, te avisamos antes en la app.
 
 ## Tu cuenta

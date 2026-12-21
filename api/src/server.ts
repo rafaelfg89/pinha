@@ -7,11 +7,13 @@ import { authRoutes } from './auth/routes.ts'
 import { env } from './env.ts'
 import { registerErrorHandling } from './lib/http.ts'
 import { adminRoutes } from './routes/admin.ts'
+import { billingRoutes } from './routes/billing.ts'
 import { eventRoutes } from './routes/events.ts'
 import { fileRoutes } from './routes/files.ts'
 import { meRoutes } from './routes/me.ts'
 import { storeRoutes } from './routes/store.ts'
 import { syncRoutes } from './routes/sync.ts'
+import { webAuthRoutes } from './auth/web.ts'
 import { ensureStorage } from './storage/blobStore.ts'
 
 /**
@@ -75,6 +77,8 @@ export async function createServer() {
       cb(null, env.CORS_ORIGINS.includes(clean))
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    // O cookie da sessão do site. Só vale para as origens da lista acima.
+    credentials: true,
     exposedHeaders: ['content-range', 'content-disposition', 'retry-after'],
     maxAge: 600,
   })
@@ -106,6 +110,7 @@ export async function createServer() {
     await instance.register(rateLimit, { max: 20, timeWindow: '1 minute', keyGenerator: (req) => req.ip })
     await authRoutes(instance)
     await adminAuthRoutes(instance)
+    await webAuthRoutes(instance)
   })
 
   // As partes do envio são muitas e grandes: teto próprio, mais folgado.
@@ -117,6 +122,7 @@ export async function createServer() {
   await app.register(meRoutes)
   await app.register(syncRoutes)
   await app.register(storeRoutes)
+  await app.register(billingRoutes)
   await app.register(adminRoutes)
 
   // Ingestão aceita sem sessão: teto próprio por IP.

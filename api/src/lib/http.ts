@@ -114,6 +114,8 @@ export const errors = {
 export function registerErrorHandling(app: FastifyInstance) {
   app.setErrorHandler((err, req: FastifyRequest, reply: FastifyReply) => {
     if (err instanceof DomainError) {
+      // Falha de um serviço de fora: sem o motivo no log, só se descobre reproduzindo.
+      if (err.status >= 500) req.log.warn({ code: err.code, reason: err.message, cause: (err.cause as Error | undefined)?.message }, 'serviço externo falhou')
       if (err.retryAfterSeconds !== undefined) {
         reply.header('Retry-After', String(err.retryAfterSeconds))
       }

@@ -30,6 +30,8 @@ O Pinha Book é um leitor de livros feito pelo Studio Araucaria. Esta política 
 
 **Uso do app.** Telas abertas, recursos usados (como abrir um livro, consultar ou salvar uma palavra, sem dizer qual) e tema escolhido, com um identificador aleatório da instalação, a plataforma e a versão do app.
 
+**Assinatura.** Se você assina a Pinha Cloud no site, o pagamento é feito pelo Asaas, que recebe nome, CPF e e-mail. No cartão, você digita os dados na página do Asaas, e eles não passam por nós. No Pix, você digita nome e CPF no nosso site: eles passam pelo nosso servidor direto para o Asaas e não ficam guardados. Nós recebemos só a confirmação, o plano, as datas e os últimos números do cartão.
+
 Nesses dados nunca vão o texto dos livros, trechos, notas ou as palavras que você consulta ou salva.
 
 ## Para que usamos
@@ -119,6 +121,8 @@ Pinha Book is a book reader made by Studio Araucaria. This policy explains which
 
 **App usage.** Screens opened, features used (such as opening a book, looking up or saving a word, without saying which one) and the chosen theme, with a random installation identifier, the platform and the app version.
 
+**Subscription.** If you subscribe to Pinha Cloud on the website, payment is handled by Asaas, which receives your name, CPF (Brazilian tax ID) and email. With a card, you enter the details on the Asaas page, and they never pass through us. With Pix, you enter your name and CPF on our website: they go through our server straight to Asaas and are not stored. We only receive the confirmation, the plan, the dates and the last digits of the card.
+
 This data never includes book text, passages, notes or the words you look up or save.
 
 ## What we use it for
@@ -207,6 +211,8 @@ Pinha Book es un lector de libros hecho por Studio Araucaria. Esta política exp
 **Hábitos de lectura.** Minutos y días leídos en los últimos 30 días, promedio por día, racha, meta diaria y cantidad de libros en la biblioteca, en lectura y terminados.
 
 **Uso de la app.** Pantallas abiertas, funciones usadas (como abrir un libro, consultar o guardar una palabra, sin decir cuál) y el tema elegido, con un identificador aleatorio de la instalación, la plataforma y la versión de la app.
+
+**Suscripción.** Si te suscribes a Pinha Cloud en el sitio, el pago lo hace Asaas, que recibe tu nombre, CPF (número fiscal de Brasil) y correo. Con tarjeta, escribes los datos en la página de Asaas, y no pasan por nosotros. Con Pix, escribes nombre y CPF en nuestro sitio: pasan por nuestro servidor directo a Asaas y no se guardan. Nosotros recibimos solo la confirmación, el plan, las fechas y los últimos números de la tarjeta.
 
 Estos datos nunca incluyen el texto de los libros, fragmentos, notas ni las palabras que consultas o guardas.
 

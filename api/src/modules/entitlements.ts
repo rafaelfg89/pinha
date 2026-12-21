@@ -19,7 +19,7 @@ import { account, entitlement, storeProduct } from '../db/schema.ts'
 import { env } from '../env.ts'
 import { DomainError, errors } from '../lib/http.ts'
 
-export type Store = 'apple' | 'google' | 'microsoft'
+export type Store = 'apple' | 'google' | 'microsoft' | 'web'
 export type EntitlementStatus = (typeof entitlement.$inferSelect)['status']
 
 /** O que um verificador de loja devolve, já conferido com a loja. */
@@ -106,8 +106,8 @@ export async function cloudAccess(db: Database | Transaction, accountId: string)
 }
 
 const cloudRequired = () =>
-  new DomainError(402, 'CLOUD_REQUIRED', 'Recurso do Pinha Nuvem', {
-    userMessage: 'Isso faz parte do Pinha Nuvem. Assine para guardar seus livros na nuvem.',
+  new DomainError(402, 'CLOUD_REQUIRED', 'Recurso da Pinha Cloud', {
+    userMessage: 'Isso faz parte da Pinha Cloud. Assine para guardar seus livros na nuvem.',
   })
 
 /** Envio e escrita: só com assinatura viva. */

@@ -90,6 +90,21 @@ describe('env: travas da partida', () => {
     assert.match(keyOnly.stderr, /APPLE_BUNDLE_ID/)
   })
 
+  it('não sobe com a chave do Asaas de um ambiente no endereço do outro', () => {
+    for (const [key, environment] of [['$aact_prod_exemplo', 'sandbox'], ['$aact_hmlg_exemplo', 'production']] as const) {
+      const r = boot({ NODE_ENV: 'development', ASAAS_API_KEY: key, ASAAS_ENVIRONMENT: environment })
+      assert.notEqual(r.code, 0)
+      assert.match(r.stderr, /ASAAS_API_KEY/)
+    }
+    assert.equal(boot({ NODE_ENV: 'development', ASAAS_API_KEY: '$aact_hmlg_exemplo', ASAAS_ENVIRONMENT: 'sandbox' }).code, 0)
+  })
+
+  it('não sobe com a entrada de dev do site nem com o Asaas de mentira numa API publicada', () => {
+    const publicApi = { NODE_ENV: 'development', PUBLIC_API_URL: 'https://api.example.com' }
+    assert.match(boot({ ...publicApi, WEB_DEV_LOGIN: 'true' }).stderr, /WEB_DEV_LOGIN/)
+    assert.match(boot({ NODE_ENV: 'development', ASAAS_API_URL: 'https://exemplo.test' }).stderr, /ASAAS_API_URL/)
+  })
+
   it('aceita a entrada de dev na máquina local', () => {
     const r = boot({ NODE_ENV: 'development', ADMIN_DEV_LOGIN: 'true', PUBLIC_API_URL: 'http://localhost:3340' })
     assert.equal(r.code, 0, r.stderr)

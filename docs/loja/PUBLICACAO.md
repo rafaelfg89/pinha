@@ -74,6 +74,8 @@ Regras do Google para as imagens: mostrar o app de verdade; legenda em até 20% 
 
 Prontas em `site/`, em pt-BR, en e es. `node site/build.mjs` gera tudo em `site/dist`. A política e os termos vêm de `PRIVACIDADE.md` e `TERMOS.md`: mudou um deles, gere e publique de novo.
 
+A landing page, os planos e `/baixar/` saem do mesmo gerador. O que ainda não abriu (lojas, assinatura, conta, clubes) fica escondido por [`site/config.mjs`](../../site/config.mjs). As páginas de texto não levam aos planos, porque o Google Play não aceita que o app chegue a uma página de compra.
+
 | Página | Quem pede |
 |---|---|
 | `/` início | Google (tela de login): precisa explicar o app e levar à política |
@@ -130,7 +132,7 @@ Pede a conta Apple Developer (US$ 99 por ano), mesmo só para o botão da Apple 
 | Limite do plano | 100 por dia e 3.000 por mês. Os 3 domínios do plano já estão em uso |
 | Código | **A API ainda não envia e-mail nenhum** |
 
-Como o login é só social, não há e-mail de senha nem de confirmação. Os que fazem sentido: conta excluída, e aviso de que a Pinha Nuvem vai ser apagada (a política promete 90 dias). A chave deve ser só de envio, presa a esse domínio, e criada quando o servidor existir, para ir direto às variáveis dele.
+Como o login é só social, não há e-mail de senha nem de confirmação. Os que fazem sentido: conta excluída, e aviso de que a Pinha Cloud vai ser apagada (a política promete 90 dias). A chave deve ser só de envio, presa a esse domínio, e criada quando o servidor existir, para ir direto às variáveis dele.
 
 ## 6. Pacote Android
 
@@ -153,7 +155,7 @@ npx eas-cli@latest build --platform android --profile production
 2. **Login do Google no ar.** O botão da Apple já não aparece no Android, e a API já sobe em produção sem as chaves da Apple. Falta abrir para todos no Google Cloud, que hoje está em modo de teste.
 3. **Compartilhamento ligado por padrão.** A política diz que a base é o aceite da pessoa, e a LGPD pede consentimento livre e específico. Aceite único com tudo já ligado, incluindo ofertas, é um ponto para um advogado olhar antes do lançamento.
 4. **Prazo de 15 dias** nas páginas de exclusão: confirmar se dá para cumprir.
-5. **Servidor no ar desde 21/12/2026**, em `api-pinha.studioaraucaria.com`, com as tabelas criadas e o endereço já no `eas.json`. As chaves estão em `api/.env.production.local` (fora do Git) e nas variáveis da Hostinger. Antes da Pinha Nuvem: backup da pasta dos livros.
+5. **Servidor no ar desde 21/12/2026**, em `api-pinha.studioaraucaria.com`, com as tabelas criadas e o endereço já no `eas.json`. As chaves estão em `api/.env.production.local` (fora do Git) e nas variáveis da Hostinger. Antes da Pinha Cloud: backup da pasta dos livros.
 6. **Páginas e textos citam a Apple** (política, termos, exclusão, início). Enquanto o botão não existir, conferir se a menção não confunde.
 
 ## 8. Contas

@@ -36,4 +36,10 @@ Object.assign(process.env, {
   CLOUD_QUOTA_BYTES: '200000',
   UPLOAD_CHUNK_MAX_BYTES: '65536',
   ADMIN_DEV_LOGIN: 'false',
+  ASAAS_API_KEY: 'test-asaas-key',
+  ASAAS_API_URL: '',
+  ASAAS_ENVIRONMENT: 'sandbox',
+  ASAAS_WEBHOOK_TOKEN: 'test-webhook-token-with-32-characters',
+  RESEND_API_KEY: 'test-resend-key',
+  ACCOUNT_URL: 'https://web.pinha.test/conta',
 })

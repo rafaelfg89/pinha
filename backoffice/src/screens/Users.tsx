@@ -28,7 +28,7 @@ export function Users(props: { admin: Admin }) {
       <header className="page__head">
         <div>
           <h1 className="page__title">Usuários</h1>
-          <p className="page__lede">Contas gratuitas e da Pinha Nuvem, por pseudônimo. Usar o app não exige conta, então quem não entrou não aparece aqui.</p>
+          <p className="page__lede">Contas gratuitas e da Pinha Cloud, por pseudônimo. Usar o app não exige conta, então quem não entrou não aparece aqui.</p>
         </div>
         <form
           className="users__search"

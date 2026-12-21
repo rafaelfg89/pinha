@@ -34,6 +34,7 @@ import { revokeAppleToken, type SocialProfile } from '../auth/providers.ts'
 import { openSession, type DeviceInfo, type TokenPair } from '../auth/session.ts'
 import { cloudAccess, listEntitlements, type CloudAccess } from './entitlements.ts'
 import { cloudUsage } from './cloudFiles.ts'
+import { billingSummary, cancelAllForAccount } from './billing.ts'
 
 export type SignInExtras = {
   device: DeviceInfo
@@ -205,7 +206,7 @@ function safeDecrypt(sealed: string): string | null {
  */
 export async function exportAccount(db: Database, accountId: string) {
   const me = await publicAccount(db, accountId)
-  const [items, files, sessions, consent, terms, installs, purchases] = await Promise.all([
+  const [items, files, sessions, consent, terms, installs, purchases, billing] = await Promise.all([
     db
       .select({
         collection: syncItem.collection,
@@ -239,6 +240,7 @@ export async function exportAccount(db: Database, accountId: string) {
       .where(eq(termsAcceptance.accountId, accountId)),
     db.select({ anonId: identities.anonId }).from(identities).where(eq(identities.userId, accountId)),
     listEntitlements(db, accountId),
+    billingSummary(db, accountId),
   ])
 
   const anonIds = installs.map((i) => i.anonId)
@@ -251,6 +253,7 @@ export async function exportAccount(db: Database, accountId: string) {
     exportedAt: new Date().toISOString(),
     account: me,
     subscriptions: purchases,
+    payments: billing.payments,
     library: items,
     cloudFiles: files,
     sessions,
@@ -273,7 +276,7 @@ export type DeletionReport = {
  *
  * Aqui é **apagar**, não anonimizar como no Bardofolk: lá o pedido de resgate
  * é registro financeiro do balcão; aqui o único registro financeiro é a
- * assinatura, e ela já mora na loja. O que sai:
+ * assinatura. O que sai:
  *
  * - a conta, as identidades sociais, as sessões, a biblioteca sincronizada, os
  *   livros da nuvem e os envios em andamento (tudo por `CASCADE`);
@@ -287,8 +290,8 @@ export type DeletionReport = {
  * atendido. Os arquivos saem do disco no laço seguinte (`collectBlobs`),
  * quando nenhuma outra conta os usa.
  *
- * A assinatura **não** é cancelada: quem cancela é a pessoa, na loja. O app
- * avisa isso antes de confirmar (exigência da Apple).
+ * A assinatura do site é cancelada junto, antes de a conta sumir. Se o provedor
+ * de pagamento não responder, o laço de hora em hora insiste (`modules/billing.ts`).
  */
 export async function deleteAccount(
   db: Database,
@@ -298,6 +301,8 @@ export async function deleteAccount(
 ): Promise<DeletionReport> {
   const [row] = await db.select().from(account).where(eq(account.id, accountId)).limit(1)
   if (!row) throw errors.notFound('Conta', 'ACCOUNT_NOT_FOUND')
+
+  await cancelAllForAccount(db, accountId)
 
   const appleTokens = await db
     .select({ token: socialIdentity.appleRefreshTokenEncrypted, clientId: socialIdentity.appleClientId })

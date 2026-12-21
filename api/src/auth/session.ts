@@ -13,7 +13,7 @@
  * access token vencer.
  */
 
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, gt, isNull } from 'drizzle-orm'
 import { SignJWT, jwtVerify } from 'jose'
 import type { Database, Transaction } from '../db/client.ts'
 import { account, deviceSession } from '../db/schema.ts'
@@ -172,6 +172,62 @@ async function revokeDevice(tx: Transaction, accountId: string, deviceId: string
         isNull(deviceSession.revokedAt),
       ),
     )
+}
+
+/**
+ * A sessão do site: o cookie guarda o refresh token, e cada página troca por um
+ * access token **sem rodar** o refresh. Rodar quebraria com duas abas abertas:
+ * a segunda apresentaria um token já trocado e derrubaria as duas. O cookie é
+ * `HttpOnly`, que o código da página não lê — é o que a rotação compensa no app.
+ */
+export async function resumeWebSession(db: Database, refreshToken: string): Promise<Omit<TokenPair, 'refreshToken'>> {
+  const [session] = await db
+    .select()
+    .from(deviceSession)
+    .where(and(eq(deviceSession.tokenHash, sha256Hex(refreshToken)), eq(deviceSession.platform, 'web')))
+    .limit(1)
+  if (!session || session.revokedAt || session.replacedBy || session.expiresAt < new Date()) {
+    throw errors.unauthenticated('WEB_SESSION_INVALID', 'Sessão do site inválida ou encerrada')
+  }
+  await db.update(account).set({ lastSeenAt: new Date() }).where(eq(account.id, session.accountId))
+  return { accessToken: await signAccessToken(session.accountId, session.id), expiresIn: env.ACCESS_TOKEN_TTL_SECONDS }
+}
+
+/** Os aparelhos conectados, um por instalação, o mais recente primeiro. */
+export async function listDevices(db: Database, accountId: string, currentSessionId: string) {
+  const rows = await db
+    .select()
+    .from(deviceSession)
+    .where(and(eq(deviceSession.accountId, accountId), isNull(deviceSession.revokedAt), gt(deviceSession.expiresAt, new Date())))
+    .orderBy(desc(deviceSession.createdAt))
+  const [current] = await db
+    .select({ deviceId: deviceSession.deviceId })
+    .from(deviceSession)
+    .where(and(eq(deviceSession.id, currentSessionId), eq(deviceSession.accountId, accountId)))
+    .limit(1)
+  const seen = new Map<string, { id: string; platform: string | null; appVersion: string | null; lastUsedAt: string; current: boolean }>()
+  for (const s of rows) {
+    if (seen.has(s.deviceId)) continue
+    seen.set(s.deviceId, {
+      id: s.id,
+      platform: s.platform,
+      appVersion: s.appVersion,
+      lastUsedAt: s.createdAt.toISOString(),
+      current: s.deviceId === current?.deviceId,
+    })
+  }
+  return [...seen.values()]
+}
+
+/** Tira um aparelho da conta. Id de outra conta responde como se não existisse. */
+export async function endDevice(db: Database, accountId: string, sessionId: string): Promise<void> {
+  const [session] = await db
+    .select({ deviceId: deviceSession.deviceId })
+    .from(deviceSession)
+    .where(and(eq(deviceSession.id, sessionId), eq(deviceSession.accountId, accountId)))
+    .limit(1)
+  if (!session) throw errors.notFound('Aparelho', 'DEVICE_NOT_FOUND')
+  await db.transaction((tx) => revokeDevice(tx, accountId, session.deviceId))
 }
 
 /** Sair deste aparelho. */

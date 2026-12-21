@@ -6,10 +6,11 @@ Zod · jose. As mesmas ferramentas e convenções da API do Bardofolk.
 O app é **offline-first e continua completo sem conta**. Esta API existe para
 três coisas, e nenhuma delas é necessária para ler:
 
-1. **Pinha Nuvem (pago):** guardar os livros e os dados de leitura e
+1. **Pinha Cloud (pago):** guardar os livros e os dados de leitura e
    sincronizar Windows, Android, iOS e web.
-2. **Assinatura pelas lojas:** validar no servidor os recibos da App Store, do
-   Google Play e da Microsoft Store.
+2. **Assinatura:** vendida **só no site** desde 21/12/2026, cobrada pelo Asaas
+   (`src/billing/`, `src/modules/billing.ts`). A validação de recibos das lojas
+   (`src/stores/`) continua no código, sem uso.
 3. **Analytics próprio:** eventos de uma lista fechada, só com consentimento,
    lidos pelo backoffice (`../backoffice`).
 
@@ -189,7 +190,44 @@ Erros que o app trata: `CLOUD_REQUIRED` / `CLOUD_READ_ONLY` (402),
 com `meta.receivedBytes`), `UPLOAD_CHECKSUM_MISMATCH`, `BOOK_DRM_PROTECTED`,
 `BOOK_FORMAT_MISMATCH` (422).
 
-### Assinatura
+### Assinatura no site
+
+| Rota | |
+|---|---|
+| `GET /v1/billing/plans` | (público) os planos e se a venda está aberta |
+| `GET /v1/billing` | assinatura e pagamentos da conta |
+| `POST /v1/billing/checkout` | `{ productId }` → `{ subscriptionId, url }`: cartão, na página de pagamento do Asaas |
+| `POST /v1/billing/pix` | `{ productId, name, cpf }` → `{ subscriptionId }`: Pix, pago na nossa tela. O CPF vai direto ao Asaas, sem log nem banco |
+| `GET /v1/billing/pix/:id` | o QR Code (PNG em base64) e o código copia e cola, pedidos ao Asaas na hora; ou `{ status: paid }` |
+| `GET /v1/billing/checkout/:id` | `{ status: paid \| waiting }`, perguntado ao Asaas na hora |
+| `POST /v1/billing/change-plan` | `{ productId }`, vale na próxima cobrança |
+| `POST /v1/billing/cancel` · `refund` | para de renovar · devolve em até 7 dias |
+| `POST /v1/webhooks/asaas` | avisos do Asaas, com o segredo em `asaas-access-token` |
+
+**O número do cartão nunca passa por aqui.** Nome e CPF do Pix passam, sem ficar. E um aviso nunca libera nada
+sozinho: ele só diz onde olhar, e `syncSubscription` pergunta ao Asaas e
+recalcula tudo. É o mesmo caminho da volta do pagamento e do laço de hora em hora.
+
+A sessão do site é um cookie `HttpOnly` lido só em `/v1/web/*` (`src/auth/web.ts`).
+As outras rotas seguem com `Authorization`.
+
+**Testar sem conta no Asaas:** `npm run fake:asaas` abre um provedor de mentira
+com página de pagamento (instruções no próprio script). O Pix gerado na nossa tela
+é pago em `http://127.0.0.1:3350`, o "app do banco" de mentira.
+
+**Testar no Sandbox:** crie a conta em <https://sandbox.asaas.com>, gere a chave e
+ponha no `.env`, entre aspas simples, com `ASAAS_API_URL` vazio. Para o Pix,
+cadastre também uma chave Pix no painel do Sandbox (pode ser aleatória). Depois:
+
+```powershell
+npm run plans:set        # grava os preços
+npm run asaas:check      # confere a chave e abre uma página de exemplo
+```
+
+Na sua máquina não é preciso cadastrar os avisos: a volta do pagamento já
+confere na hora. No servidor, `npm run asaas:check -- --webhook` cadastra.
+
+### Recibos das lojas (sem uso desde 21/12/2026)
 
 | Rota | Corpo |
 |---|---|
@@ -320,7 +358,9 @@ dono do produto:
 | Assinaturas na App Store + URL das notificações v2 (`/v1/webhooks/apple`) | App Store Connect | `APPLE_APP_ID` |
 | Google Play Console (US$ 25), assinatura, conta de serviço com acesso à API, tópico Pub/Sub com push autenticado para `/v1/webhooks/google` | Play Console + Google Cloud | `GOOGLE_PLAY_*`, `GOOGLE_PUBSUB_*` |
 | Add-on de assinatura na Microsoft Store + app no Entra ID ligado ao Partner Center | Partner Center + Azure | `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` |
-| Preço e cota do plano | decisão de produto | `store_product` (o seed usa R$ 9,90/R$ 89,90 **de exemplo**), `CLOUD_QUOTA_BYTES` |
+| Preço e cota do plano | `npm run plans:set` (R$ 59,90 por ano, R$ 7,90 por mês) | `store_product`, `CLOUD_QUOTA_BYTES` |
+| Cobrança do site | conta no Asaas (Sandbox primeiro) e chave | `ASAAS_API_KEY`, `ASAAS_ENVIRONMENT`, `ASAAS_WEBHOOK_TOKEN`, `ACCOUNT_URL` |
+| E-mails da assinatura | chave só de envio no Resend | `RESEND_API_KEY` |
 | Deploy | `.hostinger/site.example.json` → `site.json` com o domínio real | — |
 
 O caminho de cada loja está implementado conforme a documentação delas, e o da

@@ -1,5 +1,5 @@
 /**
- * Livros na nuvem (Pinha Nuvem): envio em partes, cota, desduplicação e
+ * Livros na nuvem (Pinha Cloud): envio em partes, cota, desduplicação e
  * download por URL assinada.
  *
  * ## O envio
