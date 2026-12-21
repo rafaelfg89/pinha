@@ -62,7 +62,6 @@ export function SignInPage(): React.ReactNode {
         <div className="signin-panel">
           <p className="t-hand-l c-ember">{t('signin.kicker')}</p>
           <h1 className="t-h1">{t('signin.title')}</h1>
-          <p className="t-body c-secondary">{t('signin.body')}</p>
           <button className="social-btn google" onClick={() => void enter('google')}>
             <GoogleMark /> {t('signin.google')}
           </button>

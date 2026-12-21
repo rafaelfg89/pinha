@@ -13,7 +13,8 @@ export type DialogKind = 'confirm' | 'destructive' | 'info'
 export interface ConfirmOptions {
   kind?: Exclude<DialogKind, 'info'>
   title: string
-  message: string
+  /** Só quando a pessoa precisa saber algo para decidir. */
+  message?: string
   /** Rótulo da ação (botão da direita). */
   confirm: string
   /** Rótulo da saída segura (botão da esquerda). */
@@ -50,7 +51,7 @@ interface DialogApi {
 }
 
 type Request =
-  | { type: 'alert'; kind: DialogKind; title: string; message: string; confirm: string; cancel?: string; resolve: (v: boolean) => void }
+  | { type: 'alert'; kind: DialogKind; title: string; message?: string; confirm: string; cancel?: string; resolve: (v: boolean) => void }
   | { type: 'options'; request: OptionsRequest; resolve: (v: string | null) => void }
 
 const DialogContext = createContext<DialogApi | null>(null)
@@ -230,7 +231,7 @@ function AlertCard({ request, onClose }: { request: Extract<Request, { type: 'al
       role="alertdialog"
       className={`dialog-${kind}`}
       labelledBy={titleId}
-      describedBy={bodyId}
+      describedBy={request.message ? bodyId : undefined}
       onClose={() => onClose(false)}
       initialFocus={kind === 'destructive' ? safeRef : actionRef}
       onKeyDown={(e) => {
@@ -249,9 +250,11 @@ function AlertCard({ request, onClose }: { request: Extract<Request, { type: 'al
           <h2 id={titleId} className="t-h3">
             {request.title}
           </h2>
-          <p id={bodyId} className="t-body c-secondary">
-            {request.message}
-          </p>
+          {request.message && (
+            <p id={bodyId} className="t-body c-secondary">
+              {request.message}
+            </p>
+          )}
         </div>
       </div>
       <div className="dialog-actions">

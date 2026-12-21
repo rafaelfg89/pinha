@@ -247,7 +247,6 @@ export function PaperBookPage({ id }: { id: string }): React.ReactNode {
                   ))}
                 </div>
               )}
-              <p className="t-caption c-secondary">{mode === 'free' ? t('paper.modeHint.free') : t('paper.modeHint.pomodoro')}</p>
               <PrimaryButton wide disabled={starting} onClick={() => void start()}>
                 {t('paper.start')}
               </PrimaryButton>

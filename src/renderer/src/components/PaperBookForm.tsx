@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import { Check, ChevronDown, ImagePlus, Trash2, X } from 'lucide-react'
+import { Check, ChevronDown, ImagePlus, LoaderCircle, Trash2, X } from 'lucide-react'
 import { GENRES, type BookMatch, type Genre } from '@shared/bookLookup'
 import { COVER_COLORS, type CoverColor, type PaperBook, type PaperStatus } from '@shared/types'
 import { COVER_COLOR_PAPER, ipcErrorMessage } from '../lib/format'
@@ -189,13 +189,15 @@ export function PaperBookForm({ book, onClose, onSaved }: { book?: PaperBook; on
           height={138}
         />
         <div className="col" style={{ gap: 10, flex: 1, minWidth: 0 }}>
-          <p className="t-caption c-secondary" role="status">
-            {loadingCover ? t('lookup.cover') : t('paper.photo.hint')}
-          </p>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => void pickPhoto()}>
               <ImagePlus /> {shownPhoto ? t('paper.photo.change') : t('paper.photo.choose')}
             </button>
+            {loadingCover && (
+              <span className="row t-caption c-secondary" style={{ gap: 6 }} role="status">
+                <LoaderCircle size={16} className="spin" aria-hidden /> {t('lookup.cover')}
+              </span>
+            )}
             {shownPhoto && (
               <button
                 type="button"
@@ -292,7 +294,6 @@ export function PaperBookForm({ book, onClose, onSaved }: { book?: PaperBook; on
               </button>
             ))}
           </div>
-          <span className="t-caption c-secondary">{t(`paper.statusHint.${status}`)}</span>
         </div>
       )}
 

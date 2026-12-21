@@ -60,7 +60,6 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
                 <FolderOpen /> {t('home.empty.importFolder')}
               </button>
             </div>
-            <p className="t-caption c-secondary">{t('home.empty.drag')}</p>
           </div>
           <img className="art" src={welcomeArt} alt="" width={360} height={360} />
         </div>

@@ -372,11 +372,6 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
             {t('dict.copy')}
           </button>
         </div>
-        {entry?.fromCache && (
-          <span className="t-caption c-secondary" style={{ padding: '0 20px 14px', marginTop: -8 }} title={t('dict.offlineReadyHint')}>
-            {t('dict.offlineReady')}
-          </span>
-        )}
       </div>
     </>
   )

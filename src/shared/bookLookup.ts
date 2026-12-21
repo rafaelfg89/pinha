@@ -281,6 +281,3 @@ export async function editionPages(match: BookMatch): Promise<number | null> {
 export function coverUrl(coverId: number, size: 'M' | 'L'): string {
   return `https://covers.openlibrary.org/b/id/${coverId}-${size}.jpg?default=false`
 }
-
-/** Página do livro no Open Library (crédito da fonte). */
-export const SOURCE_URL = BASE

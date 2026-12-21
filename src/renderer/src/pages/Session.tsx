@@ -79,7 +79,6 @@ export function SessionPage({ bookId }: { bookId: string }): React.ReactNode {
   const confirmStop = async (): Promise<void> => {
     const ok = await dialog.confirm({
       title: t('session.stopTitle'),
-      message: t('session.stopText'),
       confirm: t('session.stopConfirm'),
       cancel: t('session.keepReading')
     })
@@ -148,7 +147,7 @@ export function SessionPage({ bookId }: { bookId: string }): React.ReactNode {
             <ControlButton label={t('session.note')} onClick={() => setNoteOpen(true)}>
               <NotebookPen />
             </ControlButton>
-            <ControlButton big label={s.paused ? t('session.resume') : t('session.pause')} onClick={() => void (s.paused ? window.folio.session.resume() : window.folio.session.pause())}>
+            <ControlButton big shortcut="Space" label={s.paused ? t('session.resume') : t('session.pause')} onClick={() => void (s.paused ? window.folio.session.resume() : window.folio.session.pause())}>
               {s.paused ? <Play /> : <Pause />}
             </ControlButton>
             <ControlButton label={t('session.stop')} onClick={() => void confirmStop()}>
@@ -160,13 +159,9 @@ export function SessionPage({ bookId }: { bookId: string }): React.ReactNode {
         {pomodoro && !rest && (
           <div className="card session-next">
             <Coffee aria-hidden />
-            <div className="col" style={{ flex: 1 }}>
-              <span className="t-body-strong">{s.block >= s.blocks ? t('session.nextDone') : t('session.nextRest', { min: session.plan.restMinutes })}</span>
-              <span className="t-caption c-secondary">{session.sound ? t('session.nextHint') : t('session.nextHintSilent')}</span>
-            </div>
+            <span className="t-body-strong">{s.block >= s.blocks ? t('session.nextDone') : t('session.nextRest', { min: session.plan.restMinutes })}</span>
           </div>
         )}
-        <p className="t-caption session-keys">{t('session.keysHint')}</p>
       </div>
 
       {noteOpen && <NoteDialog bookId={book.id} page={book.currentPage} onClose={() => setNoteOpen(false)} />}
@@ -174,10 +169,10 @@ export function SessionPage({ bookId }: { bookId: string }): React.ReactNode {
   )
 }
 
-function ControlButton({ label, onClick, children, big }: { label: string; onClick: () => void; children: React.ReactNode; big?: boolean }): React.ReactNode {
+function ControlButton({ label, onClick, children, big, shortcut }: { label: string; onClick: () => void; children: React.ReactNode; big?: boolean; shortcut?: string }): React.ReactNode {
   return (
     <div className="control">
-      <button type="button" className={`control-btn ${big ? 'big' : ''}`} aria-label={label} title={label} onClick={onClick}>
+      <button type="button" className={`control-btn ${big ? 'big' : ''}`} aria-label={label} aria-keyshortcuts={shortcut} title={label} onClick={onClick}>
         {children}
       </button>
       <span className="t-caption" aria-hidden>

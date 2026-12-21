@@ -136,7 +136,6 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
                 <span className="t-display">{s.finishedThisYear}</span>
                 <span className="t-body c-secondary">{t('stats.year.books', { goal: s.yearlyGoal })}</span>
               </div>
-              <span className="t-caption c-secondary">{t('stats.year.hint')}</span>
               <button className="link" style={{ alignSelf: 'flex-start' }} onClick={() => go({ name: 'finished' })}>
                 {t('library.finishedLink')}
               </button>

@@ -24,6 +24,13 @@ const SECTIONS: { id: SettingsSection; icon: LucideIcon }[] = [
 
 const PROJECT_URL = 'https://github.com/rafaelfg89/pinha'
 
+/** Único lugar do app que diz de onde vêm os dados. */
+const CREDITS = [
+  { id: 'dictionary', name: 'Free Dictionary API', url: 'https://dictionaryapi.dev' },
+  { id: 'translation', name: 'MyMemory', url: 'https://mymemory.translated.net' },
+  { id: 'books', name: 'Open Library', url: 'https://openlibrary.org' }
+]
+
 // ---------- Peças da página ----------
 
 /** Cartão de ajustes do mesmo assunto, um por linha. */
@@ -258,7 +265,7 @@ function AccountSection({ state, form, save }: SectionProps & { state: AccountSt
   return (
     <>
       <Group>
-        <Row title={t('settings.name.title')} desc={t('settings.name.desc')}>
+        <Row title={t('settings.name.title')}>
           <input
             type="text"
             aria-label={t('settings.name.title')}
@@ -278,7 +285,7 @@ function AccountSection({ state, form, save }: SectionProps & { state: AccountSt
             >
               <span className="t-body set-value ellipsis">{account.email ?? t('account.hiddenEmail')}</span>
             </Row>
-            <Row title={t('account.plan')} desc={t(`account.plan.${account.plan}.desc`)}>
+            <Row title={t('account.plan')}>
               <span className="t-body set-value">{t(`account.plan.${account.plan}`)}</span>
             </Row>
           </>
@@ -286,12 +293,12 @@ function AccountSection({ state, form, save }: SectionProps & { state: AccountSt
       </Group>
       {account && (
         <Group>
-          <Row title={t('account.signOut')} desc={t('account.signOut.desc')}>
+          <Row title={t('account.signOut')}>
             <button className="btn btn-secondary btn-sm" onClick={() => void signOut()}>
               {t('account.signOut.confirm')}
             </button>
           </Row>
-          <Row title={t('account.delete')} desc={t('account.delete.desc')}>
+          <Row title={t('account.delete')}>
             <button className="btn btn-sm btn-danger-text" disabled={busy} onClick={() => void remove()}>
               {t('account.delete.button')}
             </button>
@@ -306,7 +313,7 @@ function AppearanceSection({ form, save }: SectionProps): ReactNode {
   const { t } = useI18n()
   return (
     <Group>
-      <Row title={t('settings.theme.title')} desc={t('settings.theme.desc')} labelId="lbl-theme">
+      <Row title={t('settings.theme.title')} labelId="lbl-theme">
         <Choice<ThemeSetting>
           labelledBy="lbl-theme"
           value={form.theme}
@@ -318,7 +325,7 @@ function AppearanceSection({ form, save }: SectionProps): ReactNode {
           ]}
         />
       </Row>
-      <Row title={t('settings.language.title')} desc={t('settings.language.desc')} labelId="lbl-language">
+      <Row title={t('settings.language.title')} labelId="lbl-language">
         <Choice<LanguageSetting>
           labelledBy="lbl-language"
           value={form.language}
@@ -340,7 +347,6 @@ function GoalsSection({ form, save }: SectionProps): ReactNode {
     <Group>
       <NumberRow
         title={t('settings.dailyGoal.title')}
-        desc={t('settings.dailyGoal.desc')}
         unit={t('settings.dailyGoal.unit')}
         min={5}
         max={600}
@@ -349,7 +355,6 @@ function GoalsSection({ form, save }: SectionProps): ReactNode {
       />
       <NumberRow
         title={t('settings.yearlyGoal.title')}
-        desc={t('settings.yearlyGoal.desc')}
         unit={t('settings.yearlyGoal.unit')}
         min={1}
         max={365}
@@ -371,7 +376,7 @@ function DictionarySection({ form, save }: SectionProps): ReactNode {
   ]
   return (
     <Group>
-      <Row title={t('settings.translateTo.title')} desc={t('settings.translateTo.desc')} labelId="lbl-translate">
+      <Row title={t('settings.translateTo.title')} labelId="lbl-translate">
         <select aria-labelledby="lbl-translate" value={form.translateTo} onChange={(e) => void save({ translateTo: e.target.value as TranslateTarget })}>
           {targets.map((o) => (
             <option key={o.id} value={o.id} lang={o.lang}>
@@ -380,7 +385,7 @@ function DictionarySection({ form, save }: SectionProps): ReactNode {
           ))}
         </select>
       </Row>
-      <Row title={t('settings.dictionary.title')} desc={t('settings.dictionary.desc')}>
+      <Row title={t('settings.dictionary.title')}>
         <button
           className="btn btn-secondary btn-sm"
           onClick={async () => {
@@ -400,12 +405,12 @@ function LibrarySection(): ReactNode {
   const { importFolder } = useImport()
   return (
     <Group>
-      <Row title={t('settings.folder.title')} desc={t('settings.folder.desc')}>
+      <Row title={t('settings.folder.title')}>
         <button className="btn btn-secondary btn-sm" onClick={() => void importFolder()}>
           <FolderOpen /> {t('settings.folder.button')}
         </button>
       </Row>
-      <Row title={t('settings.data.title')} desc={t('settings.data.desc')}>
+      <Row title={t('settings.data.title')}>
         <button className="btn btn-secondary btn-sm" onClick={() => void window.folio.settings.openDataFolder()}>
           <FolderOpen /> {t('settings.data.open')}
         </button>
@@ -457,7 +462,7 @@ function PrivacySection({ state, form, save }: SectionProps & { state: AccountSt
       </Group>
       {state.account && (
         <Group title={t('privacy.data.title')}>
-          <Row title={t('privacy.export')} desc={t('privacy.export.desc')}>
+          <Row title={t('privacy.export')}>
             <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void exportData()}>
               {t('privacy.export.button')}
             </button>
@@ -470,7 +475,6 @@ function PrivacySection({ state, form, save }: SectionProps & { state: AccountSt
         </Group>
       )}
       <Group title={t('privacy.lookup.title')} desc={t('privacy.lookup.desc')} />
-      <Group title={t('privacy.bookSearch.title')} desc={t('privacy.bookSearch.desc')} />
       <Group title={t('privacy.documents')}>
         <div className="set-row">
           <button className="link" onClick={() => openLegal('policy')}>
@@ -490,15 +494,26 @@ function AboutSection(): ReactNode {
   const { t } = useI18n()
   const { data: version } = useQuery('version', () => window.folio.appVersion())
   return (
+    <>
     <Group>
       <Row title="Pinha Book" desc={t('about.madeBy')}>
         <span className="t-body set-value">{version && t('about.version', { version })}</span>
       </Row>
-      <Row title={t('about.site')} desc={t('about.site.desc')}>
+      <Row title={t('about.site')}>
         <a className="btn btn-secondary btn-sm" href={PROJECT_URL} target="_blank" rel="noreferrer">
           {t('about.site.button')}
         </a>
       </Row>
     </Group>
+    <Group title={t('about.credits')}>
+      {CREDITS.map((c) => (
+        <Row key={c.id} title={t(`about.credits.${c.id}`)}>
+          <a className="link" href={c.url} target="_blank" rel="noreferrer">
+            {c.name}
+          </a>
+        </Row>
+      ))}
+    </Group>
+    </>
   )
 }

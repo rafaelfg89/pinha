@@ -33,7 +33,7 @@ import lanternArt from '../assets/illustrations/person-lantern.webp'
 import ribbonArt from '../assets/illustrations/person-ribbon.webp'
 
 /** Por que o livro não abriu: cada caso tem a sua tela (Figma › DK6 e DK7). */
-type ReaderError = { kind: 'missing' } | { kind: 'notInLibrary' } | { kind: 'openFailed'; detail: string }
+type ReaderError = { kind: 'missing' } | { kind: 'notInLibrary' } | { kind: 'openFailed' }
 
 type Pop =
   | { kind: 'word'; word: string; sentence: string | null; page: number; anchor: Anchor }
@@ -164,7 +164,9 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
       try {
         pdf = await openPdf(await window.folio.library.readFile(docId))
       } catch (e) {
-        if (!cancelled) setError({ kind: 'openFailed', detail: (e as Error).message })
+        // O motivo técnico vai para o log; na tela, só o que a pessoa pode fazer.
+        console.error('[leitor] o PDF não abriu', e)
+        if (!cancelled) setError({ kind: 'openFailed' })
         return
       }
       if (cancelled) return void closePdf(pdf)
@@ -629,13 +631,6 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
                 </p>
               ))}
           </div>
-          <div className="spacer" />
-          {doc && (
-            <div className="side-note">
-              <span className="t-caption">{doc.position ? t('reader.side.positionSaved', { page: pageNum }) : t('reader.side.positionAuto')}</span>
-              <span className="t-caption">{t('reader.side.tip')}</span>
-            </div>
-          )}
         </aside>
 
         <div className="reader-canvas">
@@ -714,7 +709,6 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
                     setAttempt((n) => n + 1)
                   }}
                   onBack={() => go({ name: 'library' })}
-                  detail={t('reader.error.detail', { message: error.detail })}
                 />
               ) : (
                 <div className="state" role="status">
@@ -793,11 +787,10 @@ interface StateProps {
   arrow?: boolean
   onAction?: () => void
   onBack: () => void
-  detail?: string
 }
 
 /** Cartão de estado do leitor (Figma › DK6 e DK7): arte, o que aconteceu e o próximo passo. */
-function ReaderState({ art, title, body, path, action, arrow = false, onAction, onBack, detail }: StateProps): React.ReactNode {
+function ReaderState({ art, title, body, path, action, arrow = false, onAction, onBack }: StateProps): React.ReactNode {
   const { t } = useI18n()
   return (
     <div className="card state-card" role="alert">
@@ -815,7 +808,6 @@ function ReaderState({ art, title, body, path, action, arrow = false, onAction, 
           {t('reader.backToLibrary')}
         </button>
       </div>
-      {detail && <p className="t-caption">{detail}</p>}
     </div>
   )
 }

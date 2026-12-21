@@ -20,7 +20,8 @@
     "test:e2e:paper": "electron-vite build && node scripts/e2e-paper.mjs",
     "test:e2e:account": "electron-vite build && node scripts/e2e-account.mjs",
     "test:lookup": "node scripts/test-book-lookup.mjs",
-    "test:e2e:lookup": "electron-vite build && node scripts/e2e-lookup.mjs"
+    "test:e2e:lookup": "electron-vite build && node scripts/e2e-lookup.mjs",
+    "test:copy": "node scripts/test-copy.mjs"
   },
   "build": {
     "appId": "com.studioaraucaria.pinha",

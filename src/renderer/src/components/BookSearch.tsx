@@ -1,15 +1,13 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { BookOpen, LoaderCircle, Search, WifiOff } from 'lucide-react'
-import { MIN_QUERY, SOURCE_URL, type BookMatch } from '@shared/bookLookup'
+import { BookOpen, LoaderCircle, Search } from 'lucide-react'
+import { MIN_QUERY, type BookMatch } from '@shared/bookLookup'
 import { useI18n } from '../i18n'
 
 const DEBOUNCE = 600
 
 type State =
-  | { name: 'idle' | 'searching' | 'empty' }
-  | { name: 'offline' | 'busy' }
+  | { name: 'idle' | 'searching' | 'empty' | 'offline' | 'busy' }
   | { name: 'results'; matches: BookMatch[] }
-  | { name: 'picked'; match: BookMatch }
 
 /** Miniatura do resultado: a capa chega depois da lista, e sem capa fica o papel. */
 function Thumb({ match }: { match: BookMatch }): ReactNode {
@@ -26,8 +24,8 @@ function Thumb({ match }: { match: BookMatch }): ReactNode {
 }
 
 /**
- * Busca de livro no Open Library, no topo do formulário. É um atalho: nada aqui bloqueia os campos,
- * que continuam valendo com ou sem internet.
+ * Busca de livro no topo do formulário. É um atalho: nada aqui bloqueia os campos, que continuam
+ * valendo com ou sem internet. A tela não diz de onde vêm os dados; o crédito fica em Ajustes › Sobre.
  */
 export function BookSearch({ inputRef, onPick }: { inputRef?: RefObject<HTMLInputElement | null>; onPick: (match: BookMatch) => void }): ReactNode {
   const { t } = useI18n()
@@ -35,7 +33,6 @@ export function BookSearch({ inputRef, onPick }: { inputRef?: RefObject<HTMLInpu
   const field = inputRef ?? ownRef
   const listRef = useRef<HTMLUListElement>(null)
   const inputId = useId()
-  const sourceId = useId()
   const [query, setQuery] = useState('')
   const [state, setState] = useState<State>({ name: 'idle' })
   const turn = useRef(0)
@@ -77,20 +74,15 @@ export function BookSearch({ inputRef, onPick }: { inputRef?: RefObject<HTMLInpu
     timer.current = setTimeout(() => void run(text), DEBOUNCE)
   }
 
-  const reset = (): void => {
-    type('')
-    field.current?.focus()
-  }
-
   const pick = (match: BookMatch): void => {
     stop()
-    setState({ name: 'picked', match })
+    setState({ name: 'idle' })
     onPick(match)
   }
 
   /** Setas andam entre o campo e os resultados; Esc fecha a lista antes de fechar o formulário. */
   const keyDown = (e: React.KeyboardEvent): void => {
-    if (e.key === 'Escape' && state.name !== 'idle' && state.name !== 'picked') {
+    if (e.key === 'Escape' && state.name !== 'idle') {
       e.preventDefault()
       e.stopPropagation()
       stop()
@@ -108,8 +100,6 @@ export function BookSearch({ inputRef, onPick }: { inputRef?: RefObject<HTMLInpu
     else items[Math.min(next, items.length - 1)].focus()
   }
 
-  const failed = state.name === 'offline' || state.name === 'busy'
-
   return (
     <section className="book-search" role="search" aria-label={t('lookup.label')} onKeyDown={keyDown}>
       <label className="search-field" htmlFor={inputId}>
@@ -121,50 +111,18 @@ export function BookSearch({ inputRef, onPick }: { inputRef?: RefObject<HTMLInpu
           maxLength={120}
           placeholder={t('lookup.placeholder')}
           aria-label={t('lookup.placeholder')}
-          aria-describedby={sourceId}
           onChange={(e) => type(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && query.trim().length >= MIN_QUERY && void run(query)}
         />
       </label>
-      <p id={sourceId} className="t-caption c-secondary">
-        {t('lookup.source')}{' '}
-        <a className="link" href={SOURCE_URL} target="_blank" rel="noreferrer">
-          Open Library
-        </a>
-      </p>
-
       <div role="status" className="lookup-status">
         {state.name === 'searching' && (
           <p className="row t-caption c-secondary" style={{ gap: 8 }}>
             <LoaderCircle size={16} className="spin" aria-hidden /> {t('lookup.searching')}
           </p>
         )}
-        {state.name === 'empty' && <p className="t-caption c-secondary">{t('lookup.empty')}</p>}
+        {(state.name === 'empty' || state.name === 'offline' || state.name === 'busy') && <p className="t-caption c-secondary">{t(`lookup.${state.name}`)}</p>}
         {state.name === 'results' && <span className="sr-only">{t('lookup.found', { count: state.matches.length })}</span>}
-        {failed && (
-          <div className="lookup-notice">
-            {state.name === 'offline' && <WifiOff size={18} aria-hidden />}
-            <p className="t-caption">{t(`lookup.${state.name}`)}</p>
-            <button type="button" className="link" onClick={() => void run(query)}>
-              {t('lookup.retry')}
-            </button>
-          </div>
-        )}
-        {state.name === 'picked' && (
-          <div className="lookup-notice">
-            <div className="col" style={{ flex: 1, minWidth: 0 }}>
-              <p className="t-caption">{t('lookup.filled')}</p>
-              {(state.match.publisher || state.match.isbn) && (
-                <p className="t-caption c-secondary ellipsis">
-                  {[state.match.publisher, state.match.isbn && `ISBN ${state.match.isbn}`].filter(Boolean).join(' · ')}
-                </p>
-              )}
-            </div>
-            <button type="button" className="link" onClick={reset}>
-              {t('lookup.again')}
-            </button>
-          </div>
-        )}
       </div>
 
       {state.name === 'results' && (
