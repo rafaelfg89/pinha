@@ -28,7 +28,7 @@ export class ApiError extends Error {
 export async function request<T>(
   method: 'GET' | 'POST' | 'DELETE',
   path: string,
-  options: { body?: unknown; token?: string } = {}
+  options: { body?: unknown; token?: string; timeout?: number } = {}
 ): Promise<T> {
   if (!apiAvailable()) throw new ApiError(0, 'API_NOT_CONFIGURED')
   let res: Response
@@ -40,7 +40,7 @@ export async function request<T>(
         ...(options.token ? { authorization: `Bearer ${options.token}` } : {})
       },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: AbortSignal.timeout(15_000)
+      signal: AbortSignal.timeout(options.timeout ?? 15_000)
     })
   } catch {
     throw new ApiError(0, 'NETWORK')

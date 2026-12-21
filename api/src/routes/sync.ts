@@ -4,7 +4,9 @@
  *   POST /v1/sync/push   { deviceId, platform, appVersion?, changes: [...] }   ≤ 500 mudanças
  *   GET  /v1/sync/pull   ?since=<rev>&limit=<n>                               ≤ 1000 por página
  *
- * `push` exige assinatura viva; `pull` vale também na janela só leitura.
+ * Os dados de leitura são da conta gratuita. O que a assinatura libera são os
+ * arquivos dos livros (`routes/files.ts`). Aqui basta ter aceitado os termos
+ * que falam desta guarda.
  */
 
 import type { FastifyInstance } from 'fastify'
@@ -14,8 +16,11 @@ import { emitServerEvent } from '../analytics/ingest.ts'
 import { currentAccount, requireAccount } from '../auth/guard.ts'
 import { deviceShape } from '../auth/routes.ts'
 import { ok } from '../lib/http.ts'
-import { requireCloudRead, requireCloudWrite } from '../modules/entitlements.ts'
+import { requireTerms } from '../modules/account.ts'
 import { changeShape, MAX_PULL, MAX_PUSH, pull, push } from '../modules/sync.ts'
+
+/** A primeira versão dos termos que explica a guarda dos dados de leitura na conta. */
+const SYNC_TERMS_VERSION = '2026-12-22'
 
 const pushBody = deviceShape.extend({ changes: z.array(changeShape).max(MAX_PUSH) })
 const pullQuery = z.object({
@@ -29,7 +34,7 @@ export async function syncRoutes(app: FastifyInstance) {
   app.post('/v1/sync/push', { bodyLimit: 10 * 1024 * 1024 }, async (req) => {
     const { id } = currentAccount(req)
     const body = pushBody.parse(req.body)
-    await requireCloudWrite(db, id)
+    await requireTerms(db, id, SYNC_TERMS_VERSION)
 
     const started = Date.now()
     const result = await push(db, id, body.deviceId, body.changes)
@@ -53,7 +58,7 @@ export async function syncRoutes(app: FastifyInstance) {
   app.get('/v1/sync/pull', async (req) => {
     const { id } = currentAccount(req)
     const q = pullQuery.parse(req.query)
-    await requireCloudRead(db, id)
+    await requireTerms(db, id, SYNC_TERMS_VERSION)
     return ok(await pull(db, id, q.since, q.limit))
   })
 }

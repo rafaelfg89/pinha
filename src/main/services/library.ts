@@ -4,6 +4,7 @@ import { createReadStream, existsSync } from 'node:fs'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import { getDb, tx, uuidv7 } from '../db'
+import { setBookHash } from './sync'
 import type { Doc, DocMetaUpdate } from '@shared/types'
 
 interface DocRow {
@@ -61,8 +62,9 @@ function toDoc(r: DocRow): Doc {
 }
 
 export function listDocuments(): Doc[] {
+  // Sem arquivo, o livro só existe em outro aparelho (services/sync.ts).
   const rows = getDb()
-    .prepare(`${SELECT} ORDER BY COALESCE(d.last_opened_at, 0) DESC, d.added_at DESC`)
+    .prepare(`${SELECT} AND d.file_path <> '' ORDER BY COALESCE(d.last_opened_at, 0) DESC, d.added_at DESC`)
     .all() as unknown as DocRow[]
   return rows.map(toDoc)
 }
@@ -72,14 +74,23 @@ export function getDocument(id: string): Doc | null {
   return row ? toDoc(row) : null
 }
 
-/** Identidade do documento = hash do conteúdo. Mover/renomear não perde o progresso. */
-export function fingerprintFile(path: string): Promise<string> {
+/**
+ * Identidade do documento = hash do conteúdo. Mover/renomear não perde o progresso.
+ * O SHA-256 vale neste computador; o MD5, entre aparelhos (é o que o celular calcula).
+ */
+export function hashFile(path: string): Promise<{ sha256: string; md5: string; size: number }> {
   return new Promise((resolve, reject) => {
-    const hash = createHash('sha256')
+    const sha256 = createHash('sha256')
+    const md5 = createHash('md5')
+    let size = 0
     createReadStream(path)
-      .on('data', (c) => hash.update(c))
+      .on('data', (c) => {
+        sha256.update(c)
+        md5.update(c)
+        size += c.length
+      })
       .on('error', reject)
-      .on('end', () => resolve(hash.digest('hex')))
+      .on('end', () => resolve({ sha256: sha256.digest('hex'), md5: md5.digest('hex'), size }))
   })
 }
 
@@ -122,17 +133,17 @@ export async function importPaths(paths: string[]): Promise<Doc[]> {
   const out: Doc[] = []
   for (const path of paths) {
     if (!isPdf(path) || !existsSync(path)) continue
-    const fingerprint = await fingerprintFile(path)
+    const { sha256: fingerprint, md5, size } = await hashFile(path)
     const now = Date.now()
-    const existing = db.prepare('SELECT id FROM documents WHERE fingerprint = ?').get(fingerprint) as
-      | { id: string }
-      | undefined
+    // O livro pode já ter chegado de outro aparelho: aí ele ganha o arquivo e segue de onde estava.
+    const existing = (db.prepare('SELECT id FROM documents WHERE fingerprint = ?').get(fingerprint) ??
+      db.prepare("SELECT id FROM documents WHERE md5 = ? AND file_path = ''").get(md5)) as { id: string } | undefined
     let id: string
     if (existing) {
       id = existing.id
       db.prepare(
-        'UPDATE documents SET file_path = ?, deleted_at = NULL, updated_at = ? WHERE id = ?'
-      ).run(path, now, id)
+        'UPDATE documents SET file_path = ?, fingerprint = ?, deleted_at = NULL, updated_at = ? WHERE id = ?'
+      ).run(path, fingerprint, now, id)
     } else {
       id = uuidv7()
       const { title, author } = parseFileName(path)
@@ -141,6 +152,7 @@ export async function importPaths(paths: string[]): Promise<Doc[]> {
          VALUES (?, ?, ?, ?, ?, ?, ?)`
       ).run(id, fingerprint, title, author, path, now, now)
     }
+    setBookHash(id, md5, size)
     const doc = getDocument(id)
     if (doc) out.push(doc)
   }
@@ -244,9 +256,12 @@ export async function relocateDocument(id: string, newPath: string): Promise<Doc
     | { fingerprint: string }
     | undefined
   if (!row || !isPdf(newPath)) return null
-  const fp = await fingerprintFile(newPath)
-  if (fp !== row.fingerprint) throw new Error(t('error.notSamePdf'))
-  getDb().prepare('UPDATE documents SET file_path = ?, updated_at = ? WHERE id = ?').run(newPath, Date.now(), id)
+  const { sha256, md5, size } = await hashFile(newPath)
+  if (row.fingerprint !== sha256 && row.fingerprint !== `md5:${md5}`) throw new Error(t('error.notSamePdf'))
+  getDb()
+    .prepare('UPDATE documents SET file_path = ?, fingerprint = ?, updated_at = ? WHERE id = ?')
+    .run(newPath, sha256, Date.now(), id)
+  setBookHash(id, md5, size)
   return getDocument(id)
 }
 

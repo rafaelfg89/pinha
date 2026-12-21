@@ -3,13 +3,14 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { app } from 'electron'
 import { randomBytes } from 'node:crypto'
+import { SYNC_SCHEMA, syncTrigger } from '@shared/syncEngine'
 
 let db: DatabaseSync | null = null
 
 /**
  * Cada item é uma migração. Nunca edite uma já publicada: adicione outra no fim.
  * Toda tabela de dados do usuário tem updated_at (e deleted_at quando faz sentido)
- * para permitir sincronização futura sem migração destrutiva.
+ * para a sincronização (services/sync.ts).
  */
 const MIGRATIONS: string[] = [
   `
@@ -167,7 +168,48 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE paper_books ADD COLUMN genre TEXT;
   ALTER TABLE paper_books ADD COLUMN isbn TEXT;
+  `,
+  // 5: sincronização dos dados de leitura (services/sync.ts). O MD5 é a identidade do livro entre
+  // aparelhos; livro com `file_path` vazio só existe em outro aparelho.
   `
+  ALTER TABLE documents ADD COLUMN md5 TEXT;
+  ALTER TABLE documents ADD COLUMN size INTEGER;
+  CREATE INDEX documents_md5 ON documents(md5);
+  ALTER TABLE vocabulary ADD COLUMN other_lookups INTEGER NOT NULL DEFAULT 0;
+  ${SYNC_SCHEMA}
+  CREATE VIEW all_reading_days AS
+    SELECT document_id AS book_id, day, seconds, pages FROM reading_days
+    UNION ALL SELECT book_id, day, seconds, pages FROM paper_reading_days
+    UNION ALL SELECT book_id, day, seconds, pages FROM remote_reading_days;
+  ` +
+    [
+      syncTrigger('book', 'documents', 'INSERT'),
+      syncTrigger('book', 'documents', 'UPDATE OF title, author, page_count, md5, deleted_at, file_path'),
+      syncTrigger('position', 'reading_positions', 'INSERT', { id: 'NEW.document_id', changedAt: 'NEW.updated_at' }),
+      // Abrir o livro regrava a mesma página: não é leitura nova e não pode vencer a de outro aparelho.
+      syncTrigger('position', 'reading_positions', 'UPDATE OF page', { id: 'NEW.document_id', changedAt: 'NEW.updated_at', when: 'NEW.page <> OLD.page' }),
+      syncTrigger('reading_day', 'reading_days', 'INSERT', { id: "NEW.day || '|' || NEW.document_id" }),
+      syncTrigger('reading_day', 'reading_days', 'UPDATE', { id: "NEW.day || '|' || NEW.document_id" }),
+      syncTrigger('reading_day', 'paper_reading_days', 'INSERT', { id: "NEW.day || '|' || NEW.book_id" }),
+      syncTrigger('reading_day', 'paper_reading_days', 'UPDATE', { id: "NEW.day || '|' || NEW.book_id" }),
+      syncTrigger('bookmark', 'bookmarks', 'INSERT'),
+      syncTrigger('bookmark', 'bookmarks', 'UPDATE'),
+      syncTrigger('bookmark', 'bookmarks', 'DELETE'),
+      syncTrigger('highlight', 'highlights', 'INSERT'),
+      syncTrigger('highlight', 'highlights', 'UPDATE'),
+      syncTrigger('highlight', 'highlights', 'DELETE'),
+      syncTrigger('word', 'vocabulary', 'INSERT'),
+      syncTrigger('word', 'vocabulary', 'UPDATE OF ipa, translation, status, lookup_count'),
+      syncTrigger('word', 'vocabulary', 'DELETE'),
+      syncTrigger('word_occurrence', 'vocabulary_occurrences', 'INSERT'),
+      syncTrigger('word_occurrence', 'vocabulary_occurrences', 'DELETE'),
+      syncTrigger('paper_book', 'paper_books', 'INSERT'),
+      syncTrigger('paper_book', 'paper_books', 'UPDATE', { deletedAt: 'NEW.deleted_at' }),
+      syncTrigger('reading_session', 'reading_sessions', 'INSERT'),
+      syncTrigger('paper_note', 'book_notes', 'INSERT'),
+      syncTrigger('paper_note', 'book_notes', 'UPDATE'),
+      syncTrigger('paper_note', 'book_notes', 'DELETE')
+    ].join('')
 ]
 
 export function openDb(): DatabaseSync {

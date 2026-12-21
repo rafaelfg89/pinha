@@ -291,6 +291,11 @@ function AccountSection({ state, form, save }: SectionProps & { state: AccountSt
       </Group>
       {account && (
         <Group>
+          <SwitchRow title={t('account.sync')} desc={t('account.sync.desc')} on={form.syncReading} onChange={(on) => void save({ syncReading: on })} />
+        </Group>
+      )}
+      {account && (
+        <Group>
           <Row title={t('account.signOut')}>
             <button className="btn btn-secondary btn-sm" onClick={() => void signOut()}>
               {t('account.signOut.confirm')}

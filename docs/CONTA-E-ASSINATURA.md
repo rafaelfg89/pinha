@@ -6,7 +6,8 @@ _Revisado em 20/12/2026: sem ferramentas de terceiros (sem RevenueCat e sem Stri
 
 - **Sem login, o app é completo** no Windows, no Android e no iOS.
 - **Login é opcional.** A conta é gratuita, e a Pinha Nuvem é a parte paga. Logo depois da primeira entrada vem o aceite dos termos, com o compartilhamento de dados de leitura (ver [DADOS-E-RASTREAMENTO.md](DADOS-E-RASTREAMENTO.md)). **Só login social: Google ou Apple.** Não existe cadastro por e-mail nem senha.
-- **Pinha Nuvem (pago):** guarda os livros e os dados de leitura no servidor do Pinha Book e sincroniza entre aparelhos. Uma assinatura vale em todas as plataformas.
+- **Sincronizar os dados de leitura é grátis** para quem tem conta (decisão de 21/12/2026): progresso, palavras, marcadores, trechos, notas, livros de papel, metas e tempo de leitura.
+- **Pinha Nuvem (pago):** guarda os arquivos dos livros no servidor do Pinha Book e os leva para os outros aparelhos. Uma assinatura vale em todas as plataformas.
 
 ## 2. Arquitetura (tudo no servidor do Pinha Book)
 
@@ -74,6 +75,15 @@ As lojas obrigam o uso da cobrança delas para assinaturas digitais no celular. 
 
 ## 5. Sincronização
 
+> **Pronta nos apps do Windows e do celular em 21/12/2026** (`src/shared/syncEngine.ts`, igual em `mobile/src/data`; cada app em `services/sync.ts` e `data/sync.ts`). Os arquivos dos livros ainda não: são a próxima etapa, paga.
+
+- **Quando vale:** conta, termos aceitos (versão 2026-12-22 em diante) e a opção "Sincronizar minha leitura" ligada em Ajustes › Conta. Vem ligada.
+- **Ritmo:** ao abrir, ao voltar para o app, ao sair e enquanto está aberto (até 15 segundos depois de uma mudança; busca novidades a cada minuto).
+- **Livro que só existe em outro aparelho** fica guardado sem arquivo e não aparece na estante. Importar o mesmo arquivo continua de onde a leitura estava.
+- **Tirar um livro digital da biblioteca** vale só para aquele aparelho. Livro de papel, palavra e nota apagados somem em todos.
+- **Livro aberto dos dois lados:** o leitor avisa onde a leitura parou no outro aparelho e oferece ir para lá; nunca muda a página sozinho.
+- **Não sincronizam:** foto da capa, verbete completo da palavra, tema, idioma e nome.
+
 - **Identificação:** cada registro tem `id` (UUIDv7 do aparelho), `updated_at` e `deleted_at`. O servidor numera as mudanças com um `rev`.
 - **Envio e recebimento:** o app envia o que mudou (push) e pede o que mudou desde o último `rev` (pull).
 - **Conflitos:**
@@ -81,7 +91,7 @@ As lojas obrigam o uso da cobrança delas para assinaturas digitais no celular. 
   - marcadores, destaques e configurações: último a escrever vence;
   - palavras: únicas por (usuário, palavra), e as ocorrências somam;
   - estatísticas: um registro por aparelho, e os totais somam.
-- **Coleções:** livros, posições, marcadores, destaques, palavras, ocorrências, estatísticas por dia e ajustes. A palavra é única por idioma e termo; dois aparelhos que salvam a mesma palavra offline são juntados pelo servidor.
+- **Coleções:** livros, posições, marcadores, destaques, palavras, ocorrências, estatísticas por dia, metas, livros de papel, sessões e notas. A palavra é única por idioma e termo; dois aparelhos que salvam a mesma palavra offline são juntados pelo servidor.
 - **Livros:** identificados pelo MD5 que o app calcula (o Windows passa a calcular o MD5 também). Na mesma conta, o mesmo arquivo nunca sobe duas vezes. Entre contas, cada uma envia o arquivo inteiro — saber o hash não dá o livro a ninguém — e o servidor guarda uma cópia só, pelo SHA-256 que ele mesmo calcula.
 - **Envio pelo celular:** em partes de até 8 MB, retomável de onde parou. O servidor confere o MD5, o formato pelos bytes e recusa DRM (Adobe, LCP, FairPlay, Kindle/Mobipocket). O que sobe pelo celular aparece no Windows e na web pelo próprio sync.
 - **Cota:** por conta (10 GB de exemplo), contada pelo tamanho de cada livro.
@@ -91,7 +101,7 @@ As lojas obrigam o uso da cobrança delas para assinaturas digitais no celular. 
 ## 6. Ciclo de vida
 
 - **Assinou:** o recibo é validado e a nuvem é liberada na hora.
-- **Cancelou ou expirou:** os dados locais ficam intactos. A nuvem fica **somente leitura por 90 dias**, com aviso e "Baixar todos os meus dados". Depois disso, é apagada.
+- **Cancelou ou expirou:** os dados locais ficam intactos. A nuvem fica **somente leitura por 90 dias**, com aviso e "Baixar todos os meus dados". Depois disso, os arquivos são apagados. Os dados de leitura continuam sincronizando, porque são da conta gratuita.
 - **Excluiu a conta:** apaga banco, arquivos e eventos e revoga o acesso à Apple ID. Fica só o registro da cobrança, sem dono, e a prova de que o pedido foi atendido. O app local continua funcionando.
 
 ## 7. Direitos autorais e termos

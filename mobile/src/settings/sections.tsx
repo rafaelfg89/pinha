@@ -15,6 +15,7 @@ import { deleteAccount, exportAccountData, signOut, useAccount } from '@/data/ac
 import { appVersion } from '@/data/api'
 import { clearDictionaryCache } from '@/data/dictionary'
 import { settings, useSetting, type ThemeSetting, type TranslateSetting } from '@/data/settings'
+import { setSyncReading } from '@/data/sync'
 import { forgetSentData, setSharing } from '@/data/telemetry'
 import { SHARING_GROUPS, type SharingGroup } from '@/data/telemetryEvents'
 import { useI18n } from '@/i18n'
@@ -70,6 +71,7 @@ function AccountSection() {
   const dialog = useDialog()
   const { busy, run } = useServerAction()
   const { account } = useAccount()
+  const syncReading = useSetting(settings.syncReading)
   const [name, setName] = useState(settings.name)
 
   const leave = async () => {
@@ -126,6 +128,9 @@ function AccountSection() {
               subtitle={account.providers.map(p => t(`account.provider.${p}`)).join(' + ')}
             />
             <ListRow title={t('account.plan')} value={t(`account.plan.${account.plan}`)} />
+          </RowGroup>
+          <RowGroup>
+            <SwitchRow title={t('account.sync')} desc={t('account.sync.desc')} value={syncReading} onChange={setSyncReading} />
           </RowGroup>
           <RowGroup>
             <ActionRow title={t('account.signOut')} icon={LogOut} disabled={busy} onPress={() => void leave()} />

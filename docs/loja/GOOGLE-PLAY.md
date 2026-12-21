@@ -204,9 +204,12 @@ O formulário descreve a versão enviada. **As respostas mudam quando o login ab
 | Endereço de e-mail | conta | Sim (conta opcional) | Gerenciamento da conta |
 | IDs do usuário | identificador da conta | Sim | Gerenciamento da conta, funcionalidade |
 | Outro conteúdo gerado pelo usuário | título, autor e andamento dos livros | Sim (Ajustes › Privacidade) | Análise, personalização, publicidade ou marketing |
+| Outro conteúdo gerado pelo usuário (sincronização) | palavras salvas com a frase, notas, livros de papel, página onde parou | Sim (Ajustes › Conta) | Funcionalidade do app |
 | Outras ações | minutos, dias lidos, metas | Sim | Análise, personalização, publicidade ou marketing |
 | Interações com o app | telas e recursos usados | Sim | Análise |
 | IDs do dispositivo ou outros | identificador aleatório da instalação | Sim | Análise, funcionalidade |
+
+O formulário tem uma linha só por tipo: em **Outro conteúdo gerado pelo usuário**, marcar as finalidades das duas linhas.
 
 "Publicidade ou marketing" entra porque os termos dizem que os dados ajudam a decidir planos e ofertas.
 

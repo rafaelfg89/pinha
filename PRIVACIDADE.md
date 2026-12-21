@@ -1,26 +1,40 @@
 # Política de Privacidade — Pinha Book
 
-_Última atualização: 21 de dezembro de 2026_
+_Última atualização: 22 de dezembro de 2026_
 
 O Pinha Book é um leitor de livros feito pelo Studio Araucaria. Esta política explica quais dados o app usa, para quê, onde eles ficam e como você controla cada um.
 
 ## Resumo
 
 - **Sem conta, não enviamos dados de leitura nem de uso.** Eles ficam no seu aparelho.
+- **Com conta e termos aceitos, sua leitura fica guardada na conta** e aparece nos seus outros aparelhos: progresso, palavras, marcadores, trechos, notas e tempo de leitura. Os arquivos dos livros não vão.
 - **Com conta e termos aceitos, o compartilhamento já vem ligado:** livros que você lê, hábitos de leitura e uso do app vão para o servidor do Pinha Book.
-- **Você desliga quando quiser** em Ajustes › Privacidade, por grupo, sem perder nenhum recurso.
+- **Você desliga quando quiser:** o compartilhamento em Ajustes › Privacidade, por grupo, sem perder nenhum recurso; e a sincronização em Ajustes › Conta.
 - **Quando você consulta uma palavra,** só essa palavra ou frase vai para os serviços de dicionário e tradução listados abaixo.
 - **Quando você busca um livro de papel,** só o que você digitou ou o ISBN vai para o Open Library, sem dados da sua conta.
 
 ## O que fica no seu aparelho
 
-- a lista de livros que você importou (caminho do arquivo, título, autor, capa e uma impressão digital do arquivo) e os livros de papel que você cadastrou, com a foto da capa;
-- a página e a posição onde você parou;
-- marcadores, trechos, notas e palavras salvas;
-- o texto dos PDFs, indexado para a busca;
-- minutos de leitura por dia e suas preferências.
+Ficam sempre só no aparelho:
 
-## O que enviamos quando você tem conta
+- os arquivos dos livros, o caminho deles e as capas, com as fotos que você tirou;
+- o texto dos livros, indexado para a busca;
+- suas preferências, como nome, tema e idioma.
+
+Sem conta, também ficam só nele a lista de livros, a página onde você parou, marcadores, trechos, notas, palavras salvas, metas e minutos de leitura por dia.
+
+## O que guardamos na sua conta
+
+Com conta e termos aceitos, o app guarda no servidor do Pinha Book o que faz a sua leitura continuar igual em todos os seus aparelhos:
+
+- os livros da sua biblioteca, digitais e de papel: título, autor, formato, tamanho, número de páginas e uma impressão digital do arquivo, que serve para reconhecer o mesmo livro em outro aparelho;
+- a página onde você parou, marcadores, trechos e notas;
+- palavras salvas, com a tradução e a frase em que apareceram;
+- sessões e minutos de leitura por dia, e suas metas.
+
+Usamos isso só para mostrar a sua leitura a você. Não entra nas estatísticas nem nas decisões descritas abaixo, e vale para todos os livros da biblioteca, inclusive documentos pessoais que você tenha importado. Fica guardado enquanto a conta existir ou até você apagar o item no app. Você pode desligar a sincronização em Ajustes › Conta; para apagar o que já foi guardado, exclua a conta ou escreva para o contato abaixo.
+
+## Outros dados que enviamos quando você tem conta
 
 **Conta.** Do Google ou da Apple recebemos um identificador e, se o provedor informar, o seu e-mail, que fica cifrado. Não guardamos o seu nome. Registramos também os aparelhos conectados (plataforma e versão do app).
 
@@ -42,8 +56,8 @@ Usamos esses dados com base no seu aceite, que você pode retirar a qualquer mom
 
 ## Onde ficam e por quanto tempo
 
-- Ficam no servidor do Pinha Book. Nenhuma outra empresa recebe esses dados para uso próprio. Se um dia isso mudar, avisamos e pedimos a sua permissão antes.
-- Guardamos os registros por 12 meses. Depois, ficam só totais que não identificam ninguém.
+- Tudo fica no servidor do Pinha Book. Nenhuma outra empresa recebe esses dados para uso próprio. Se um dia isso mudar, avisamos e pedimos a sua permissão antes.
+- Guardamos os registros de livros, hábitos e uso do app por 12 meses. Depois, ficam só totais que não identificam ninguém.
 
 ## Como você controla
 
@@ -51,9 +65,9 @@ Em Ajustes › Privacidade você pode:
 
 - ligar ou desligar livros, hábitos e uso do app, separadamente;
 - baixar tudo o que o servidor tem sobre você;
-- apagar o que este aparelho já enviou.
+- apagar os dados de livros, hábitos e uso que este aparelho já enviou.
 
-Em Ajustes › Conta você pode excluir a conta, o que apaga os dados dela no servidor. Fica só o registro de que o pedido foi atendido e, se houve compra, o da cobrança, pelo prazo legal.
+Em Ajustes › Conta você pode desligar a sincronização e excluir a conta, o que apaga os dados dela no servidor. Fica só o registro de que o pedido foi atendido e, se houve compra, o da cobrança, pelo prazo legal.
 
 Pela LGPD, você também pode pedir confirmação, correção e informações sobre o uso dos seus dados pelo contato abaixo.
 
@@ -89,27 +103,41 @@ Dúvidas ou pedidos sobre privacidade: escreva para [contato@studioaraucaria.com
 
 # Privacy Policy — Pinha Book
 
-_Last updated: December 21, 2026_
+_Last updated: December 22, 2026_
 
 Pinha Book is a book reader made by Studio Araucaria. This policy explains which data the app uses, what for, where it is kept and how you control it.
 
 ## Summary
 
 - **Without an account, we do not send reading or usage data.** It stays on your device.
+- **With an account and accepted terms, your reading is kept in your account** and shows up on your other devices: progress, words, bookmarks, passages, notes and reading time. The book files are not sent.
 - **With an account and accepted terms, sharing is already on:** the books you read, your reading habits and app usage go to the Pinha Book server.
-- **You can turn it off anytime** in Settings › Privacy, group by group, without losing any feature.
+- **You can turn it off anytime:** sharing in Settings › Privacy, group by group, without losing any feature; and sync in Settings › Account.
 - **When you look up a word,** only that word or phrase goes to the dictionary and translation services listed below.
 - **When you search for a paper book,** only what you typed or the ISBN goes to Open Library, with no data from your account.
 
 ## What stays on your device
 
-- the list of books you imported (file path, title, author, cover and a file fingerprint) and the paper books you added, with their cover photo;
-- the page and position where you stopped;
-- bookmarks, passages, notes and saved words;
-- the text of your PDFs, indexed for search;
-- reading minutes per day and your preferences.
+These always stay only on the device:
 
-## What we send when you have an account
+- the book files, their location and the covers, including the photos you took;
+- the text of your books, indexed for search;
+- your preferences, such as name, theme and language.
+
+Without an account, the list of books, the page where you stopped, bookmarks, passages, notes, saved words, goals and reading minutes per day also stay only there.
+
+## What we keep in your account
+
+With an account and accepted terms, the app keeps on the Pinha Book server what makes your reading continue the same on all your devices:
+
+- the books in your library, digital and paper: title, author, format, size, page count and a file fingerprint, used to recognize the same book on another device;
+- the page where you stopped, bookmarks, passages and notes;
+- saved words, with their translation and the sentence where they appeared;
+- reading sessions and minutes per day, and your goals.
+
+We use this only to show your reading to you. It is not part of the statistics or the decisions described below, and it covers every book in your library, including personal documents you may have imported. It is kept while the account exists or until you delete the item in the app. You can turn sync off in Settings › Account; to erase what is already kept, delete the account or write to the contact below.
+
+## Other data we send when you have an account
 
 **Account.** From Google or Apple we receive an identifier and, if the provider shares it, your email, which is stored encrypted. We do not store your name. We also record connected devices (platform and app version).
 
@@ -131,8 +159,8 @@ We use this data based on your acceptance, which you can withdraw at any time.
 
 ## Where it is kept and for how long
 
-- It is kept on the Pinha Book server. No other company receives this data for its own use. If that ever changes, we will tell you and ask for your permission first.
-- We keep the records for 12 months. After that, only totals that identify no one remain.
+- Everything is kept on the Pinha Book server. No other company receives this data for its own use. If that ever changes, we will tell you and ask for your permission first.
+- We keep the records of books, habits and app usage for 12 months. After that, only totals that identify no one remain.
 
 ## How you control it
 
@@ -140,9 +168,9 @@ In Settings › Privacy you can:
 
 - turn books, habits and app usage on or off separately;
 - download everything the server has about you;
-- delete what this device has already sent.
+- delete the books, habits and usage data this device has already sent.
 
-In Settings › Account you can delete your account, which deletes its data on the server. Only the record that the request was fulfilled remains and, if there was a purchase, the billing record, for as long as the law requires.
+In Settings › Account you can turn sync off and delete your account, which deletes its data on the server. Only the record that the request was fulfilled remains and, if there was a purchase, the billing record, for as long as the law requires.
 
 You can also ask for confirmation, correction and information about the use of your data through the contact below.
 
@@ -178,27 +206,41 @@ Privacy questions or requests: write to [contato@studioaraucaria.com](mailto:con
 
 # Política de privacidad — Pinha Book
 
-_Última actualización: 21 de diciembre de 2026_
+_Última actualización: 22 de diciembre de 2026_
 
 Pinha Book es un lector de libros hecho por Studio Araucaria. Esta política explica qué datos usa la app, para qué, dónde se guardan y cómo controlas cada uno.
 
 ## Resumen
 
 - **Sin cuenta, no enviamos datos de lectura ni de uso.** Se quedan en tu dispositivo.
+- **Con cuenta y términos aceptados, tu lectura se guarda en tu cuenta** y aparece en tus otros dispositivos: avance, palabras, marcadores, fragmentos, notas y tiempo de lectura. Los archivos de los libros no se envían.
 - **Con cuenta y términos aceptados, compartir ya viene activado:** los libros que lees, tus hábitos de lectura y el uso de la app van al servidor de Pinha Book.
-- **Puedes desactivarlo cuando quieras** en Ajustes › Privacidad, por grupo, sin perder ninguna función.
+- **Puedes desactivarlo cuando quieras:** compartir en Ajustes › Privacidad, por grupo, sin perder ninguna función; y la sincronización en Ajustes › Cuenta.
 - **Cuando consultas una palabra,** solo esa palabra o frase va a los servicios de diccionario y traducción indicados abajo.
 - **Cuando buscas un libro en papel,** solo lo que escribiste o el ISBN va a Open Library, sin datos de tu cuenta.
 
 ## Lo que se queda en tu dispositivo
 
-- la lista de libros que importaste (ruta del archivo, título, autor, portada y una huella del archivo) y los libros en papel que agregaste, con la foto de la portada;
-- la página y la posición donde te quedaste;
-- marcadores, fragmentos, notas y palabras guardadas;
-- el texto de los PDF, indexado para la búsqueda;
-- los minutos de lectura por día y tus preferencias.
+Se quedan siempre solo en el dispositivo:
 
-## Lo que enviamos cuando tienes cuenta
+- los archivos de los libros, su ubicación y las portadas, con las fotos que tomaste;
+- el texto de los libros, indexado para la búsqueda;
+- tus preferencias, como nombre, tema e idioma.
+
+Sin cuenta, también se quedan solo allí la lista de libros, la página donde te quedaste, marcadores, fragmentos, notas, palabras guardadas, metas y minutos de lectura por día.
+
+## Lo que guardamos en tu cuenta
+
+Con cuenta y términos aceptados, la app guarda en el servidor de Pinha Book lo que hace que tu lectura siga igual en todos tus dispositivos:
+
+- los libros de tu biblioteca, digitales y en papel: título, autor, formato, tamaño, número de páginas y una huella del archivo, que sirve para reconocer el mismo libro en otro dispositivo;
+- la página donde te quedaste, marcadores, fragmentos y notas;
+- palabras guardadas, con su traducción y la frase en que aparecieron;
+- sesiones y minutos de lectura por día, y tus metas.
+
+Usamos esto solo para mostrarte tu lectura. No entra en las estadísticas ni en las decisiones descritas abajo, y vale para todos los libros de la biblioteca, incluso documentos personales que hayas importado. Se guarda mientras exista la cuenta o hasta que borres el elemento en la app. Puedes desactivar la sincronización en Ajustes › Cuenta; para borrar lo ya guardado, elimina la cuenta o escribe al contacto de abajo.
+
+## Otros datos que enviamos cuando tienes cuenta
 
 **Cuenta.** De Google o Apple recibimos un identificador y, si el proveedor lo informa, tu correo, que se guarda cifrado. No guardamos tu nombre. También registramos los dispositivos conectados (plataforma y versión de la app).
 
@@ -220,8 +262,8 @@ Usamos estos datos con base en tu aceptación, que puedes retirar en cualquier m
 
 ## Dónde se guardan y por cuánto tiempo
 
-- Se guardan en el servidor de Pinha Book. Ninguna otra empresa recibe estos datos para su propio uso. Si algún día eso cambia, te avisaremos y pediremos tu permiso antes.
-- Guardamos los registros durante 12 meses. Después quedan solo totales que no identifican a nadie.
+- Todo se guarda en el servidor de Pinha Book. Ninguna otra empresa recibe estos datos para su propio uso. Si algún día eso cambia, te avisaremos y pediremos tu permiso antes.
+- Guardamos los registros de libros, hábitos y uso de la app durante 12 meses. Después quedan solo totales que no identifican a nadie.
 
 ## Cómo los controlas
 
@@ -229,9 +271,9 @@ En Ajustes › Privacidad puedes:
 
 - activar o desactivar libros, hábitos y uso de la app por separado;
 - descargar todo lo que el servidor tiene sobre ti;
-- borrar lo que este dispositivo ya envió.
+- borrar los datos de libros, hábitos y uso que este dispositivo ya envió.
 
-En Ajustes › Cuenta puedes eliminar la cuenta, lo que borra sus datos en el servidor. Queda solo el registro de que la solicitud se atendió y, si hubo una compra, el del cobro, por el plazo legal.
+En Ajustes › Cuenta puedes desactivar la sincronización y eliminar la cuenta, lo que borra sus datos en el servidor. Queda solo el registro de que la solicitud se atendió y, si hubo una compra, el del cobro, por el plazo legal.
 
 También puedes pedir confirmación, corrección e información sobre el uso de tus datos por el contacto de abajo.
 

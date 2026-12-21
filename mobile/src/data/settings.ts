@@ -1,5 +1,7 @@
 import { Storage } from 'expo-sqlite/kv-store'
 import { useSyncExternalStore } from 'react'
+import { syncDb } from './syncDb'
+import { markChanged } from './syncEngine'
 import type { SharingGroup } from './telemetryEvents'
 
 // Ajustes simples do aparelho (chave/valor no SQLite local).
@@ -49,10 +51,29 @@ export const settings = {
   setName: (v: string) => set('name', v.trim().slice(0, 60)),
   /** Meta diária em minutos: 5–600, padrão 30. */
   dailyGoalMinutes: (): number => clampInt(get('daily_goal'), 5, 600, 30),
-  setDailyGoalMinutes: (v: number) => set('daily_goal', String(clampInt(String(v), 5, 600, 30))),
+  setDailyGoalMinutes: (v: number) => {
+    applySyncedGoal('daily_goal', v)
+    markChanged(syncDb, 'setting', 'daily_goal')
+  },
   /** Meta de livros no ano: 1–365, padrão 12. */
   yearlyGoalBooks: (): number => clampInt(get('yearly_goal'), 1, 365, 12),
-  setYearlyGoalBooks: (v: number) => set('yearly_goal', String(clampInt(String(v), 1, 365, 12))),
+  setYearlyGoalBooks: (v: number) => {
+    applySyncedGoal('yearly_goal', v)
+    markChanged(syncDb, 'setting', 'yearly_goal')
+  },
+  /** Dados de leitura iguais em todos os aparelhos da conta (Ajustes › Conta). */
+  syncReading: () => get('sync_reading') !== '0',
+  setSyncReading: (on: boolean) => set('sync_reading', on ? '1' : '0'),
+}
+
+/** As metas acompanham a conta (sync.ts); os outros ajustes são de cada aparelho. */
+export type GoalKey = 'daily_goal' | 'yearly_goal'
+export const isGoal = (key: string): key is GoalKey => key === 'daily_goal' || key === 'yearly_goal'
+export const savedGoals = (): GoalKey[] => (['daily_goal', 'yearly_goal'] as const).filter(key => get(key) !== null)
+
+/** Meta que chegou de outro aparelho: grava sem mandar de volta. */
+export function applySyncedGoal(key: GoalKey, value: number): void {
+  set(key, String(key === 'daily_goal' ? clampInt(String(value), 5, 600, 30) : clampInt(String(value), 1, 365, 12)))
 }
 
 export type TranslateSetting = 'auto' | 'pt-BR' | 'es' | 'none'

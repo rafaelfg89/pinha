@@ -5,7 +5,7 @@
 // Google e Apple precisa das credenciais dos provedores e continua sendo conferência manual.
 import { _electron as electron } from 'playwright-core'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -31,6 +31,9 @@ const server = {
   refresh: null,
   account: null,
   down: false,
+  /** O que outro aparelho mandou, para a próxima busca da sincronização. */
+  incoming: [],
+  rev: 0,
   /** Recusa o próximo lote de eventos como malformado (422, como a API). */
   refuseBatch: false,
   /** A próxima entrada cria a conta? */
@@ -69,6 +72,11 @@ const api = createServer(async (req, res) => {
     server.account = null
     return send(200, { data: { deleted: true, appleRevoked: false } })
   }
+  if (route === 'POST /v1/sync/push') return send(200, { data: { rev: server.rev, applied: [], remapped: [], stale: [], rejected: [] } })
+  if (route === 'GET /v1/sync/pull') {
+    const changes = server.incoming.splice(0).map((c) => ({ rev: ++server.rev, updatedAt: Date.now(), deletedAt: null, ...c }))
+    return send(200, { data: { changes, rev: server.rev, hasMore: false } })
+  }
   if (route === 'POST /v1/events') {
     if (server.refuseBatch) {
       server.refuseBatch = false
@@ -85,6 +93,24 @@ const api = createServer(async (req, res) => {
 })
 await new Promise((r) => api.listen(0, '127.0.0.1', r))
 const called = (route) => server.calls.filter((c) => c.route === route)
+
+/** Um PDF simples, com texto em cada página. */
+function pdfWithPages(count) {
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Count ${count} /Kids [${Array.from({ length: count }, (_, i) => `${4 + i * 2} 0 R`).join(' ')}] >>`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+  for (let i = 1; i <= count; i++) {
+    const text = `BT /F1 24 Tf 72 700 Td (Page ${i}) Tj ET`
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${3 + i * 2} 0 R >>`, `<< /Length ${text.length} >>\nstream\n${text}\nendstream`)
+  }
+  let out = '%PDF-1.4\n'
+  const offsets = objects.map((body, i) => {
+    const at = out.length
+    out += `${i + 1} 0 obj\n${body}\nendobj\n`
+    return at
+  })
+  const xref = out.length
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`
+  return out + `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+}
 
 // ---------- App ----------
 let app, win
@@ -225,7 +251,7 @@ const profile = server.events.find((e) => e.name === 'reading_profile_updated')
 check('envia média e quantidade de livros', profile?.props.books_total === 1 && 'avg_minutes_active_day' in profile.props, JSON.stringify(profile?.props))
 const consent = called('POST /v1/me/analytics-consent').at(-1)
 check('o aceite fica registrado na conta', consent?.body.granted === true)
-check('o aceite dos termos chega ao servidor, com a versão', called('POST /v1/me/terms').length === 1 && server.account.termsVersion === '2026-12-21')
+check('o aceite dos termos chega ao servidor, com a versão', called('POST /v1/me/terms').length === 1 && server.account.termsVersion === '2026-12-22')
 const batch = called('POST /v1/events').at(-1)
 check('lote no formato da API', batch.body.platform === 'windows' && /^[0-9a-f-]{36}$/.test(batch.body.anonId) && !!batch.token)
 check('só eventos da lista fechada', server.events.every((e) => ['book_reading_updated', 'reading_profile_updated', 'app_opened', 'screen_viewed', 'login_completed', 'signup_completed'].includes(e.name)), [...new Set(server.events.map((e) => e.name))].join(', '))
@@ -256,6 +282,51 @@ await win.evaluate(() => window.folio.settings.set({ shareUsage: true, shareHabi
 await win.evaluate(() => window.folio.settings.set({ shareHabits: true }))
 check('lote malformado sai da fila em vez de travar os próximos', await until(() => !server.refuseBatch && queue().length === 0))
 
+// ---------- Leitura em todos os aparelhos ----------
+const pushed = () => called('POST /v1/sync/push').flatMap((c) => c.body.changes)
+check('a nota vai para a conta, para os outros aparelhos', await until(() => pushed().some((c) => c.collection === 'paper_note' && c.data.text === 'nota que não pode sair daqui')))
+check('envio no formato da API', called('POST /v1/sync/push').every((c) => c.token && c.body.platform === 'windows' && c.body.deviceId))
+await win.click('.app-sidebar .nav-item:has-text("Biblioteca")')
+server.incoming.push({ collection: 'paper_book', id: randomUUID(), data: { title: 'Lido no celular', author: 'Autora', pageCount: 200, currentPage: 40, status: 'reading', coverColor: 'ember', addedAt: Date.now() } })
+await win.evaluate(() => window.folio.settings.set({ syncReading: false }))
+await win.evaluate(() => window.folio.settings.set({ syncReading: true })) // religar busca na hora
+await win.waitForSelector('text=Lido no celular', { timeout: 8000 }).catch(() => {})
+check('o livro que veio do celular aparece sem reabrir o app', await win.isVisible('text=Lido no celular'))
+await shot('library-synced')
+// O livro ficou aberto aqui e a leitura seguiu no celular: o leitor oferece ir para a página nova.
+const pdfPath = join(userData, 'Iracema.pdf')
+writeFileSync(pdfPath, pdfWithPages(12))
+const [pdfDoc] = await win.evaluate((p) => window.folio.library.importFiles([p]), pdfPath)
+await until(() => pushed().some((c) => c.collection === 'book' && c.data.title === 'Iracema'), 20_000) // um ciclo do relógio
+const sentPdf = pushed().find((c) => c.collection === 'book' && c.data.title === 'Iracema')
+check('o livro vai com o MD5 do arquivo', sentPdf?.data.md5 === createHash('md5').update(readFileSync(pdfPath)).digest('hex'))
+await win.reload()
+await win.click('.app-sidebar .nav-item:has-text("Biblioteca")')
+await win.click('button[title="Iracema"]')
+await win.waitForSelector('.pdfViewer .page')
+await win.waitForTimeout(800)
+server.incoming.push({ collection: 'position', id: pdfDoc.id, data: { bookId: pdfDoc.id, page: 9, locator: '9', progress: 0.72, platform: 'android' } })
+await win.evaluate(() => window.folio.settings.set({ syncReading: false }))
+await win.evaluate(() => window.folio.settings.set({ syncReading: true }))
+await win.waitForSelector('.toast:has-text("Você parou na pág. 9")', { timeout: 8000 }).catch(() => {})
+check('o leitor aberto avisa da página nova', await win.isVisible('.toast:has-text("Você parou na pág. 9 em outro aparelho")'))
+await shot('reader-elsewhere')
+await win.click('.toast .action:has-text("Ir para lá")')
+check('e vai para ela', await until(async () => (await win.evaluate((id) => window.folio.library.get(id), pdfDoc.id)).position?.page === 9))
+await win.evaluate((id) => window.folio.library.remove(id), pdfDoc.id)
+await win.keyboard.press('Escape')
+await win.reload()
+await win.waitForSelector('.app-sidebar')
+await openSettings('Conta')
+await shot('settings-account')
+await win.click('.switch >> nth=0')
+check('dá para desligar em Ajustes › Conta', await until(async () => (await win.evaluate(() => window.folio.settings.get())).syncReading === false))
+const syncs = called('POST /v1/sync/push').length
+await win.evaluate((id) => window.folio.paper.update(id, { rating: 4 }), book.id)
+await new Promise((r) => setTimeout(r, 17_000)) // mais que um ciclo do relógio
+check('desligada, nada é enviado', called('POST /v1/sync/push').length === syncs)
+await win.click('.switch >> nth=0')
+
 // ---------- Desligar ----------
 await win.click('.settings-nav button:has-text("Privacidade")')
 await shot('settings-privacy')
@@ -266,7 +337,7 @@ await win.evaluate((id) => window.folio.paper.update(id, { title: 'Título mudad
 await win.click('.switch >> nth=1')
 await win.click('.switch >> nth=1') // desliga e liga hábitos: força um retrato novo
 await until(() => server.events.filter((e) => e.name === 'reading_profile_updated').length >= 2)
-check('notas nunca são enviadas', !JSON.stringify(server.calls).includes('nota que não pode'))
+check('notas nunca entram nos dados compartilhados', !JSON.stringify([...server.events, ...called('POST /v1/events')]).includes('nota que não pode'))
 check('livros desligado: nenhum livro novo é enviado', server.events.filter((e) => e.name === 'book_reading_updated').length === before)
 await win.click('.switch >> nth=1')
 await win.click('.switch >> nth=2')

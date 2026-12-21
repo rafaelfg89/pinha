@@ -8,6 +8,7 @@ import * as paper from './services/paper'
 import * as session from './services/session'
 import * as account from './services/account'
 import * as telemetry from './services/telemetry'
+import * as sync from './services/sync'
 import * as lookup from './services/bookLookup'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
@@ -167,6 +168,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
     const next = settings.setSettings(patch ?? {})
     if (patch?.theme) onTheme()
     telemetry.sharingChanged(before, next)
+    sync.settingsChanged(before, next)
     return next
   })
   handle('settings:openDataFolder', () => shell.openPath(app.getPath('userData')))
@@ -226,12 +228,16 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
   handle('session:discard', () => session.discardSession())
 
   // Conta e dados compartilhados
+  const termsAccepted = (): void => {
+    telemetry.onTermsAccepted()
+    void sync.syncNow()
+  }
   let entered: { method: SignInProvider; newAccount: boolean } | null = null
   const trackEntry = (): void => {
     if (!entered || !account.accountState().termsAccepted) return
     telemetry.track(entered.newAccount ? 'signup_completed' : 'login_completed', { method: entered.method })
     entered = null
-    telemetry.onTermsAccepted()
+    termsAccepted()
   }
   handle('account:get', () => account.accountState())
   handle('account:signIn', async (provider) => {
@@ -251,7 +257,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
     const state = account.acceptTerms()
     // Aceite pedido de novo (termos novos) sem uma entrada nesta abertura do app.
     if (entered) trackEntry()
-    else telemetry.onTermsAccepted()
+    else termsAccepted()
     return state
   })
   handle('account:declineTerms', () => account.declineTerms())

@@ -6,8 +6,8 @@ Zod · jose. As mesmas ferramentas e convenções da API do Bardofolk.
 O app é **offline-first e continua completo sem conta**. Esta API existe para
 três coisas, e nenhuma delas é necessária para ler:
 
-1. **Pinha Nuvem (pago):** guardar os livros e os dados de leitura e
-   sincronizar Windows, Android, iOS e web.
+1. **Sincronização (grátis) e Pinha Nuvem (pago):** os dados de leitura iguais
+   em todos os aparelhos da conta e, na assinatura, os arquivos dos livros.
 2. **Assinatura pelas lojas:** validar no servidor os recibos da App Store, do
    Google Play e da Microsoft Store.
 3. **Analytics próprio:** eventos de uma lista fechada, só com consentimento,
@@ -31,7 +31,8 @@ npm run dev              # http://localhost:3340
 
 ```powershell
 npm run typecheck
-npm test                 # 85 testes contra o Postgres real, em série
+npm test                 # testes contra o Postgres real, em série
+npm run test:sync-apps   # os apps do Windows e do celular sincronizando por esta API
 npm run smoke            # 35 passos por HTTP de verdade (ver "Testes")
 ```
 
@@ -123,7 +124,7 @@ feita aqui, para o instalador não carregar segredo nenhum.
 | `GET /v1/me` | conta, `cloud` (`mode: full | read_only | none`), `termsVersion` (ou null) e `usage` (bytes, livros, cota) |
 | `GET /v1/me/export` | JSON com tudo que o servidor tem sobre a pessoa (LGPD) |
 | `DELETE /v1/me` | corpo `{ "confirm": "DELETE_MY_ACCOUNT" }`. Exclui e revoga a Apple |
-| `POST /v1/me/terms` | `{ version: "2026-12-21" }` — aceite dos termos (`TERMS_VERSION` do app). Repetir não muda a data do primeiro aceite |
+| `POST /v1/me/terms` | `{ version: "2026-12-22" }` — aceite dos termos (`TERMS_VERSION` do app). Repetir não muda a data do primeiro aceite |
 | `POST /v1/me/analytics-consent` | `{ granted }` — sem isto o servidor recusa livros e hábitos, e não emite `sync_completed` |
 
 **Primeira entrada.** Toda resposta de login traz `account.termsVersion`. Se
@@ -159,8 +160,17 @@ Coleções e campos (`updatedAt`/`deletedAt` em milissegundos):
 | `word_occurrence` | `wordId, bookId?, page?, sentence?` | — | união |
 | `reading_day` | `day (AAAA-MM-DD), bookId, seconds, pages` | aparelho + dia + livro | um por aparelho, só cresce; o app soma |
 | `setting` | `key, value` | chave | último vence |
+| `paper_book` | `title, author?, pageCount?, currentPage?, status, coverColor, genre?, isbn?, rating?, addedAt, startedAt?, finishedAt?` | — | último vence |
+| `paper_note` | `bookId, page?, text, createdAt` | — | último vence |
+| `reading_session` | `bookId, mode, startedAt, endedAt, readSeconds, restSeconds, blocksDone, startPage?, endPage?` | — | união |
 
-`push` exige assinatura viva; `pull` vale também na janela só leitura.
+`bookmark`, `highlight`, `word` e `word_occurrence` aceitam ainda `createdAt`.
+
+**Sincronizar é da conta gratuita.** Basta ter aceitado os termos a partir de
+2026-12-22, que explicam esta guarda; antes disso a resposta é
+`403 TERMS_REQUIRED`. O que a assinatura libera são os arquivos (abaixo), e o fim
+dela apaga só os arquivos. Cada conta guarda até 50 mil registros; o que passar
+volta em `rejected` com `TOO_MANY_RECORDS`.
 
 ### Livros na nuvem
 

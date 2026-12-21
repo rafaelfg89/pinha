@@ -276,9 +276,9 @@ export function listSessions(bookId: string, limit = 20): ReadingSession[] {
     }))
 }
 
-/** Segundos lidos hoje, somando papel e digital. */
+/** Segundos lidos hoje, somando papel, digital e outros aparelhos. */
 export function readSecondsToday(): number {
-  return getDb().getFirstSync<{ s: number }>('SELECT COALESCE(SUM(seconds), 0) AS s FROM reading_days WHERE day = ?', localDay())?.s ?? 0
+  return getDb().getFirstSync<{ s: number }>('SELECT COALESCE(SUM(seconds), 0) AS s FROM all_reading_days WHERE day = ?', localDay())?.s ?? 0
 }
 
 /** Páginas por hora no papel, pelas sessões com página inicial e final. */
@@ -304,6 +304,8 @@ export interface FinishedBook {
   coverColor: CoverColor | null
   coverUri: string | null
   pages: number | null
+  /** Falso quando o livro digital só existe em outro aparelho da pessoa. */
+  onDevice: boolean
 }
 
 export function listFinished(year: number): FinishedBook[] {
@@ -316,16 +318,16 @@ export function listFinished(year: number): FinishedBook[] {
       start,
       end,
     )
-    .map<FinishedBook>(r => ({ id: r.id, kind: 'paper', title: r.title, author: r.author, finishedAt: r.finished_at, rating: r.rating, coverColor: r.cover_color, coverUri: resolveCover(r.cover_uri), pages: r.page_count }))
+    .map<FinishedBook>(r => ({ id: r.id, kind: 'paper', title: r.title, author: r.author, finishedAt: r.finished_at, rating: r.rating, coverColor: r.cover_color, coverUri: resolveCover(r.cover_uri), pages: r.page_count, onDevice: true }))
   // Digitais: chegaram à última página dentro do ano (mesma regra das estatísticas).
   const digital = db
-    .getAllSync<{ id: string; title: string; author: string | null; updated_at: number; page_count: number | null }>(
-      `SELECT b.id, b.title, b.author, p.updated_at, b.page_count FROM positions p JOIN books b ON b.id = p.book_id
+    .getAllSync<{ id: string; title: string; author: string | null; updated_at: number; page_count: number | null; file_uri: string }>(
+      `SELECT b.id, b.title, b.author, p.updated_at, b.page_count, b.file_uri FROM positions p JOIN books b ON b.id = p.book_id
        WHERE p.progress >= 0.995 AND b.deleted_at IS NULL AND p.updated_at >= ? AND p.updated_at < ?`,
       start,
       end,
     )
-    .map<FinishedBook>(r => ({ id: r.id, kind: 'digital', title: r.title, author: r.author, finishedAt: r.updated_at, rating: null, coverColor: null, coverUri: null, pages: r.page_count }))
+    .map<FinishedBook>(r => ({ id: r.id, kind: 'digital', title: r.title, author: r.author, finishedAt: r.updated_at, rating: null, coverColor: null, coverUri: null, pages: r.page_count, onDevice: !!r.file_uri }))
   return [...paper, ...digital].sort((a, b) => b.finishedAt - a.finishedAt)
 }
 
@@ -333,7 +335,7 @@ export function listFinished(year: number): FinishedBook[] {
 export function finishedYearSeconds(ids: string[]): number {
   if (!ids.length) return 0
   const q = ids.map(() => '?').join(',')
-  return getDb().getFirstSync<{ s: number }>(`SELECT COALESCE(SUM(seconds), 0) AS s FROM reading_days WHERE book_id IN (${q})`, ...ids)?.s ?? 0
+  return getDb().getFirstSync<{ s: number }>(`SELECT COALESCE(SUM(seconds), 0) AS s FROM all_reading_days WHERE book_id IN (${q})`, ...ids)?.s ?? 0
 }
 
 // ---------- Notas ----------
