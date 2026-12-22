@@ -27,7 +27,7 @@
 import { desc, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { Database } from '../db/client.ts'
-import { analyticsConsent, analyticsRejection, dailyMetrics, events, identities } from '../db/schema.ts'
+import { account, analyticsConsent, analyticsRejection, dailyMetrics, events, identities } from '../db/schema.ts'
 import { EVENT_SCHEMA_VERSION, EVENTS, type PropSpec } from './events.ts'
 
 /** Versão do aviso de privacidade em vigor. Muda junto com o texto do PRIVACIDADE.md. */
@@ -195,8 +195,23 @@ export async function ingest(
 
 // ------------------------------------------------------------ consentimento
 
+/**
+ * Grava a escolha só quando ela muda (valor ou aviso). Repetir a mesma resposta
+ * não é um consentimento novo, e cada chamada virava uma linha sem teto.
+ */
 export async function recordConsent(db: Database, accountId: string, granted: boolean) {
-  await db.insert(analyticsConsent).values({ accountId, granted, noticeVersion: NOTICE_VERSION })
+  await db.transaction(async (tx) => {
+    // Trava a conta: duas chamadas iguais ao mesmo tempo não gravam duas linhas.
+    await tx.select({ id: account.id }).from(account).where(eq(account.id, accountId)).for('no key update')
+    const [last] = await tx
+      .select({ granted: analyticsConsent.granted, noticeVersion: analyticsConsent.noticeVersion })
+      .from(analyticsConsent)
+      .where(eq(analyticsConsent.accountId, accountId))
+      .orderBy(desc(analyticsConsent.createdAt), desc(analyticsConsent.id))
+      .limit(1)
+    if (last && last.granted === granted && last.noticeVersion === NOTICE_VERSION) return
+    await tx.insert(analyticsConsent).values({ accountId, granted, noticeVersion: NOTICE_VERSION })
+  })
 }
 
 export async function hasConsent(db: Database, accountId: string): Promise<boolean> {

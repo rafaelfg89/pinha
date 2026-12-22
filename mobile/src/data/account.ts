@@ -166,6 +166,25 @@ export function initAccount(): void {
   else clearLocal()
 }
 
+/**
+ * Para as tarefas em segundo plano: recupera a sessão do cofre sem nunca sair da conta. O token de
+ * renovação é de uso único e o cofre só abre com o aparelho desbloqueado (no iPhone): se não dá
+ * para ler e gravar de novo agora, o token novo se perderia. Então não faz nada e devolve false.
+ */
+export function resumeSessionQuietly(): boolean {
+  if (!state.account || !state.termsAccepted) return false
+  if (refreshToken) return true
+  try {
+    const stored = SecureStore.getItem(REFRESH_KEY)
+    if (!stored) return false
+    SecureStore.setItem(REFRESH_KEY, stored, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY })
+    refreshToken = stored
+    return true
+  } catch {
+    return false
+  }
+}
+
 let lastRefresh = 0
 
 /**

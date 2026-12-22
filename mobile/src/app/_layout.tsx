@@ -16,6 +16,7 @@ import { DialogProvider } from '@/components/Dialog'
 import { ToastProvider } from '@/components/Toast'
 import { initAccount, useAccount } from '@/data/account'
 import { initCloud } from '@/data/cloud'
+import { initCloudBackground } from '@/data/cloudBackground'
 import { purgeRemoved } from '@/data/library'
 import { initSync } from '@/data/sync'
 import { initTelemetry, track } from '@/data/telemetry'
@@ -84,7 +85,7 @@ export default function RootLayout() {
   const needsTerms = !!account && !termsAccepted
   useEffect(() => {
     initAccount()
-    const stops = [initTelemetry(), initSync(), initCloud()]
+    const stops = [initTelemetry(), initSync(), initCloud(), initCloudBackground()]
     return () => stops.forEach(stop => stop())
   }, [])
   useScreenViews()

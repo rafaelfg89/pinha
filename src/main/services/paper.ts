@@ -1,6 +1,6 @@
 import { app } from 'electron'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { getDb, localDay, tx, uuidv7 } from '../db'
 import { GENRES, parseIsbn, type Genre } from '@shared/bookLookup'
 import {
@@ -46,8 +46,11 @@ const coverDir = (): string => join(app.getPath('userData'), 'paper-covers')
 const coverCache = new Map<string, string>()
 const MAX_COVER_BYTES = 4 * 1024 * 1024
 
+/** O nome guardado é só um arquivo dentro da pasta de capas, nunca um caminho. */
+const coverName = (file: string | null): file is string => !!file && basename(file) === file && file !== '..'
+
 function readCover(file: string | null): string | null {
-  if (!file) return null
+  if (!coverName(file)) return null
   const hit = coverCache.get(file)
   if (hit) return hit
   const path = join(coverDir(), file)
@@ -57,20 +60,21 @@ function readCover(file: string | null): string | null {
   return url
 }
 
-function writeCover(bookId: string, dataUrl: string): string {
+function writeCover(dataUrl: string): string {
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl)
   if (!m) throw new Error('invalid_cover_image')
   const bytes = Buffer.from(m[2], 'base64')
   if (!bytes.length || bytes.length > MAX_COVER_BYTES) throw new Error('invalid_cover_image')
   mkdirSync(coverDir(), { recursive: true })
-  // O nome muda a cada troca, então nenhuma tela mostra a foto antiga do cache.
-  const file = `${bookId}-${Date.now()}.jpg`
+  // O nome muda a cada troca, então nenhuma tela mostra a foto antiga do cache. Não usa o id do livro:
+  // ele pode ter vindo de outro aparelho pela sincronização.
+  const file = `${uuidv7()}.jpg`
   writeFileSync(join(coverDir(), file), bytes)
   return file
 }
 
 function deleteCover(file: string | null): void {
-  if (!file) return
+  if (!coverName(file)) return
   coverCache.delete(file)
   try {
     rmSync(join(coverDir(), file), { force: true })
@@ -138,7 +142,7 @@ export function addPaperBook(b: NewPaperBook): PaperBook {
   const now = Date.now()
   const pages = cleanPages(b.pageCount)
   const status = cleanStatus(b.status)
-  const coverFile = b.coverImage ? writeCover(id, b.coverImage) : null
+  const coverFile = b.coverImage ? writeCover(b.coverImage) : null
   getDb()
     .prepare(
       `INSERT INTO paper_books (id, title, author, page_count, current_page, status, cover_color, cover_file,
@@ -170,7 +174,7 @@ export function updatePaperBook(id: string, patch: PaperBookPatch): PaperBook | 
   if (!b || !row) return null
   let coverFile = row.cover_file
   if (patch.coverImage !== undefined) {
-    const next = patch.coverImage ? writeCover(id, patch.coverImage) : null
+    const next = patch.coverImage ? writeCover(patch.coverImage) : null
     deleteCover(coverFile)
     coverFile = next
   }

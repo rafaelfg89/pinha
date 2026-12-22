@@ -35,7 +35,25 @@ export async function requireAccount(req: FastifyRequest): Promise<void> {
       userMessage: 'Entre com Google ou Apple para usar a nuvem.',
     })
   }
+  req.account = await checkAccount(token)
+}
 
+/**
+ * Para as rotas em que a sessão é opcional (`/v1/events`): a mesma conferência
+ * do guarda, mas sem recusar. Token inválido, conta excluída ou "sair de todos"
+ * devolvem `null`, e o pedido segue como anônimo.
+ */
+export async function optionalAccount(req: FastifyRequest): Promise<AuthedAccount | null> {
+  const token = bearer(req)
+  if (!token) return null
+  try {
+    return await checkAccount(token)
+  } catch {
+    return null
+  }
+}
+
+async function checkAccount(token: string): Promise<AuthedAccount> {
   const claims = await verifyAccessToken(token)
 
   const [row] = await db
@@ -50,7 +68,7 @@ export async function requireAccount(req: FastifyRequest): Promise<void> {
     throw errors.unauthenticated('ACCESS_TOKEN_REVOKED', 'Sessão encerrada em todos os aparelhos')
   }
 
-  req.account = { id: row.id, sessionId: claims.sid }
+  return { id: row.id, sessionId: claims.sid }
 }
 
 /** Para as rotas: devolve a conta já conferida pelo `preHandler`. */

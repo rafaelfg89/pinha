@@ -1,7 +1,7 @@
 {
   "name": "pinha-book-mobile",
   "version": "0.1.0",
-  "main": "expo-router/entry",
+  "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/atkinson-hyperlegible": "^0.4.1",
     "@expo-google-fonts/fraunces": "^0.4.3",
@@ -12,6 +12,7 @@
     "expo": "~58.1.4",
     "expo-asset": "~58.0.21",
     "expo-audio": "~58.0.12",
+    "expo-background-task": "~58.0.15",
     "expo-blur": "~58.0.7",
     "expo-camera": "~58.0.15",
     "expo-clipboard": "~58.0.4",
@@ -34,6 +35,7 @@
     "expo-sqlite": "~58.0.19",
     "expo-status-bar": "~58.0.6",
     "expo-symbols": "~58.0.5",
+    "expo-task-manager": "~58.0.16",
     "expo-widgets": "~58.0.34",
     "lucide-react-native": "^1.94.0",
     "react": "19.3.0",

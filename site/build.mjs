@@ -244,5 +244,22 @@ if (ACCOUNT_OPEN) {
 }
 const urls = LOCALES.flatMap(l => PAGES.map(p => `<url><loc>${SITE_URL}${path(l, p)}</loc></url>`)).join('')
 writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>\n`)
+// Cabeçalhos de segurança das páginas públicas, para o LiteSpeed da Hostinger. As
+// páginas não têm script, formulário nem nada de fora: só arquivos daqui. A área
+// da conta traz o próprio `.htaccess` (account/vite.config.ts), que vale em /conta/.
+const CSP = ["default-src 'none'", "img-src 'self'", "style-src 'self'", "font-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"].join('; ')
+writeFileSync(
+  join(dist, '.htaccess'),
+  `# Gerado por site/build.mjs. Não edite aqui.
+<IfModule mod_headers.c>
+  Header always set Content-Security-Policy "${CSP}"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+${SITE_URL.startsWith('https://') ? '  Header always set Strict-Transport-Security "max-age=31536000"\n' : ''}</IfModule>
+`,
+)
 writeFileSync(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`)
 console.log(`${LOCALES.length * PAGES.length} páginas em site/dist, para ${SITE_URL}`)

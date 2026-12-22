@@ -24,6 +24,7 @@ import {
   reconcileBilling,
   refund,
   sendRenewalNotices,
+  startCardChange,
   startCheckout,
   startPix,
   syncByReference,
@@ -313,6 +314,155 @@ describe('cancelar e devolver', () => {
   })
 })
 
+describe('trocar o cartão', () => {
+  /** Abre a página do cartão novo e devolve a contratação nova. */
+  async function cardChange(accountId: string) {
+    const { subscriptionId, url } = await startCardChange(db, accountId)
+    if (!subs.includes(subscriptionId)) subs.push(subscriptionId)
+    const [row] = await db.select().from(webSubscription).where(eq(webSubscription.id, subscriptionId))
+    return { id: subscriptionId, url, checkoutRef: row!.checkoutRef! }
+  }
+
+  it('o cartão novo só cobra quando o período pago acabar; a recorrência antiga para', async () => {
+    const { accountId, providerRef } = await subscribed()
+    const before = await billingSummary(db, accountId)
+    mails.length = 0
+
+    const change = await cardChange(accountId)
+    // Clicar de novo devolve a mesma página: uma recorrência nova por vez.
+    assert.deepEqual(await cardChange(accountId), change)
+    assert.equal(asaas.checkouts.size, 2)
+    assert.match(change.url, /^https:\/\/www\.asaas\.com\//)
+    assert.match(asaas.checkouts.get(change.checkoutRef)!.successUrl, /purpose=card/)
+
+    // Página aberta e não paga: nada muda.
+    assert.equal(await checkoutStatus(db, accountId, change.id), 'waiting')
+    assert.equal(asaas.subscriptions.get(providerRef)!.deleted, false)
+    assert.equal((await billingSummary(db, accountId)).subscription!.cardLastDigits, '4821')
+
+    const charge = asaas.pay(change.checkoutRef, { card: '1111' })
+    assert.equal(charge.status, 'PENDING')
+    assert.equal(charge.dueDate, localDay(new Date(before.subscription!.paidUntil)))
+    assert.equal(await checkoutStatus(db, accountId, change.id), 'paid')
+
+    assert.equal(asaas.subscriptions.get(providerRef)!.deleted, true)
+    const after = await billingSummary(db, accountId)
+    assert.equal(after.state, 'active')
+    assert.equal(after.subscription!.renews, true)
+    assert.equal(after.subscription!.cardLastDigits, '1111')
+    assert.equal(after.subscription!.paidUntil, before.subscription!.paidUntil)
+    assert.equal(after.subscription!.startedAt, before.subscription!.startedAt)
+    assert.ok(after.subscription!.refundableUntil, 'trocar o cartão não tira o direito de desistir')
+    assert.equal(after.payments.length, 1)
+    assert.equal((await cloudAccess(db, accountId)).mode, 'full')
+
+    // Conferir de novo não repete nada.
+    await syncSubscription(db, change.id)
+    await syncByReference(db, { checkout: change.checkoutRef })
+    assert.deepEqual(mails.map((m) => m.subject), ['Cartão trocado'])
+    await assert.rejects(startCheckout(db, accountId, { productId: YEARLY }), code('ALREADY_SUBSCRIBED'))
+  })
+
+  it('renovação recusada: o cartão novo paga agora, emenda no período, e a cobrança antiga sai do ar', async () => {
+    const late = await subscribed(MONTHLY, 'card', daysAgo(33))
+    const overdue = asaas.renew(late.providerRef, daysAgo(2), 'OVERDUE')
+    await syncByReference(db, { subscription: late.providerRef })
+    const before = await billingSummary(db, late.accountId)
+    assert.equal(before.state, 'past_due')
+
+    const change = await cardChange(late.accountId)
+    const charge = asaas.pay(change.checkoutRef, { card: '2222' })
+    assert.equal(charge.status, 'CONFIRMED')
+    await syncByReference(db, { checkout: change.checkoutRef })
+
+    assert.equal(asaas.payments.get(overdue.id)!.deleted, true)
+    assert.equal(asaas.subscriptions.get(late.providerRef)!.deleted, true)
+    const after = await billingSummary(db, late.accountId)
+    assert.equal(after.state, 'active')
+    assert.equal(after.subscription!.payUrl, null)
+    assert.equal(after.subscription!.paidUntil.slice(0, 10), addPeriod(new Date(before.subscription!.paidUntil), 'monthly').toISOString().slice(0, 10))
+  })
+
+  it('a renovação antiga paga no meio da troca volta, e o período não conta duas vezes', async () => {
+    const late = await subscribed(MONTHLY, 'card', daysAgo(33))
+    const overdue = asaas.renew(late.providerRef, daysAgo(2), 'OVERDUE')
+    await syncByReference(db, { subscription: late.providerRef })
+    const before = await billingSummary(db, late.accountId)
+
+    const change = await cardChange(late.accountId)
+    // Pagou a fatura antiga em outra aba, e o cartão novo também, antes de qualquer aviso.
+    Object.assign(asaas.payments.get(overdue.id)!, { status: 'RECEIVED', confirmedDate: daysAgo(0) })
+    asaas.pay(change.checkoutRef)
+    await syncByReference(db, { checkout: change.checkoutRef })
+
+    assert.equal(asaas.payments.get(overdue.id)!.status, 'REFUNDED')
+    const after = await billingSummary(db, late.accountId)
+    assert.equal(after.subscription!.paidUntil.slice(0, 10), addPeriod(new Date(before.subscription!.paidUntil), 'monthly').toISOString().slice(0, 10))
+  })
+
+  it('só uma troca vale; a que chega depois é desfeita e não cobra', async () => {
+    const { accountId, providerRef } = await subscribed()
+    const first = await cardChange(accountId)
+    // A primeira página venceu sem aviso; a pessoa abriu outra e pagou as duas.
+    await db.update(webSubscription).set({ createdAt: new Date(Date.now() - 70 * 60_000) }).where(eq(webSubscription.id, first.id))
+    const second = await cardChange(accountId)
+    assert.notEqual(second.id, first.id)
+    asaas.pay(first.checkoutRef, { card: '1111' })
+    asaas.pay(second.checkoutRef, { card: '3333' })
+
+    await syncByReference(db, { checkout: first.checkoutRef })
+    await syncByReference(db, { checkout: second.checkoutRef })
+    const row = async (id: string) => (await db.select().from(webSubscription).where(eq(webSubscription.id, id)))[0]!
+    const [a, b] = [await row(first.id), await row(second.id)]
+    assert.equal(asaas.subscriptions.get(providerRef)!.deleted, true)
+    assert.equal(asaas.subscriptions.get(a.providerRef!)!.deleted, false)
+    assert.equal(asaas.subscriptions.get(b.providerRef!)!.deleted, true)
+    const live = [...asaas.payments.values()].filter((p) => !p.deleted && p.subscription && [a.providerRef, b.providerRef].includes(p.subscription))
+    assert.deepEqual(live.map((p) => p.subscription), [a.providerRef])
+    assert.equal((await billingSummary(db, accountId)).subscription!.cardLastDigits, '1111')
+  })
+
+  it('a troca que cobrou na hora e chegou depois tem o valor devolvido', async () => {
+    const late = await subscribed(MONTHLY, 'card', daysAgo(33))
+    asaas.renew(late.providerRef, daysAgo(2), 'OVERDUE')
+    await syncByReference(db, { subscription: late.providerRef })
+    const first = await cardChange(late.accountId)
+    await db.update(webSubscription).set({ createdAt: new Date(Date.now() - 70 * 60_000) }).where(eq(webSubscription.id, first.id))
+    const second = await cardChange(late.accountId)
+    asaas.pay(first.checkoutRef)
+    const extra = asaas.pay(second.checkoutRef)
+    await syncByReference(db, { checkout: first.checkoutRef })
+    await syncByReference(db, { checkout: second.checkoutRef })
+    assert.equal(asaas.payments.get(extra.id)!.status, 'REFUNDED')
+    assert.equal((await billingSummary(db, late.accountId)).state, 'active')
+    assert.equal((await cloudAccess(db, late.accountId)).mode, 'full')
+  })
+
+  it('desistir em 7 dias depois da troca devolve o primeiro pagamento e encerra tudo', async () => {
+    const { accountId, payment, providerRef } = await subscribed()
+    const change = await cardChange(accountId)
+    asaas.pay(change.checkoutRef, { card: '1111' })
+    await checkoutStatus(db, accountId, change.id)
+    await refund(db, accountId)
+    assert.equal(asaas.payments.get(payment.id)!.status, 'REFUNDED')
+    const [row] = await db.select().from(webSubscription).where(eq(webSubscription.id, change.id))
+    assert.equal(asaas.subscriptions.get(providerRef)!.deleted, true)
+    assert.equal(asaas.subscriptions.get(row!.providerRef!)!.deleted, true)
+    assert.equal((await billingSummary(db, accountId)).state, 'refunded')
+    assert.notEqual((await cloudAccess(db, accountId)).mode, 'full')
+  })
+
+  it('Pix, cancelada ou sem assinatura: não há cartão para trocar', async () => {
+    const pix = await subscribed(YEARLY, 'pix')
+    await assert.rejects(startCardChange(db, pix.accountId), code('CARD_CHANGE_UNAVAILABLE'))
+    const card = await subscribed()
+    await cancelRenewal(db, card.accountId)
+    await assert.rejects(startCardChange(db, card.accountId), code('CARD_CHANGE_UNAVAILABLE'))
+    await assert.rejects(startCardChange(db, await buyer()), code('SUBSCRIPTION_NOT_FOUND'))
+    assert.equal([...asaas.checkouts.values()].filter((c) => c.successUrl.includes('purpose=card')).length, 0)
+  })
+})
+
 describe('excluir a conta', () => {
   it('cancela a cobrança junto, e o registro fica sem dono', async () => {
     const { accountId, id, providerRef } = await subscribed()
@@ -366,7 +516,10 @@ describe('Pix na nossa tela', () => {
     await assert.rejects(pixToPay(db, await buyer(), order.id), code('PIX_NOT_FOUND'))
 
     const [customer] = [...asaas.customers.values()]
-    assert.deepEqual(customer, { name: 'Ana Souza', cpfCnpj: testCpf(), email: 'ana@exemplo.test', notificationDisabled: true })
+    const [owner] = await db.select({ pseudonym: account.pseudonym }).from(account).where(eq(account.id, accountId))
+    // O Asaas guarda o pseudônimo, que o backoffice também mostra; o id interno não sai daqui.
+    assert.deepEqual(customer, { name: 'Ana Souza', cpfCnpj: testCpf(), email: 'ana@exemplo.test', notificationDisabled: true, externalReference: owner!.pseudonym })
+    assert.ok(!JSON.stringify([...asaas.customers.values()]).includes(accountId), 'o id interno da conta não vai para o Asaas')
     assert.equal(asaas.payments.get(order.paymentRef)!.externalReference, order.id)
     const [row] = await db.select().from(webSubscription).where(eq(webSubscription.id, order.id))
     assert.ok(!JSON.stringify(row).includes(testCpf()), 'o CPF não pode ficar no banco')
@@ -423,12 +576,21 @@ describe('rotas', () => {
   const origin = 'https://web.pinha.test'
   const deviceId = 'web-test-device-0001'
 
+  /** O nonce que a página pede antes de desenhar o botão do Google, com o cookie que o acompanha. */
+  async function signInNonce(app: Awaited<ReturnType<typeof createServer>>) {
+    const response = await app.inject({ method: 'POST', url: '/v1/web/sign-in/nonce', headers: { origin } })
+    assert.equal(response.statusCode, 200, response.body)
+    assert.match(String(response.headers['set-cookie']), /HttpOnly; SameSite=Strict; Max-Age=600/)
+    return { nonce: response.json().data.nonce as string, cookie: String(response.headers['set-cookie']).split(';')[0]! }
+  }
+
   async function signedIn(app: Awaited<ReturnType<typeof createServer>>, sub: string) {
+    const { nonce, cookie: nonceCookie } = await signInNonce(app)
     const response = await app.inject({
       method: 'POST',
       url: '/v1/web/sign-in',
-      headers: { origin },
-      payload: { idToken: await googleToken({ sub, email: `${sub}@exemplo.test`, email_verified: true }), deviceId },
+      headers: { origin, cookie: nonceCookie },
+      payload: { idToken: await googleToken({ sub, email: `${sub}@exemplo.test`, email_verified: true, nonce }), deviceId },
     })
     assert.equal(response.statusCode, 200, response.body)
     trackAccount(response.json().data.account.id)
@@ -451,6 +613,47 @@ describe('rotas', () => {
     const out = await app.inject({ method: 'POST', url: '/v1/web/sign-out', headers: { origin, cookie } })
     assert.equal(out.statusCode, 204)
     assert.equal((await app.inject({ method: 'POST', url: '/v1/web/session', headers: { origin, cookie } })).statusCode, 401)
+    await app.close()
+  })
+
+  it('a entrada no site exige o nonce sorteado aqui, no mesmo navegador, uma vez só', async () => {
+    const app = await createServer()
+    const sub = `web-${Date.now()}-n`
+    const attempt = async (claims: { nonce?: string }, cookie?: string) =>
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/web/sign-in',
+          headers: { origin, ...(cookie ? { cookie } : {}) },
+          payload: { idToken: await googleToken({ sub, email_verified: true, ...claims }), deviceId },
+        })
+      ).json().error.code
+
+    // Token sem nonce, ou com um nonce que a API não sorteou.
+    assert.equal(await attempt({}), 'SIGN_IN_NONCE_INVALID')
+    const first = await signInNonce(app)
+    assert.equal(await attempt({}, first.cookie), 'SOCIAL_TOKEN_INVALID')
+    // O nonce foi gasto na tentativa errada: nem o token certo entra com ele.
+    assert.equal(await attempt({ nonce: first.nonce }, first.cookie), 'SIGN_IN_NONCE_INVALID')
+
+    // Token com o nonce de outro navegador.
+    const mine = await signInNonce(app)
+    const theirs = await signInNonce(app)
+    assert.equal(await attempt({ nonce: theirs.nonce }, mine.cookie), 'SOCIAL_TOKEN_INVALID')
+
+    // Cookie inventado com o nonce lido de um token vazado: não foi sorteado aqui.
+    const forged = 'Abcdefghijklmnopqrstuvwxyz0123456789_-abcd'
+    assert.equal(await attempt({ nonce: forged }, `pinha_nonce=${forged}`), 'SIGN_IN_NONCE_INVALID')
+
+    // O certo entra uma vez; o mesmo token, de novo, não.
+    const right = await signInNonce(app)
+    const token = await googleToken({ sub, email_verified: true, nonce: right.nonce })
+    const send = () => app.inject({ method: 'POST', url: '/v1/web/sign-in', headers: { origin, cookie: right.cookie }, payload: { idToken: token, deviceId } })
+    const ok = await send()
+    assert.equal(ok.statusCode, 200, ok.body)
+    trackAccount(ok.json().data.account.id)
+    assert.match(String(ok.headers['set-cookie']), /pinha_nonce=; Path=\/; HttpOnly; SameSite=Strict; Max-Age=0/)
+    assert.equal((await send()).json().error.code, 'SIGN_IN_NONCE_INVALID')
     await app.close()
   })
 
@@ -492,7 +695,7 @@ describe('rotas', () => {
 
   it('sem entrar, ninguém vê nem mexe na assinatura', async () => {
     const app = await createServer()
-    for (const [method, url] of [['GET', '/v1/billing'], ['POST', '/v1/billing/checkout'], ['POST', '/v1/billing/cancel'], ['POST', '/v1/billing/refund'], ['GET', '/v1/me/devices']] as const) {
+    for (const [method, url] of [['GET', '/v1/billing'], ['POST', '/v1/billing/checkout'], ['POST', '/v1/billing/card-change'], ['POST', '/v1/billing/cancel'], ['POST', '/v1/billing/refund'], ['GET', '/v1/me/devices']] as const) {
       assert.equal((await app.inject({ method, url, payload: method === 'POST' ? {} : undefined })).statusCode, 401, url)
     }
     assert.equal((await app.inject({ url: '/v1/billing/plans' })).json().data.open, true)

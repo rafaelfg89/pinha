@@ -5,7 +5,7 @@
  *   GET    /v1/me/export               tudo que o servidor tem sobre a pessoa (JSON)
  *   DELETE /v1/me  { confirm }         exclui a conta (App Store 5.1.1(v), LGPD)
  *   POST   /v1/me/analytics-consent    { granted }
- *   POST   /v1/me/terms                { version }  aceite dos termos
+ *   POST   /v1/me/terms                { version }  aceite dos termos (o primeiro manda as boas-vindas)
  *   GET    /v1/me/devices              aparelhos conectados
  *   DELETE /v1/me/devices/:id          tira um aparelho da conta
  */
@@ -18,6 +18,7 @@ import { currentAccount, requireAccount } from '../auth/guard.ts'
 import { endDevice, listDevices } from '../auth/session.ts'
 import { ok } from '../lib/http.ts'
 import { acceptTerms, accountSummary, deleteAccount, exportAccount } from '../modules/account.ts'
+import { sendAccountWelcome } from '../modules/accountMail.ts'
 import { privacyRequest } from '../db/schema.ts'
 import { pseudonymFor } from '../lib/crypto.ts'
 
@@ -84,7 +85,10 @@ export async function meRoutes(app: FastifyInstance) {
           .refine((v) => Date.parse(v) <= Date.now() + 86_400_000, 'versão no futuro'),
       })
       .parse(req.body)
-    await acceptTerms(db, currentAccount(req).id, version)
+    const accountId = currentAccount(req).id
+    await acceptTerms(db, accountId, version)
+    // Sem esperar: a resposta não depende do e-mail, e o laço repete o que falhar. Só a primeira vez envia.
+    void sendAccountWelcome(db, accountId).catch((err) => req.log.warn({ err }, 'boas-vindas da conta'))
     return reply.status(204).send()
   })
 }

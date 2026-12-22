@@ -4,8 +4,35 @@ release/
 release-*/
 dist/
 *.log
-.env
 .DS_Store
+
+# Configuração local e segredos, em qualquer pasta. Só os exemplos entram, e o
+# .env.production do site da conta, que só tem valores públicos.
+.env
+.env.*
+!.env.example
+!account/.env.production
+
+# Chaves e keystores: assinatura do Android, chaves da Apple, certificados.
+# As chaves de teste da cadeia de mentira da App Store ficam (não valem fora dos testes).
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pfx
+*.key
+!api/src/stores/fixtures/*.key
+
+# Credenciais de serviço: Google Play, Firebase, contas de serviço, OAuth.
+google-services.json
+GoogleService-Info.plist
+*credentials*.json
+*service-account*.json
+client_secret*.json
+pc-api-*.json
+
+# O alvo do deploy de cada pacote: tem o usuário da hospedagem.
+**/.hostinger/site.json
 # gerado pelo postinstall (scripts/copy-pdfjs-assets.mjs)
 src/renderer/public/pdfjs/
 

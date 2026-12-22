@@ -33,7 +33,8 @@ import { settings } from './settings'
 //
 // Com a assinatura, cada livro sobe sozinho, só no Wi-Fi (a menos que a pessoa libere os dados
 // móveis em Ajustes). O que está na nuvem e não neste aparelho aparece na estante e baixa ao abrir.
-// Tudo isso só roda com o app aberto.
+// Com o app aberto, a volta é a de `initCloud`. Fechado ou em segundo plano, o sistema chama de vez
+// em quando a tarefa de cloudBackground.ts, que faz a mesma volta dentro do tempo que ele dá.
 
 const TICK = 30_000
 const EVERY = 5 * 60_000
@@ -204,7 +205,20 @@ export function cloudNow(): Promise<void> {
   return running
 }
 
-async function cycle(): Promise<void> {
+/**
+ * A volta pedida pelo sistema com o app em segundo plano: as mesmas regras (conta, termos,
+ * assinatura e Wi-Fi), mas só até `budgetMs` ou até `stopped()`. Entre uma parte e outra o envio
+ * confere o relógio; o que não coube continua de onde parou na próxima vez.
+ */
+export function cloudInBackground(budgetMs: number, stopped: () => boolean = () => false): Promise<void> {
+  // A volta do app aberto já está andando: ela mesma termina o serviço.
+  if (running) return running
+  const deadline = Date.now() + budgetMs
+  running = cycle(() => Date.now() < deadline && !stopped()).finally(() => (running = null))
+  return running
+}
+
+async function cycle(inTime: () => boolean = () => true): Promise<void> {
   const account = currentAccount()
   if (!account) return
   lastRun = Date.now()
@@ -220,7 +234,7 @@ async function cycle(): Promise<void> {
     if (account.mode !== 'full') return
 
     await readNetwork()
-    if (!mayTransfer()) return
+    if (!mayTransfer() || !inTime()) return
     const skipped = readJson<Record<string, CloudProblem>>(skippedKey(account.id), {})
     const queue = pendingUploads(candidates(), new Set(files.map(f => f.md5)), skipped)
     // Nuvem cheia: só tenta de novo quando o espaço muda (um livro tirado, em outro aparelho também).
@@ -229,7 +243,7 @@ async function cycle(): Promise<void> {
     let done = 0
     update({ sending: { done, total: queue.length } })
     const result = await uploadQueue(transport, queue, {
-      keepGoing: () => active() && mayTransfer(),
+      keepGoing: () => active() && mayTransfer() && inTime(),
       onStored: (_book, file) => {
         update({ files: { ...view.files, [file.md5]: file }, sending: { done: ++done, total: queue.length } })
         writeJson(filesKey(account.id), Object.values(view.files))
@@ -292,7 +306,9 @@ export async function downloadBook(bookId: string, allowCellular = false): Promi
   try {
     const link = await downloadUrl(transport, row.fingerprint)
     const format = (FORMATS.find(f => f.format === link.format)?.format ?? 'pdf') as BookFormat
-    const task = FS.createDownloadResumable(link.url, tmp, {}, p => {
+    // Sessão de segundo plano: o download continua se a pessoa sair do app no meio (no Android,
+    // enquanto o sistema mantiver o app vivo; no iPhone, o sistema termina o arquivo sozinho).
+    const task = FS.createDownloadResumable(link.url, tmp, { sessionType: FS.FileSystemSessionType.BACKGROUND }, p => {
       if (p.totalBytesExpectedToWrite > 0) update({ downloads: { ...view.downloads, [bookId]: p.totalBytesWritten / p.totalBytesExpectedToWrite } })
     })
     const res = await task.downloadAsync()

@@ -139,7 +139,9 @@ const envShape = z.object({
   APPLE_APP_ID: z.coerce.number().int().positive().optional(),
   /**
    * Impressões digitais SHA-256 das raízes aceitas nos JWS da App Store. O
-   * padrão é a Apple Root CA - G3. Testes trocam pela raiz de teste.
+   * padrão é a Apple Root CA - G3. Testes trocam pela raiz de teste; em
+   * produção só a da Apple é aceita, senão as chaves de teste do repositório
+   * (`stores/fixtures/`) assinariam compras.
    */
   APPLE_ROOT_FINGERPRINTS: list,
 
@@ -195,8 +197,14 @@ const envShape = z.object({
   MAX_BOOK_BYTES: z.coerce.number().int().positive().default(300 * 1024 * 1024),
   /** Teto de uma parte do envio. Pequena o bastante para o 4G não perder tudo. */
   UPLOAD_CHUNK_MAX_BYTES: z.coerce.number().int().positive().default(8 * 1024 * 1024),
-  /** Cota da Pinha Cloud por conta. */
-  CLOUD_QUOTA_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024 * 1024),
+  /** Cota da Pinha Cloud por assinante: 2 GB, decisão do dono do produto (o disco da Hostinger tem uns 50 GB). */
+  CLOUD_QUOTA_BYTES: z.coerce.number().int().positive().default(2 * 1024 * 1024 * 1024),
+  /**
+   * Espaço livre mínimo no disco de STORAGE_DIR. Um envio novo que deixaria
+   * menos que isto é recusado com 507 antes de gravar um byte: com o disco
+   * cheio, o Postgres local, os logs e os envios em andamento quebram juntos.
+   */
+  STORAGE_MIN_FREE_BYTES: z.coerce.number().int().min(0).default(5 * 1024 * 1024 * 1024),
   /** Quanto tempo a nuvem fica só leitura depois que a assinatura acaba. */
   CLOUD_GRACE_DAYS: z.coerce.number().int().positive().default(90),
   /** Vida de uma URL de download. */
@@ -241,6 +249,38 @@ export function isLoopbackIp(ip: string): boolean {
 export const APPLE_ROOT_CA_G3_SHA256 =
   '63343ABFB89A6A03EBB57E9B3F5FA7BE7C4F5C756F3017B3A8C488C3653E9179'
 
+/** Senhas que nenhum banco de verdade deveria ter: a do docker-compose e as de fábrica. */
+const WEAK_DATABASE_PASSWORDS = new Set(['pinha', 'postgres', 'password', 'senha', 'admin', 'root', 'secret', 'changeme', '123456'])
+
+/**
+ * O que impede o endereço do banco de servir em produção, ou `null`. O
+ * docker-compose e o `.env.example` trazem `pinha:pinha` em localhost: um
+ * deploy que herdasse esse endereço subiria sem reclamar.
+ */
+export function productionDatabaseProblem(value: string): string | null {
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    return 'endereço inválido'
+  }
+  const host = url.hostname.replace(/^\[|\]$/g, '')
+  const user = decodeURIComponent(url.username)
+  const password = decodeURIComponent(url.password)
+  if (host === 'localhost' || host === '::1' || host === '0.0.0.0' || /^127\./.test(host) || host.endsWith('.localhost')) {
+    return 'aponta para a própria máquina; em produção o banco é o do Neon'
+  }
+  if (!password) return 'sem senha'
+  if (password === user || WEAK_DATABASE_PASSWORDS.has(password.toLowerCase())) {
+    return 'usa a senha de exemplo ou de fábrica; gere uma no painel do banco'
+  }
+  const sslmode = url.searchParams.get('sslmode')
+  if (sslmode !== 'require' && sslmode !== 'verify-ca' && sslmode !== 'verify-full') {
+    return 'sem TLS: acrescente ?sslmode=require (o endereço do Neon já traz)'
+  }
+  return null
+}
+
 const parsed = envShape
   .superRefine((value, ctx) => {
     const fail = (path: string, message: string) =>
@@ -278,7 +318,27 @@ const parsed = envShape
       fail('FCM_PRIVATE_KEY', 'avisos do Android: informe as três, FCM_PROJECT_ID, FCM_CLIENT_EMAIL e FCM_PRIVATE_KEY, ou nenhuma')
     }
 
+    /*
+      NODE_ENV=test abre as portas dos testes: chaves locais de Google e Apple
+      (`useTestProviderKeys`) e a raiz de teste da App Store. Um servidor
+      publicado com test por engano aceitaria tudo isso; então test só sobe
+      na máquina de quem roda os testes, com API e banco locais.
+    */
+    if (value.NODE_ENV === 'test') {
+      if (!isLocalUrl(value.PUBLIC_API_URL)) fail('NODE_ENV', 'test só na máquina de quem desenvolve: PUBLIC_API_URL precisa ser local')
+      if (!isLocalUrl(value.DATABASE_URL)) fail('NODE_ENV', 'test só com o banco local: os testes apagam dados')
+    }
+
     if (value.NODE_ENV !== 'production') return
+
+    const databaseProblem = productionDatabaseProblem(value.DATABASE_URL)
+    if (databaseProblem) fail('DATABASE_URL', `não serve em produção: ${databaseProblem}`)
+
+    // Com outra raiz, as chaves de teste de stores/fixtures/ assinariam compras da App Store.
+    const roots = value.APPLE_ROOT_FINGERPRINTS.map((f) => f.replace(/:/g, '').toUpperCase())
+    if (roots.some((f) => f !== APPLE_ROOT_CA_G3_SHA256)) {
+      fail('APPLE_ROOT_FINGERPRINTS', 'em produção só vale a Apple Root CA - G3; deixe vazia')
+    }
 
     // Pela metade não sobe: sem o segredo do aviso, um pagamento só entraria na conferência diária.
     if (value.ASAAS_API_KEY && !value.ASAAS_WEBHOOK_TOKEN) {

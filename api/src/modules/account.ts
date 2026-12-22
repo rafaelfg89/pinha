@@ -17,6 +17,7 @@ import { and, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
 import {
   account,
+  accountNotice,
   analyticsConsent,
   appleRevocation,
   cloudFile,
@@ -257,6 +258,8 @@ export async function exportAccount(db: Database, accountId: string) {
 
   const [clubs, posts] = await Promise.all([exportClubMemberships(db, accountId), exportPosts(db, accountId)])
   const anonIds = installs.map((i) => i.anonId)
+  const [mailRow] = await db.select({ offersOptedOutAt: account.offersOptedOutAt }).from(account).where(eq(account.id, accountId)).limit(1)
+  const notices = await db.select({ kind: accountNotice.kind, sentAt: accountNotice.sentAt }).from(accountNotice).where(eq(accountNotice.accountId, accountId))
   const usage = await db
     .select({ name: events.name, ts: events.ts, platform: events.platform, appVersion: events.appVersion, props: events.props })
     .from(events)
@@ -272,6 +275,7 @@ export async function exportAccount(db: Database, accountId: string) {
     sessions,
     analyticsConsent: consent,
     termsAccepted: terms,
+    email: { offersOptedOutAt: mailRow?.offersOptedOutAt ?? null, sent: notices },
     usageEvents: usage,
     clubs: { ...clubs, posts },
   }

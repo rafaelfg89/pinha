@@ -12,12 +12,14 @@ import { after, before, describe, it } from 'node:test'
 import type { FastifyInstance } from 'fastify'
 import { SignJWT } from 'jose'
 import { randomUUID } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { closeConnection, db } from './db/client.ts'
-import { events } from './db/schema.ts'
+import { adminAccount, adminAudit, events } from './db/schema.ts'
 import { env } from './env.ts'
 import Fastify from 'fastify'
+import { replaceOutbound } from './lib/outbound.ts'
 import { trustNearestProxies } from './lib/proxy.ts'
+import { recordAdminAudit } from './modules/audit.ts'
 import { entitlementCounts } from './modules/entitlements.ts'
 import { createServer } from './server.ts'
 import { cleanupAccounts, device, googleToken, grantCloud, installProviderKeys, md5, pdf, trackAccount } from './test/helpers.ts'
@@ -39,12 +41,17 @@ async function login(sub: string) {
 const auth = (token: string) => ({ authorization: `Bearer ${token}` })
 
 describe('o servidor', () => {
+  let restoreOutbound: typeof fetch
   before(async () => {
+    // O aceite dos termos manda as boas-vindas: o Resend fica aqui, sem rede.
+    restoreOutbound = replaceOutbound(((input: string | URL | Request, init?: RequestInit) =>
+      new URL(String(input)).hostname === 'api.resend.com' ? Promise.resolve(Response.json({ id: 'mail' })) : restoreOutbound(input, init)) as typeof fetch)
     await installProviderKeys()
     app = await createServer()
     await app.ready()
   })
   after(async () => {
+    replaceOutbound(restoreOutbound)
     await cleanupAccounts()
     await app.close()
   })
@@ -103,6 +110,41 @@ describe('o servidor', () => {
       .sign(new TextEncoder().encode(env.JWT_SECRET))
     const res = await app.inject({ method: 'GET', url: '/v1/me', headers: auth(backofficeToken) })
     assert.equal(res.statusCode, 401)
+  })
+
+  it('a trilha de auditoria: IP, e-mail da equipe e motivo só para o papel admin', async () => {
+    const stamp = Date.now()
+    const team = await db
+      .insert(adminAccount)
+      .values([
+        { email: `audit-admin-${stamp}@pinha.test`, name: 'Admin de teste', role: 'admin' as const },
+        { email: `audit-analyst-${stamp}@pinha.test`, name: 'Analista de teste', role: 'analyst' as const },
+      ])
+      .returning()
+    const [boss, analyst] = team
+    const tokenFor = (id: string) =>
+      new SignJWT({}).setProtectedHeader({ alg: 'HS256' }).setSubject(id).setIssuer(env.JWT_ISSUER)
+        .setAudience('backoffice').setIssuedAt().setExpirationTime('5m').sign(new TextEncoder().encode(env.JWT_SECRET))
+    const action = `test.audit.${stamp}`
+    await recordAdminAudit(db, { id: boss!.id, ip: '203.0.113.7' }, { action, targetType: 'user', target: 'L-TESTE1', detail: { reason: 'pedido por e-mail de fulana@example.com' } })
+    try {
+      const read = async (id: string) => {
+        const res = await app.inject({ method: 'GET', url: `/v1/admin/audit?action=${action}`, headers: auth(await tokenFor(id)) })
+        assert.equal(res.statusCode, 200, res.body)
+        return res.json().data as Array<Record<string, unknown>>
+      }
+      const [seen] = await read(analyst!.id)
+      assert.deepEqual(Object.keys(seen!).sort(), ['action', 'adminName', 'at', 'id', 'target', 'targetType'])
+      assert.doesNotMatch(JSON.stringify(seen), /203\.0\.113\.7|@/)
+
+      const [full] = await read(boss!.id)
+      assert.equal(full!.ip, '203.0.113.7')
+      assert.equal(full!.adminEmail, boss!.email)
+      assert.deepEqual(full!.detail, { reason: 'pedido por e-mail de fulana@example.com' })
+    } finally {
+      await db.delete(adminAudit).where(inArray(adminAudit.adminId, team.map((a) => a.id)))
+      await db.delete(adminAccount).where(inArray(adminAccount.id, team.map((a) => a.id)))
+    }
   })
 
   it('o token do app não abre o backoffice', async () => {
@@ -184,6 +226,33 @@ describe('o servidor', () => {
     })
     const [row] = await db.select().from(events).where(eq(events.eventId, eventId))
     assert.equal(row!.userId, account.id)
+  })
+
+  it('evento com token de conta excluída ou depois de "sair de todos" entra sem dono', async () => {
+    const send = async (token: string) => {
+      const eventId = randomUUID()
+      const res = await app.inject({
+        method: 'POST', url: '/v1/events', headers: auth(token),
+        payload: { anonId: randomUUID(), platform: 'android', appVersion: '1.0.0', schemaVersion: 1,
+          events: [{ eventId, name: 'app_opened', ts: Date.now(), props: { theme: 'dark' } }] },
+      })
+      assert.equal(res.statusCode, 200, res.body)
+      const [row] = await db.select().from(events).where(eq(events.eventId, eventId))
+      return row!.userId
+    }
+
+    const all = await login(`srv-ev-all-${Date.now()}`)
+    assert.equal(await send(all.accessToken), all.account.id)
+    // O carimbo é em segundos: espera virar o segundo para o token ficar "de antes".
+    await new Promise((r) => setTimeout(r, 1100))
+    await app.inject({ method: 'POST', url: '/v1/auth/logout-all', headers: auth(all.accessToken) })
+    assert.equal(await send(all.accessToken), null, '"sair de todos" corta o token na hora')
+
+    const gone = await login(`srv-ev-del-${Date.now()}`)
+    const deleted = await app.inject({ method: 'DELETE', url: '/v1/me', headers: auth(gone.accessToken), payload: { confirm: 'DELETE_MY_ACCOUNT' } })
+    assert.equal(deleted.statusCode, 200)
+    assert.equal(await send(gone.accessToken), null, 'conta excluída não recebe evento novo')
+    await db.delete(events).where(eq(events.userId, all.account.id))
   })
 
   it('aceite dos termos e livro pelo HTTP: sem consentimento recusa, com ele entra', async () => {

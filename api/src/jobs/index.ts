@@ -17,6 +17,7 @@ import { purgeExpiredFlows } from '../auth/webFlow.ts'
 import { processAppleRevocations } from '../modules/account.ts'
 import { collectBlobs, purgeStaleUploads } from '../modules/cloudFiles.ts'
 import { reconcileBilling, sendRenewalNotices } from '../modules/billing.ts'
+import { sendAccountNotices } from '../modules/accountMail.ts'
 import { purgeDeadSessions, purgeLapsedClouds } from '../modules/lifecycle.ts'
 import { purgeTombstones } from '../modules/sync.ts'
 import { checkClubOwners } from '../modules/clubs.ts'
@@ -60,6 +61,8 @@ export async function runHourly(db: Database, log: FastifyBaseLogger): Promise<v
     // Antes das nuvens vencidas: um pagamento que o aviso perdeu não pode custar os livros de ninguém.
     ['assinaturas do site', () => reconcileBilling(db)],
     ['avisos de renovação', () => sendRenewalNotices(db)],
+    // Antes das nuvens vencidas: o aviso de que os livros vão sair chega antes de eles saírem.
+    ['avisos da conta', () => sendAccountNotices(db)],
     ['nuvens vencidas', () => purgeLapsedClouds(db)],
     ['clubes sem assinatura do dono', () => checkClubOwners(db)],
     ['salas esquecidas abertas', () => closeForgottenRooms(db)],

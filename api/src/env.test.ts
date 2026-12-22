@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { describe, it } from 'node:test'
 import { cleanDatabaseUrl } from './db/url.ts'
-import { isLocalUrl, isLoopbackIp } from './env.ts'
+import { APPLE_ROOT_CA_G3_SHA256, isLocalUrl, isLoopbackIp, productionDatabaseProblem } from './env.ts'
 
 const ENV_MODULE = new URL('./env.ts', import.meta.url).href
 const KEY = (n: number) => Buffer.alloc(32, n).toString('base64url')
@@ -26,6 +26,7 @@ const BASE = {
 /** O mínimo para subir em produção, só com o Google. */
 const PRODUCTION = {
   NODE_ENV: 'production',
+  DATABASE_URL: 'postgresql://pinha_owner:Xk29-wq81-Lm4z@ep-example.sa-east-1.aws.neon.tech/pinha?sslmode=require',
   PUBLIC_API_URL: 'https://api.example.com',
   CORS_ORIGINS: 'https://backoffice.example.com',
   GOOGLE_CLIENT_IDS: 'web.apps.googleusercontent.com',
@@ -126,6 +127,51 @@ describe('env: travas da partida', () => {
     assert.notEqual(half.code, 0)
     assert.match(half.stderr, /FCM_PRIVATE_KEY/)
     assert.equal(boot({ NODE_ENV: 'development' }).code, 0)
+  })
+
+  it('não sobe em produção com o banco de exemplo (pinha:pinha) ou outro endereço local', () => {
+    for (const url of [
+      'postgres://pinha:pinha@localhost:5434/pinha',
+      'postgres://pinha:pinha@db.example.com:5432/pinha?sslmode=require',
+      'postgres://app:Xk29-wq81-Lm4z@127.0.0.1:5432/pinha?sslmode=require',
+      'postgres://app:Xk29-wq81-Lm4z@[::1]:5432/pinha?sslmode=require',
+      'postgres://admin:admin@db.example.com/pinha?sslmode=require',
+      'postgres://app@db.example.com/pinha?sslmode=require',
+      'postgres://app:postgres@db.example.com/pinha?sslmode=require',
+      'postgres://app:Xk29-wq81-Lm4z@db.example.com/pinha',
+    ]) {
+      const r = boot({ ...PRODUCTION, DATABASE_URL: url })
+      assert.equal(r.code, 1, url)
+      assert.match(r.stderr, /DATABASE_URL/, url)
+    }
+    // Em desenvolvimento, o banco do docker-compose continua valendo.
+    assert.equal(boot({ NODE_ENV: 'development', DATABASE_URL: 'postgres://pinha:pinha@localhost:5434/pinha' }).code, 0)
+  })
+
+  it('o endereço do Neon passa na trava do banco', () => {
+    assert.equal(productionDatabaseProblem(PRODUCTION.DATABASE_URL), null)
+    assert.equal(productionDatabaseProblem('postgresql://u:p%40ss-9Lq@ep-x-pooler.sa-east-1.aws.neon.tech/pinha?sslmode=verify-full'), null)
+  })
+
+  it('em produção, só a raiz da Apple: a de teste do repositório não sobe', () => {
+    const testRoot = 'AB'.repeat(32)
+    const r = boot({ ...PRODUCTION, APPLE_ROOT_FINGERPRINTS: testRoot })
+    assert.equal(r.code, 1)
+    assert.match(r.stderr, /APPLE_ROOT_FINGERPRINTS/)
+    const mixed = boot({ ...PRODUCTION, APPLE_ROOT_FINGERPRINTS: `${APPLE_ROOT_CA_G3_SHA256},${testRoot}` })
+    assert.equal(mixed.code, 1)
+    const apple = boot({ ...PRODUCTION, APPLE_ROOT_FINGERPRINTS: APPLE_ROOT_CA_G3_SHA256.match(/../g)!.join(':').toLowerCase() })
+    assert.equal(apple.code, 0, apple.stderr)
+  })
+
+  it('NODE_ENV=test (chaves e raiz de teste) só sobe com API e banco locais', () => {
+    assert.equal(boot({ NODE_ENV: 'test' }).code, 0)
+    const published = boot({ NODE_ENV: 'test', PUBLIC_API_URL: 'https://api.example.com' })
+    assert.equal(published.code, 1)
+    assert.match(published.stderr, /NODE_ENV/)
+    const remoteDb = boot({ NODE_ENV: 'test', DATABASE_URL: PRODUCTION.DATABASE_URL })
+    assert.equal(remoteDb.code, 1)
+    assert.match(remoteDb.stderr, /NODE_ENV/)
   })
 
   it('aceita a entrada de dev na máquina local', () => {

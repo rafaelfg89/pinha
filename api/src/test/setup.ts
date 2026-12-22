@@ -36,6 +36,9 @@ Object.assign(process.env, {
   CORS_ORIGINS: 'https://backoffice.pinha.test,https://web.pinha.test',
   // Cota pequena para o teste de cota não precisar de gigabytes.
   CLOUD_QUOTA_BYTES: '200000',
+  // Piso pequeno: o teste do disco cheio troca o leitor do espaço livre, e os
+  // outros não dependem de quanto sobra no disco de quem roda.
+  STORAGE_MIN_FREE_BYTES: '1048576',
   UPLOAD_CHUNK_MAX_BYTES: '65536',
   ADMIN_DEV_LOGIN: 'false',
   ASAAS_API_KEY: 'test-asaas-key',

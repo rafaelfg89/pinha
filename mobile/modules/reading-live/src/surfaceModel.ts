@@ -15,21 +15,46 @@ export function linkId(state: LiveSurfaceState): string {
   return withBook.bookId || state.sessionId
 }
 
-/** Link que abre a sessão no app; com `action`, pede pausa, retomada ou fim. */
-export function sessionUrl(id: string, action?: LiveAction): string {
+/**
+ * Link que abre a sessão no app; com `action`, pede pausa, retomada ou fim. `key` é a chave da
+ * sessão em andamento (o id dela, que não sai do aparelho enquanto ela roda): só os botões da
+ * própria notificação a conhecem, então só eles mudam o cronômetro sem perguntar.
+ */
+export function sessionUrl(id: string, action?: LiveAction, key?: string): string {
   const base = `${SESSION_URL_PREFIX}${encodeURIComponent(id)}`
-  return action ? `${base}?action=${action}` : base
+  if (!action) return base
+  return key ? `${base}?action=${action}&k=${encodeURIComponent(key)}` : `${base}?action=${action}`
 }
 
 /** Lê um link de ação da sessão; null se não for um. */
-export function parseSessionActionUrl(url: string): { id: string; action: LiveAction } | null {
+export function parseSessionActionUrl(url: string): { id: string; action: LiveAction; key: string | null } | null {
   if (!url.startsWith(SESSION_URL_PREFIX)) return null
   const rest = url.slice(SESSION_URL_PREFIX.length)
   const [path, query = ''] = rest.split('?')
   const match = /(?:^|&)action=([a-z]+)/.exec(query)
   const action = match?.[1] as LiveAction | undefined
   if (!path || !action || !ACTIONS.includes(action)) return null
-  return { id: decodeURIComponent(path), action }
+  const key = /(?:^|&)k=([^&]+)/.exec(query)?.[1]
+  return { id: decodeURIComponent(path), action, key: key ? decodeURIComponent(key) : null }
+}
+
+export type SessionLinkDecision = { kind: 'apply'; action: LiveAction } | { kind: 'confirm_stop' } | null
+
+/**
+ * O que fazer com um link de ação que abriu a tela da sessão (achado B10 da auditoria: qualquer
+ * site ou app pode abrir `pinhabook://session/...?action=stop`). Com o livro e a chave da sessão
+ * em andamento, o link veio da notificação do app: a ação vale. Sem isso, nada muda sozinho:
+ * encerrar pede confirmação e pausar ou retomar fica para a pessoa tocar na tela.
+ */
+export function decideSessionLink(
+  link: { bookId?: unknown; action?: unknown; key?: unknown },
+  session: { id: string; bookId: string; endedAt: number | null } | null,
+): SessionLinkDecision {
+  const action = typeof link.action === 'string' ? (link.action as LiveAction) : null
+  if (!session || session.endedAt || !action || !ACTIONS.includes(action)) return null
+  if (link.bookId !== session.bookId) return null
+  if (typeof link.key === 'string' && link.key.length > 0 && link.key === session.id) return { kind: 'apply', action }
+  return action === 'stop' ? { kind: 'confirm_stop' } : null
 }
 
 /** "18:42" ou "1:12:05" (igual ao relógio do app). */

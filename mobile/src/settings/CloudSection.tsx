@@ -15,7 +15,7 @@ import { useTheme } from '@/theme/useTheme'
 import { ActionRow, SwitchRow } from './parts'
 
 /** O espaço da nuvem quando o servidor ainda não respondeu (o mesmo do plano). */
-const DEFAULT_QUOTA = 10 * 1024 ** 3
+const DEFAULT_QUOTA = 2 * 1024 ** 3
 
 // Ajustes › Pinha Cloud (Figma N08 assinante, N09 encerrada, N10 sem assinatura). No Android nada
 // aqui leva à página de compra nem diz preço: só que dá para assinar no site.

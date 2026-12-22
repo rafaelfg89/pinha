@@ -44,7 +44,13 @@ Bardofolk. `NODE_ENV` é uma delas e não tem padrão: no servidor é
 **`NODE_ENV=production`**, e é ela que liga as travas de produção. Em produção,
 o `env.ts` exige ainda CORS fechado, HTTPS, Google e as quatro chaves diferentes
 entre si, e, com o Asaas ligado, o Asaas de produção (`ASAAS_ENVIRONMENT=production`
-e chave `$aact_prod_`): o Sandbox se testa só na própria máquina.
+e chave `$aact_prod_`): o Sandbox se testa só na própria máquina. O banco não
+pode ser o do exemplo: `DATABASE_URL` em localhost, sem senha, com a senha
+igual ao usuário ou de fábrica (`pinha`, `postgres`…) ou sem `sslmode=require`
+não sobe. `APPLE_ROOT_FINGERPRINTS` fica vazia: em produção só vale a raiz da
+Apple, e as chaves de teste de `src/stores/fixtures/` não assinam nada.
+`NODE_ENV=test`, que abre as portas dos testes, só sobe com `PUBLIC_API_URL` e
+banco locais.
 
 O IP de cada pedido, que os tetos usam, vem do proxy da hospedagem: a API confia
 nos `TRUST_PROXY_HOPS` saltos mais próximos (padrão 1, o proxy da Hostinger), e
@@ -183,8 +189,25 @@ Coleções e campos (`updatedAt`/`deletedAt` em milissegundos):
 **Sincronizar é da conta gratuita.** Basta ter aceitado os termos a partir de
 2026-12-22, que explicam esta guarda; antes disso a resposta é
 `403 TERMS_REQUIRED`. O que a assinatura libera são os arquivos (abaixo), e o fim
-dela apaga só os arquivos. Cada conta guarda até 50 mil registros; o que passar
-volta em `rejected` com `TOO_MANY_RECORDS`.
+dela apaga só os arquivos.
+
+Tetos da conta gratuita, para que ninguém use a sincronização como depósito.
+Cada mudança que passa volta sozinha em `rejected`; o resto do lote segue:
+
+| `code` | quando |
+|---|---|
+| `INVALID_DATA` | `data` fora do formato da coleção |
+| `RECORD_TOO_LARGE` | o registro guardado, **depois da fusão**, passaria de 16 KB |
+| `TOO_MANY_RECORDS` | a conta já tem 50 mil registros |
+| `TOO_MUCH_DATA` | os dados da conta passariam de 20 MB |
+| `NATURAL_KEY_TAKEN` | a mudança leva um registro para a chave natural de **outro** registro vivo (o marcador movido para uma página que já tem marcador, a palavra corrigida para um termo que já existe). O registro do servidor fica como estava |
+
+Apagar e encolher passam sempre, mesmo com a conta no teto. A chave de uma
+lápide fica livre para quem chegar. Na palavra, o servidor guarda a contagem de
+até 20 aparelhos (os que mais consultaram); cada um vai até 1 milhão.
+
+`POST /v1/me/analytics-consent` só grava quando a escolha muda: repetir a mesma
+resposta não cria outra linha no histórico.
 
 ### Livros na nuvem
 
@@ -210,7 +233,8 @@ dois apps. As regras de envio (um livro por vez, retomar, o que fazer com cada
 recusa) estão em `src/shared/cloudEngine.ts`, o mesmo arquivo nos dois apps.
 
 Erros que o app trata: `CLOUD_REQUIRED` / `CLOUD_READ_ONLY` (402),
-`CLOUD_QUOTA_EXCEEDED` / `BOOK_TOO_LARGE` (413), `UPLOAD_OFFSET_MISMATCH` (409,
+`CLOUD_QUOTA_EXCEEDED` / `BOOK_TOO_LARGE` (413), `CLOUD_STORAGE_FULL` (507: o
+disco do servidor está quase cheio; tente de novo depois), `UPLOAD_OFFSET_MISMATCH` (409,
 com `meta.receivedBytes`), `UPLOAD_CHECKSUM_MISMATCH`, `BOOK_DRM_PROTECTED`,
 `BOOK_FORMAT_MISMATCH` (422).
 
@@ -225,6 +249,7 @@ com `meta.receivedBytes`), `UPLOAD_CHECKSUM_MISMATCH`, `BOOK_DRM_PROTECTED`,
 | `GET /v1/billing/pix/:id` | o QR Code (PNG em base64) e o código copia e cola, pedidos ao Asaas na hora; ou `{ status: paid }` |
 | `GET /v1/billing/checkout/:id` | `{ status: paid \| waiting }`, perguntado ao Asaas na hora |
 | `POST /v1/billing/change-plan` | `{ productId }`, vale na próxima cobrança |
+| `POST /v1/billing/card-change` | → `{ subscriptionId, url }`: o cartão novo, numa página do Asaas. Clicar de novo devolve a mesma página enquanto ela vale |
 | `POST /v1/billing/cancel` · `refund` | para de renovar · devolve em até 7 dias |
 | `POST /v1/webhooks/asaas` | avisos do Asaas, com o segredo em `asaas-access-token` |
 
@@ -232,8 +257,49 @@ com `meta.receivedBytes`), `UPLOAD_CHECKSUM_MISMATCH`, `BOOK_DRM_PROTECTED`,
 sozinho: ele só diz onde olhar, e `syncSubscription` pergunta ao Asaas e
 recalcula tudo. É o mesmo caminho da volta do pagamento e do laço de hora em hora.
 
+**Trocar o cartão.** O Asaas só troca o cartão de uma recorrência recebendo o
+número, ou um token feito com ele, pelo nosso servidor. Então a troca é uma
+contratação nova (`web_subscription.replaces_id`), na página do Asaas, do mesmo
+plano, cuja primeira cobrança é o fim do período pago (`starts_after`). Com a
+renovação já recusada, a primeira cobrança é hoje e o período emenda no
+anterior. Quando o Asaas confirma a nova, `finishCardChange` encerra a
+recorrência antiga, tira do ar a cobrança atrasada dela e marca `replaced_by_id`,
+numa transação com a linha travada: uma recorrência por vez. Se uma segunda troca
+for confirmada depois, ela é desfeita e o que cobrou volta. A renovação antiga paga
+com atraso depois da troca também volta (`escaped`). O prazo de 7 dias para desistir
+conta do primeiro pagamento da assinatura, em qualquer cartão.
+
+No Asaas, o cliente do Pix leva em `externalReference` o pseudônimo da conta
+(`L-XXXXXX`, o mesmo do backoffice), nunca o id interno. Nada lê esse campo de
+volta: a cobrança acha a conta pelo `externalReference` da própria cobrança, que é
+o id da contratação.
+
 A sessão do site é um cookie `HttpOnly` lido só em `/v1/web/*` (`src/auth/web.ts`).
+
+### E-mails
+
+Os de serviço da assinatura saem de `modules/billing.ts` (marcados em
+`billing_notice`); os da conta, de `modules/accountMail.ts` (marcados em
+`account_notice`): boas-vindas no primeiro aceite dos termos, e o aviso de que
+os livros vão sair da nuvem, 7 dias antes. A marca vem antes do envio e sai se
+ele falhar; o laço de hora em hora manda de novo. Sem `RESEND_API_KEY`, nada sai.
+
+| Rota | |
+|---|---|
+| `GET /v1/mail/unsubscribe?t=` | (público) a página com o botão de descadastro. Abrir não descadastra |
+| `POST /v1/mail/unsubscribe?t=` | (público) sai das ofertas (`account.offers_opted_out_at`). É também o "um clique" do `List-Unsubscribe` |
+
+O `t` é o id da conta com uma assinatura dele (`purposeMac`), sem e-mail.
+Só tira das ofertas: os avisos de serviço continuam.
 As outras rotas seguem com `Authorization`.
+
+**Entrar no site exige `nonce`** (`src/auth/webNonce.ts`). A página pede
+`POST /v1/web/sign-in/nonce` → `{ nonce }`, que também vai num cookie `HttpOnly`
+(`__Host-pinha_nonce`, 10 minutos), e o entrega ao botão do Google, que o põe
+dentro do `id_token`. Em `POST /v1/web/sign-in`, o `nonce` do cookie precisa
+existir em `web_sign_in_nonce` (só o hash), dentro do prazo, e é gasto ali mesmo,
+deu certo ou não; o `id_token` precisa trazer o mesmo valor. Um `id_token` vazado
+não abre sessão de novo, nem com um cookie inventado.
 
 **Testar sem conta no Asaas:** `npm run fake:asaas` abre um provedor de mentira
 com página de pagamento (instruções no próprio script). O Pix gerado na nossa tela
@@ -309,14 +375,18 @@ puro, para os apps copiarem e validarem antes de enfileirar. Só envie depois do
 aceite dos termos e com o grupo ligado em Ajustes › Privacidade. Eventos com
 `requiresAccount` (`book_reading_updated`, `reading_profile_updated`) só entram
 com `Authorization` e consentimento registrado; sem isso são recusados um a um
-(`no_consent`), sem derrubar o lote. Lotes na versão 1 continuam aceitos. Lote
+(`no_consent`), sem derrubar o lote. O `Authorization` passa pela mesma
+conferência das rotas da conta (conta existente, token posterior ao "sair de
+todos"); se não passar, o lote entra sem dono, nunca recusado. Lotes na versão 1 continuam aceitos. Lote
 malformado é **422**. Ao revogar, mande um lote sem `anonId` com um único
 `analytics_consent_set { granted: false }`.
 
 ### Backoffice
 
 `/v1/admin/*`, com token próprio (`aud: backoffice`). Ver
-[`../backoffice/README.md`](../backoffice/README.md). A moderação dos clubes
+[`../backoffice/README.md`](../backoffice/README.md). Em `GET /v1/admin/audit`,
+o analista recebe só `id, at, action, targetType, target, adminName`; `ip`,
+`adminEmail` e `detail` vêm só para o papel `admin`. A moderação dos clubes
 (`/v1/admin/reports`, `/v1/admin/clubs`) é só do papel `admin`: a fila não
 mostra texto, e abrir a mensagem denunciada ou decidir deixa rastro.
 
@@ -358,6 +428,14 @@ Entre contas, a resposta "já temos, não precisa enviar" entregaria o livro a
 quem só sabe o hash (e MD5 tem colisão fabricável). Cada conta envia os bytes;
 o servidor calcula o SHA-256 do que recebeu e só então guarda uma cópia. A cota
 conta o tamanho de cada livro da conta, mesmo compartilhado em disco.
+
+**Cota de 2 GB por assinante, e um piso no disco do servidor.** A cota
+(`CLOUD_QUOTA_BYTES`, padrão 2 GiB) é decisão do dono do produto: o disco da
+Hostinger tem uns 50 GB, para todos. Como a soma das cotas pode passar do disco,
+um envio novo só abre se, depois dele e do que os envios abertos de todas as
+contas ainda vão gravar, sobrarem `STORAGE_MIN_FREE_BYTES` (padrão 5 GiB) livres
+no disco de `STORAGE_DIR`. Senão a resposta é `507 CLOUD_STORAGE_FULL`, com
+`Retry-After` de uma hora, e nada é gravado. É o sinal para aumentar o disco.
 
 **Arquivos no disco do servidor, privados.** Sem bucket, sem mais um terceiro
 com os livros. O caminho é só hash e UUID (sem nome de usuário, sem travessia),
@@ -414,7 +492,7 @@ dono do produto:
 | Assinaturas na App Store + URL das notificações v2 (`/v1/webhooks/apple`) | App Store Connect | `APPLE_APP_ID` |
 | Google Play Console (US$ 25), assinatura, conta de serviço com acesso à API, tópico Pub/Sub com push autenticado para `/v1/webhooks/google` | Play Console + Google Cloud | `GOOGLE_PLAY_*`, `GOOGLE_PUBSUB_*` |
 | Add-on de assinatura na Microsoft Store + app no Entra ID ligado ao Partner Center | Partner Center + Azure | `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` |
-| Preço e cota do plano | `npm run plans:set` (R$ 59,90 por ano, R$ 7,90 por mês) | `store_product`, `CLOUD_QUOTA_BYTES` |
+| Preço e cota do plano | `npm run plans:set` (R$ 59,90 por ano, R$ 7,90 por mês); cota de 2 GB por assinante | `store_product`, `CLOUD_QUOTA_BYTES` (padrão 2 GiB), `STORAGE_MIN_FREE_BYTES` (padrão 5 GiB) |
 | Cobrança do site | conta no Asaas (Sandbox na máquina local; no servidor, só a de produção) e chave | `ASAAS_API_KEY`, `ASAAS_ENVIRONMENT=production`, `ASAAS_WEBHOOK_TOKEN`, `ACCOUNT_URL` |
 | E-mails da assinatura | chave só de envio no Resend | `RESEND_API_KEY` |
 | Avisos no Android (clubes) | projeto no Firebase e conta de serviço com permissão de enviar mensagens | `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` |

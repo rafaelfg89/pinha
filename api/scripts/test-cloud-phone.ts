@@ -42,8 +42,8 @@ const local = (url: string) => {
   return `${api}${u.pathname}${u.search}`
 }
 
-/** O expo-file-system "legacy" sobre a pasta de cada aparelho. */
-function fileSystem(home: string) {
+/** O expo-file-system "legacy" sobre a pasta de cada aparelho. `seen` guarda as opções do último download. */
+function fileSystem(home: string, seen: { download?: any } = {}) {
   const docs = join(home, 'docs') + '/'
   const cache = join(home, 'cache') + '/'
   mkdirSync(docs, { recursive: true })
@@ -80,7 +80,8 @@ function fileSystem(home: string) {
       const res = await fetch(url, { method: opts.httpMethod, headers: opts.headers, body: readFileSync(fileUri) })
       return { status: res.status, body: await res.text(), headers: {} }
     },
-    createDownloadResumable(url: string, fileUri: string, _opts: object, progress: (p: { totalBytesWritten: number; totalBytesExpectedToWrite: number }) => void) {
+    createDownloadResumable(url: string, fileUri: string, opts: object, progress: (p: { totalBytesWritten: number; totalBytesExpectedToWrite: number }) => void) {
+      seen.download = opts
       return {
         async downloadAsync() {
           const res = await fetch(local(url))
@@ -100,6 +101,8 @@ async function openPhone(name: string): Promise<Phone> {
   const key = `__${name}`
   const home = mkdtempSync(join(dir, `${name}-`))
   const network = { type: 'WIFI' }
+  const seen: { download?: any } = {}
+  const appState = { currentState: 'active', addEventListener: () => ({ remove() {} }) }
   const globals = {
     fetch: (url: string, init: object) => fetch(url, init),
     openDatabaseSync: () => ({
@@ -127,14 +130,14 @@ async function openPhone(name: string): Promise<Phone> {
     setItem: () => {},
     randomUUID,
     Platform: { OS: 'android' },
-    AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) },
+    AppState: appState,
     default: { expoConfig: { version: '0.1.0' } },
     getLocales: () => [{ languageTag: 'pt-BR' }],
     requireOptionalNativeModule: () => null,
     NetworkStateType: { WIFI: 'WIFI', ETHERNET: 'ETHERNET', CELLULAR: 'CELLULAR', NONE: 'NONE' },
     getNetworkStateAsync: async () => ({ ...network, isConnected: network.type !== 'NONE' }),
     addNetworkStateListener: () => ({ remove() {} }),
-    ...fileSystem(home),
+    ...fileSystem(home, seen),
   }
   ;(globalThis as any)[key] = globals
   const fsNames = Object.keys(fileSystem(join(home, 'probe')))
@@ -191,7 +194,7 @@ export { getDb } from '@/data/db'`,
   app.getDb()
   app.account.openSession(await signIn(name), 'google')
   app.account.acceptTerms()
-  return { ...app, db, home, network, docs: globals.documentDirectory }
+  return { ...app, db, home, network, seen, appState, docs: globals.documentDirectory }
 }
 
 async function signIn(name: string): Promise<any> {
@@ -284,6 +287,7 @@ describe('Pinha Cloud no celular', () => {
     tablet.network.type = 'CELLULAR'
     assert.equal(await tablet.cloud.downloadBook(book.id), 'needs_wifi')
     assert.equal(await tablet.cloud.downloadBook(book.id, true), 'done', 'a pessoa aceitou usar os dados desta vez')
+    assert.equal(tablet.seen.download?.sessionType, 0, 'o download segue se a pessoa sair do app (sessão BACKGROUND)')
 
     const local = tablet.library.getBook(book.id)
     assert.ok(readFileSync(local.fileUri).equals(walden), 'o arquivo baixado é o mesmo que subiu')
@@ -318,5 +322,33 @@ describe('Pinha Cloud no celular', () => {
     await phone.cloud.cloudNow()
     stop()
     assert.deepEqual(notices, [{ kind: 'protected', title: 'Trancado' }])
+  })
+
+  it('com o app em segundo plano, a tarefa do sistema envia com as mesmas regras e para quando o tempo acaba', async () => {
+    const lua = pdf('% Lua', 50_000)
+    importBook(phone, lua, 'Lua')
+    phone.appState.currentState = 'background'
+    const inCloud = () => md5(lua) in phone.cloud.cloudView().files
+    try {
+      await phone.cloud.cloudInBackground(0)
+      assert.ok(!inCloud(), 'sem tempo, nada começa')
+
+      phone.network.type = 'CELLULAR'
+      await phone.cloud.cloudInBackground(60_000)
+      assert.ok(!inCloud(), 'nos dados móveis, espera o Wi-Fi')
+      phone.network.type = 'WIFI'
+
+      // O sistema avisa que vai cortar logo depois de o envio abrir: a parte não sai.
+      let checks = 0
+      await phone.cloud.cloudInBackground(60_000, () => ++checks > 2)
+      assert.ok(checks > 2, 'o relógio é conferido entre as etapas')
+      assert.ok(!inCloud(), 'parou antes de mandar a parte')
+
+      // Na próxima vez, continua de onde parou.
+      await phone.cloud.cloudInBackground(60_000)
+      assert.ok(inCloud(), 'o livro chegou na volta seguinte')
+    } finally {
+      phone.appState.currentState = 'active'
+    }
   })
 })

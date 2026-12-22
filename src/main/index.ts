@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeTheme, net, protocol, shell } from 'electron'
+import { app, BrowserWindow, nativeTheme, net, protocol, session, shell, type WebContents } from 'electron'
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join, normalize, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -16,6 +16,9 @@ import { getRaw, getSettings, setRaw } from './services/settings'
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }
 ])
+
+// Todo renderer roda em sandbox, mesmo um que alguém esqueça de configurar.
+app.enableSandbox()
 
 // Nome do app: Pinha Book. A pasta de dados continua %APPDATA%\Pinha (dev, testes e instalado).
 app.setName('Pinha Book')
@@ -95,6 +98,7 @@ function applyTheme(): void {
 }
 
 function start(): void {
+  hardenSessions()
   openDb()
   nativeTheme.themeSource = getSettings().theme
 
@@ -158,25 +162,18 @@ function createWindow(): void {
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
+      nodeIntegrationInWorker: false,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false,
+      navigateOnDragDrop: false,
+      safeDialogs: true,
       spellcheck: false
     }
   })
   if (bounds.maximized) win.maximize()
 
   win.once('ready-to-show', () => win?.show())
-
-  // Links externos (dentro dos PDFs) abrem no navegador; o app nunca navega para fora.
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url) || /^mailto:/i.test(url)) void shell.openExternal(url)
-    return { action: 'deny' }
-  })
-  win.webContents.on('will-navigate', (e, url) => {
-    const current = win?.webContents.getURL() ?? ''
-    if (new URL(url).origin !== new URL(current).origin) {
-      e.preventDefault()
-      if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
-    }
-  })
 
   win.webContents.on('did-finish-load', () => {
     sessionWindowReady()
@@ -199,6 +196,56 @@ function createWindow(): void {
   if (isDev) void win.loadURL(process.env['ELECTRON_RENDERER_URL']!)
   else void win.loadURL('app://folio/index.html')
 }
+
+// ---------- Endurecimento (auditoria B15) ----------
+
+/** A origem do próprio app: app://folio em produção, o servidor do Vite em desenvolvimento. */
+function isAppUrl(url: string): boolean {
+  try {
+    const u = new URL(url)
+    if (u.protocol === 'app:' && u.host === 'folio') return true
+    return isDev && u.origin === new URL(process.env['ELECTRON_RENDERER_URL']!).origin
+  } catch {
+    return false
+  }
+}
+
+/** Só links da web e de e-mail saem para o navegador do sistema; o resto é ignorado. */
+function openOutside(url: string): void {
+  if (/^https?:\/\//i.test(url) || /^mailto:/i.test(url)) void shell.openExternal(url)
+}
+
+// A única permissão que o app usa é copiar texto (dicionário e palavras salvas).
+const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write'])
+
+function hardenSessions(): void {
+  const ses = session.defaultSession
+  // Câmera, microfone, localização, notificações, MIDI, HID, USB, serial...: negados por padrão.
+  ses.setPermissionRequestHandler((_wc, permission, callback, details) => {
+    callback(ALLOWED_PERMISSIONS.has(permission) && isAppUrl(details.requestingUrl))
+  })
+  ses.setPermissionCheckHandler((_wc, permission, origin) => ALLOWED_PERMISSIONS.has(permission) && isAppUrl(origin))
+  ses.setDevicePermissionHandler(() => false)
+  // O app não baixa nada pelo renderer (a nuvem baixa no processo principal).
+  ses.on('will-download', (e) => e.preventDefault())
+}
+
+/** Vale para toda página que o app criar: nada de webview, janela nova ou navegação para fora. */
+app.on('web-contents-created', (_e, contents: WebContents) => {
+  contents.on('will-attach-webview', (e) => e.preventDefault())
+  // Links externos (dentro dos PDFs) abrem no navegador; o app nunca abre outra janela.
+  contents.setWindowOpenHandler(({ url }) => {
+    openOutside(url)
+    return { action: 'deny' }
+  })
+  const stayInApp = (e: Electron.Event, url: string): void => {
+    if (isAppUrl(url)) return
+    e.preventDefault()
+    openOutside(url)
+  }
+  contents.on('will-navigate', stayInApp)
+  contents.on('will-redirect', stayInApp)
+})
 
 app.on('window-all-closed', () => {
   closing = true

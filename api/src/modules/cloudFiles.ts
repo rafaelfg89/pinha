@@ -46,6 +46,7 @@ import {
   readUploadRange,
   removeBlob,
   removeUpload,
+  storageFreeBytes,
 } from '../storage/blobStore.ts'
 import { signDownloadUrl, verifyDownloadToken } from '../storage/signedUrl.ts'
 import { createPdfScanner, inspectBook, type BookFormat } from './bookInspection.ts'
@@ -99,6 +100,20 @@ async function committedBytes(db: Database, accountId: string, exceptUploadId?: 
   return usedBytes + Number(pending?.bytes ?? 0)
 }
 
+/**
+ * O disco do servidor é um só para todos os assinantes. A cota de cada um não
+ * impede que a soma passe do disco; esta trava recusa o envio novo antes.
+ */
+const storageFull = () =>
+  new DomainError(507, 'CLOUD_STORAGE_FULL', 'Pouco espaço livre no disco do servidor', {
+    userMessage: 'Não conseguimos guardar este livro agora. Ele continua no seu aparelho, e tentamos de novo mais tarde.',
+    retryAfterSeconds: 3600,
+  })
+
+/** O que se pode trocar nos testes: o leitor do espaço livre do disco. */
+export type UploadDeps = { freeBytes: () => Promise<number> }
+const defaultDeps: UploadDeps = { freeBytes: storageFreeBytes }
+
 const quotaExceeded = (needed: number, available: number) =>
   new DomainError(413, 'CLOUD_QUOTA_EXCEEDED', 'Cota da nuvem excedida', {
     userMessage: 'Sua nuvem está cheia. Remova livros da nuvem para enviar este.',
@@ -129,6 +144,7 @@ export async function startUpload(
   db: Database,
   accountId: string,
   input: { md5: string; sizeBytes: number; format: BookFormat },
+  deps: UploadDeps = defaultDeps,
 ): Promise<StartUpload> {
   await requireCloudWrite(db, accountId)
 
@@ -183,6 +199,16 @@ export async function startUpload(
   if (committed + input.sizeBytes > env.CLOUD_QUOTA_BYTES) {
     throw quotaExceeded(input.sizeBytes, env.CLOUD_QUOTA_BYTES - committed)
   }
+
+  // O que os envios abertos de todas as contas ainda vão gravar já está
+  // prometido: conta como ocupado, senão dez envios grandes ao mesmo tempo
+  // passariam juntos pela trava.
+  const [promised] = await db
+    .select({ bytes: sql<number>`coalesce(sum(${uploadSession.sizeBytes} - ${uploadSession.receivedBytes}), 0)::bigint` })
+    .from(uploadSession)
+    .where(and(isNull(uploadSession.completedAt), sql`${uploadSession.expiresAt} > now()`))
+  const free = (await deps.freeBytes()) - Number(promised?.bytes ?? 0)
+  if (free - input.sizeBytes < env.STORAGE_MIN_FREE_BYTES) throw storageFull()
 
   const [created] = await db
     .insert(uploadSession)

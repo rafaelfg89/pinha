@@ -1,8 +1,21 @@
 node_modules/
 dist/
 .env
-.env*.local
+.env.*
 !.env.example
+
+# Chaves e credenciais. As de teste de src/stores/fixtures/ ficam.
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pfx
+*.key
+!src/stores/fixtures/*.key
+google-services.json
+*credentials*.json
+*service-account*.json
+client_secret*.json
 *.log
 .DS_Store
 

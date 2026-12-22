@@ -28,3 +28,10 @@ node site/serve.mjs                 # http://127.0.0.1:4321
 `npm run build` usa `.env.production`, sem a entrada de desenvolvimento. O
 gerador do site copia `account/dist` para `site/dist/conta` quando
 `ACCOUNT_OPEN` está ligado em `site/config.mjs`.
+
+O build também gera `dist/.htaccess` (`vite.config.ts`): a volta ao `index.html`
+e os cabeçalhos de segurança, com a CSP feita do `VITE_API_URL` daquele build.
+A mesma CSP vai numa `<meta>` do `index.html`. Ela libera só os arquivos do site,
+a API, o botão do Google (`accounts.google.com/gsi/`) e o QR Code do Pix
+(`data:`). Algo novo vindo de fora precisa entrar ali, ou a página não carrega.
+`node site/serve.mjs` manda os mesmos cabeçalhos, lidos do `.htaccess`.

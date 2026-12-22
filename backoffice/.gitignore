@@ -4,3 +4,15 @@ dist
 *.log
 .DS_Store
 .env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p8
+*.p12
+*.pfx
+*credentials*.json
+*service-account*.json
+
+# O alvo do deploy: tem o usuário da hospedagem.
+.hostinger/site.json

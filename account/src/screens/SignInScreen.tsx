@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Hills, SiteHeader } from '../components/Site.tsx'
-import { messageOf, signInForDevelopment, signInWithGoogle, type Account } from '../lib/api.ts'
+import { messageOf, signInForDevelopment, signInNonce, signInWithGoogle, type Account } from '../lib/api.ts'
 import { CLIENT_ID, drawButton } from '../lib/google.ts'
 
 const DEV_LOGIN = import.meta.env.VITE_DEV_LOGIN === 'true'
@@ -9,14 +9,28 @@ export function SignInScreen({ onSignedIn }: { onSignedIn: (account: Account) =>
   const target = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!CLIENT_ID || !target.current) return
-    void drawButton(
-      target.current,
-      (idToken) => signInWithGoogle(idToken).then(onSignedIn, (e: unknown) => setError(messageOf(e))),
-      () => setError('Não foi possível carregar o Google. Confira a conexão e recarregue a página.'),
+  // Cada desenho do botão leva um nonce novo: o anterior foi gasto na tentativa.
+  const draw = useCallback(function drawWithFreshNonce() {
+    const el = target.current
+    if (!CLIENT_ID || !el) return
+    const unavailable = () => setError('Não foi possível carregar o Google. Confira a conexão e recarregue a página.')
+    signInNonce().then(
+      (nonce) =>
+        drawButton(
+          el,
+          nonce,
+          (idToken) =>
+            signInWithGoogle(idToken).then(onSignedIn, (e: unknown) => {
+              setError(messageOf(e))
+              drawWithFreshNonce()
+            }),
+          unavailable,
+        ),
+      (e: unknown) => setError(messageOf(e)),
     )
   }, [onSignedIn])
+
+  useEffect(draw, [draw])
 
   return (
     <>
