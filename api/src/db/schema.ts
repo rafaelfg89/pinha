@@ -34,6 +34,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
 
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow()
@@ -179,6 +180,22 @@ export const appleRevocation = pgTable('apple_revocation', {
   createdAt: createdAt(),
 })
 
+/**
+ * O `nonce` da entrada com Google no site. A API sorteia, a página entrega ao
+ * Google, e o `id_token` volta com ele dentro. Vale uma vez e por 10 minutos:
+ * um `id_token` vazado não abre sessão de novo. Só o hash fica aqui; o valor
+ * vai também num cookie `HttpOnly`, que prende a entrada ao navegador que pediu.
+ */
+export const webSignInNonce = pgTable(
+  'web_sign_in_nonce',
+  {
+    nonceHash: text().primaryKey(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('web_sign_in_nonce_expires').on(t.expiresAt)],
+)
+
 // ===================================================================== lojas
 
 /** `web` é a venda no site, cobrada pelo provedor de pagamento. As lojas ficaram de fora em 21/12/2026. */
@@ -299,11 +316,19 @@ export const webSubscription = pgTable(
     cancelledAt: timestamp({ withTimezone: true }),
     providerCancelledAt: timestamp({ withTimezone: true }),
     refundedAt: timestamp({ withTimezone: true }),
+    /**
+     * Troca de cartão: a contratação que esta substitui. O cartão é digitado numa
+     * página nova do Asaas, e a recorrência nova só cobra quando o período pago acabar.
+     */
+    replacesId: uuid().references((): AnyPgColumn => webSubscription.id, { onDelete: 'set null' }),
+    /** Na antiga: quem a substituiu. Só uma vence; outra que chegue depois é desfeita. */
+    replacedById: uuid().references((): AnyPgColumn => webSubscription.id, { onDelete: 'set null' }),
     lastSyncedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index('web_subscription_replaces').on(t.replacesId),
     uniqueIndex('web_subscription_checkout').on(t.checkoutRef),
     uniqueIndex('web_subscription_provider').on(t.providerRef),
     uniqueIndex('web_subscription_payment').on(t.paymentRef),
