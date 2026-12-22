@@ -12,6 +12,12 @@ export interface LiveActionEvent {
   action: LiveAction
   /** Id do link da sessão (o bookId, se o app mandar no estado; senão o sessionId). */
   id: string | null
+  /**
+   * Android: a chave da sessão que veio no link (`k`). Qualquer site ou app pode abrir um link
+   * `pinhabook://`, então quem ouvir tem de conferir com o id da sessão antes de agir
+   * (`decideSessionLink`). iOS: sempre null (o botão roda dentro do app).
+   */
+  key?: string | null
 }
 
 export interface LiveSubscription {

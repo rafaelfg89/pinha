@@ -18,11 +18,12 @@ import { clock } from '@/reading/timer'
 import { READABLE_WIDTH, useWindowLayout } from '@/theme/layout'
 import { minTouch, radius, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/useTheme'
+import { decideSessionLink } from '../../../modules/reading-live/src/surfaceModel'
 
 // Figma "Leitura física e cronômetro" › F04 (leitura), F05 (descanso) e F06 (fim da sessão).
-// O link do widget/notificação pode trazer ?action=pause|stop.
+// O link do widget/notificação pode trazer ?action=pause|resume|stop e a chave da sessão (&k=).
 export default function SessionScreen() {
-  const { bookId, action } = useLocalSearchParams<{ bookId: string; action?: string }>()
+  const { bookId, action, k } = useLocalSearchParams<{ bookId: string; action?: string; k?: string }>()
   const { t } = useI18n()
   const { c } = useTheme()
   const { gutter, height } = useWindowLayout()
@@ -33,12 +34,20 @@ export default function SessionScreen() {
   const handled = useRef(false)
   const dialog = useDialog()
 
-  // Ação vinda do widget (Pausar / Encerrar).
+  // Ação vinda da notificação (Pausar / Retomar / Encerrar). Só o link com a chave da sessão age
+  // sozinho; um link de fora (qualquer site pode abrir pinhabook://) nunca para o cronômetro sem a
+  // pessoa confirmar.
   useEffect(() => {
     if (handled.current || !session || !action) return
     handled.current = true
-    if (action === 'pause' || action === 'resume' || action === 'stop') void applyLiveAction(action, t)
-  }, [action, session, t])
+    const decision = decideSessionLink({ bookId, action, key: k }, session)
+    if (decision?.kind === 'apply') void applyLiveAction(decision.action, t)
+    else if (decision?.kind === 'confirm_stop') {
+      void dialog
+        .confirm({ title: t('session.stopTitle'), message: t('session.stopText'), confirm: t('session.stopConfirm'), cancel: t('session.keepReading') })
+        .then(ok => (ok ? stopSession() : undefined))
+    }
+  }, [action, bookId, k, session, t, dialog])
 
   // Troca de fase com o app aberto: atualiza a tela de bloqueio e avisa o leitor de tela.
   const lastPhase = useRef<string | null>(null)
