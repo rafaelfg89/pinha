@@ -169,18 +169,18 @@ O maior risco é a pessoa **assinar com uma conta do Google e usar o app com out
 
 | E-mail | Tipo | Situação |
 |---|---|---|
-| Boas-vindas à conta, com o que é gratuito e o que a assinatura traz | Oferta: precisa de descadastro | A fazer |
+| Boas-vindas à conta, com o que é gratuito e o que a assinatura traz | Oferta, com descadastro | Pronto. Sai no primeiro aceite dos termos (a conta pronta no app). A parte da Pinha Cloud só vai se houver plano anual à venda e a pessoa não tiver saído das ofertas |
 | Assinatura ativa, com recibo | Serviço | Pronto. A nota fiscal fica para quando o contador responder |
 | Renovação em 30 e em 7 dias | Serviço | Pronto |
 | Pagamento recusado | Serviço | Pronto |
 | Cancelamento e devolução confirmados | Serviço | Pronto |
-| Nuvem perto de ser apagada | Serviço | A fazer |
+| Livros perto de sair da nuvem | Serviço | Pronto. Sai uma vez, nos últimos 7 dias dos 90 de leitura. Não tem botão de baixar: os livros se baixam pelo app, e o botão leva de volta à assinatura |
 
 Nenhum e-mail real tinha saído até 22/12. O primeiro confirma a chave: ela passa a mostrar a data em "Last used", na lista de chaves do Resend.
 
 **Visual (22/12/2026):** o desenho está no Figma, na [seção E-mails](https://www.figma.com/design/cOzOxkseCgwcLbmbeE0fJm?node-id=136-3927) da página "Site e assinatura", com os componentes `v2/E-mail/*`. Cada e-mail é um cartão sobre papel colorido: sálvia quando está tudo certo, manteiga para lembrete e rosa para atenção. Tem selo de situação, resumo em linhas e colinas no rodapé. O HTML é feito de tabelas com estilo em linha. Fraunces e Shantell Sans vêm do site, e onde não carregam (no Gmail) ficam Georgia e Arial. **O logo e as colinas são imagens em `site/assets/email/`, publicadas junto com o site.** Se o site sair do ar ou mudar de endereço, os e-mails ficam sem elas.
 
-Ao desligar as ofertas, os e-mails de serviço continuam. A política de privacidade precisa dizer isso.
+**Descadastro (22/12/2026):** todo e-mail com oferta leva o link no rodapé e o cabeçalho `List-Unsubscribe` de um clique, que o Gmail mostra como botão. O link leva o id da conta com uma assinatura, sem e-mail. Abrir o link só mostra a página com o botão, porque antivírus e prévias abrem links sozinhos; quem descadastra é o botão. Ao sair das ofertas, os e-mails de serviço continuam, e a política de privacidade diz isso.
 
 ## 11. Como construir
 

@@ -105,7 +105,7 @@ export function coverageEnd(payments: Paid[], startsAfter: Date | null): Date | 
 
 // ---------------------------------------------------------------- contratar
 
-async function emailOf(db: Database, accountId: string): Promise<string | null> {
+export async function emailOf(db: Database, accountId: string): Promise<string | null> {
   const [row] = await db.select({ sealed: account.emailEncrypted }).from(account).where(eq(account.id, accountId)).limit(1)
   try {
     return row?.sealed ? decrypt(row.sealed) : null

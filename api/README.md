@@ -233,6 +233,22 @@ sozinho: ele só diz onde olhar, e `syncSubscription` pergunta ao Asaas e
 recalcula tudo. É o mesmo caminho da volta do pagamento e do laço de hora em hora.
 
 A sessão do site é um cookie `HttpOnly` lido só em `/v1/web/*` (`src/auth/web.ts`).
+
+### E-mails
+
+Os de serviço da assinatura saem de `modules/billing.ts` (marcados em
+`billing_notice`); os da conta, de `modules/accountMail.ts` (marcados em
+`account_notice`): boas-vindas no primeiro aceite dos termos, e o aviso de que
+os livros vão sair da nuvem, 7 dias antes. A marca vem antes do envio e sai se
+ele falhar; o laço de hora em hora manda de novo. Sem `RESEND_API_KEY`, nada sai.
+
+| Rota | |
+|---|---|
+| `GET /v1/mail/unsubscribe?t=` | (público) a página com o botão de descadastro. Abrir não descadastra |
+| `POST /v1/mail/unsubscribe?t=` | (público) sai das ofertas (`account.offers_opted_out_at`). É também o "um clique" do `List-Unsubscribe` |
+
+O `t` é o id da conta com uma assinatura dele (`purposeMac`), sem e-mail.
+Só tira das ofertas: os avisos de serviço continuam.
 As outras rotas seguem com `Authorization`.
 
 **Testar sem conta no Asaas:** `npm run fake:asaas` abre um provedor de mentira
