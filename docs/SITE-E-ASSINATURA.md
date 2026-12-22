@@ -61,7 +61,7 @@ _Conta com cartão, nota fiscal de R$ 0,49, 6% de imposto e R$ 6 de armazenament
 |---|---|---|
 | Ler, dicionário, metas, livros de papel | Sim | Sim |
 | Participar de clubes | Sim | Sim |
-| Guardar livros na nuvem e sincronizar aparelhos | | Sim |
+| Guardar livros na nuvem e sincronizar aparelhos | | Sim, até 2 GB |
 | Criar clubes | | Sim |
 | Preço | R$ 0 | **R$ 59,90 por ano** ou R$ 7,90 por mês |
 

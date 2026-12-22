@@ -96,7 +96,7 @@ As lojas obrigam o uso da cobrança delas para assinaturas digitais no celular. 
 - **Coleções:** livros, posições, marcadores, destaques, palavras, ocorrências, estatísticas por dia, metas, livros de papel, sessões e notas. A palavra é única por idioma e termo; dois aparelhos que salvam a mesma palavra offline são juntados pelo servidor.
 - **Livros:** identificados pelo MD5 que o app calcula (o Windows passa a calcular o MD5 também). Na mesma conta, o mesmo arquivo nunca sobe duas vezes. Entre contas, cada uma envia o arquivo inteiro — saber o hash não dá o livro a ninguém — e o servidor guarda uma cópia só, pelo SHA-256 que ele mesmo calcula.
 - **Envio pelo celular:** em partes de até 8 MB, retomável de onde parou. O servidor confere o MD5, o formato pelos bytes e recusa DRM (Adobe, LCP, FairPlay, Kindle/Mobipocket). O que sobe pelo celular aparece no Windows e na web pelo próprio sync.
-- **Cota:** por conta (10 GB de exemplo), contada pelo tamanho de cada livro.
+- **Cota:** 2 GB por assinante (decisão de 22/12/2026), contada pelo tamanho de cada livro. `CLOUD_QUOTA_BYTES` na API.
 - **Arquivos privados:** nada é público; o download é por link assinado que vale 5 minutos, para um arquivo e uma conta.
 - **Offline:** tudo continua local. O sync alcança quando a internet volta.
 
@@ -136,7 +136,7 @@ A nuvem é um **armário pessoal**: arquivos privados, sem compartilhamento nem 
 ## 9. Decisões pendentes
 
 - Onde o servidor roda: VPS própria ou Postgres gerenciado (a API é a mesma; os livros precisam de disco persistente com backup).
-- Preço mensal e anual, e cota de armazenamento (o seed usa R$ 9,90 / R$ 89,90 e 10 GB só de exemplo).
+- ~~Preço mensal e anual, e cota de armazenamento~~ → **decidido:** R$ 7,90 por mês ou R$ 59,90 por ano, e 2 GB por assinante (22/12/2026).
 - Domínio da API (HTTPS obrigatório para o retorno da Apple).
 - ~~Login: só e-mail, ou também Apple e Google~~ → **decidido: só Google e Apple** (20/12/2026).
 - Contas de desenvolvedor:

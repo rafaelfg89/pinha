@@ -186,8 +186,8 @@ const envShape = z.object({
   MAX_BOOK_BYTES: z.coerce.number().int().positive().default(300 * 1024 * 1024),
   /** Teto de uma parte do envio. Pequena o bastante para o 4G não perder tudo. */
   UPLOAD_CHUNK_MAX_BYTES: z.coerce.number().int().positive().default(8 * 1024 * 1024),
-  /** Cota da Pinha Cloud por conta. */
-  CLOUD_QUOTA_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024 * 1024),
+  /** Cota da Pinha Cloud por assinante: 2 GB, decisão do dono do produto em 22/12/2026. */
+  CLOUD_QUOTA_BYTES: z.coerce.number().int().positive().default(2 * 1024 * 1024 * 1024),
   /** Quanto tempo a nuvem fica só leitura depois que a assinatura acaba. */
   CLOUD_GRACE_DAYS: z.coerce.number().int().positive().default(90),
   /** Vida de uma URL de download. */
