@@ -76,7 +76,7 @@ O schema completo está em [`api/src/db/schema.ts`](../api/src/db/schema.ts). Pa
 | `events` | `event_id` (gerado no app; reenvio não duplica), `ts` (hora do aparelho), `received_at`, `anon_id`, `user_id`, `platform`, `app_version`, `name`, `props`, `schema_version`. **Particionada por mês**; chave `(event_id, ts)` |
 | `daily_metrics` | `(day, platform, metric) → value`: o que fica depois da retenção, sem ninguém dentro |
 | `identities` | `anon_id → user_id`, ligada no login, só com consentimento |
-| `analytics_consent` | o histórico de consentimento de quem tem conta |
+| `analytics_consent` | o histórico de consentimento de quem tem conta: uma linha por mudança de escolha (repetir a mesma resposta não grava de novo) |
 | `terms_acceptance` | que versão dos termos cada conta aceitou, e quando |
 | `analytics_rejection` | `(day, reason, event_name) → count`: eventos recusados, sem o conteúdo |
 | `admin_audit` | `at`, administrador, `action`, alvo (pseudônimo), IP, detalhe sem dado pessoal |

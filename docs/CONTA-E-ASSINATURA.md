@@ -94,6 +94,8 @@ As lojas obrigam o uso da cobrança delas para assinaturas digitais no celular. 
   - palavras: únicas por (usuário, palavra), e as ocorrências somam;
   - estatísticas: um registro por aparelho, e os totais somam.
 - **Coleções:** livros, posições, marcadores, destaques, palavras, ocorrências, estatísticas por dia, metas, livros de papel, sessões e notas. A palavra é única por idioma e termo; dois aparelhos que salvam a mesma palavra offline são juntados pelo servidor.
+- **Chave já ocupada:** mover um marcador para uma página que já tem marcador, ou corrigir uma palavra para um termo que já existe, não derruba a sincronização. Só aquela mudança é recusada (`NATURAL_KEY_TAKEN`) e o resto segue; o registro do servidor fica como estava. Se o outro registro já foi apagado, a mudança entra.
+- **Tetos da conta gratuita** (`rejected`, uma mudança por vez): 16 KB por registro, medido depois da fusão; 50 mil registros; 20 MB de dados de leitura por conta. Apagar e encolher passam sempre. Na palavra, a contagem de consultas guarda até 20 aparelhos, os que mais consultaram.
 - **Livros:** identificados pelo MD5 que o app calcula (o Windows passa a calcular o MD5 também). Na mesma conta, o mesmo arquivo nunca sobe duas vezes. Entre contas, cada uma envia o arquivo inteiro — saber o hash não dá o livro a ninguém — e o servidor guarda uma cópia só, pelo SHA-256 que ele mesmo calcula.
 - **Envio pelo celular:** em partes de até 8 MB, retomável de onde parou. O servidor confere o MD5, o formato pelos bytes e recusa DRM (Adobe, LCP, FairPlay, Kindle/Mobipocket). O que sobe pelo celular aparece no Windows e na web pelo próprio sync.
 - **Cota:** por conta (10 GB de exemplo), contada pelo tamanho de cada livro.

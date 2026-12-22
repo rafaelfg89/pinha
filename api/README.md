@@ -183,8 +183,25 @@ Coleções e campos (`updatedAt`/`deletedAt` em milissegundos):
 **Sincronizar é da conta gratuita.** Basta ter aceitado os termos a partir de
 2026-12-22, que explicam esta guarda; antes disso a resposta é
 `403 TERMS_REQUIRED`. O que a assinatura libera são os arquivos (abaixo), e o fim
-dela apaga só os arquivos. Cada conta guarda até 50 mil registros; o que passar
-volta em `rejected` com `TOO_MANY_RECORDS`.
+dela apaga só os arquivos.
+
+Tetos da conta gratuita, para que ninguém use a sincronização como depósito.
+Cada mudança que passa volta sozinha em `rejected`; o resto do lote segue:
+
+| `code` | quando |
+|---|---|
+| `INVALID_DATA` | `data` fora do formato da coleção |
+| `RECORD_TOO_LARGE` | o registro guardado, **depois da fusão**, passaria de 16 KB |
+| `TOO_MANY_RECORDS` | a conta já tem 50 mil registros |
+| `TOO_MUCH_DATA` | os dados da conta passariam de 20 MB |
+| `NATURAL_KEY_TAKEN` | a mudança leva um registro para a chave natural de **outro** registro vivo (o marcador movido para uma página que já tem marcador, a palavra corrigida para um termo que já existe). O registro do servidor fica como estava |
+
+Apagar e encolher passam sempre, mesmo com a conta no teto. A chave de uma
+lápide fica livre para quem chegar. Na palavra, o servidor guarda a contagem de
+até 20 aparelhos (os que mais consultaram); cada um vai até 1 milhão.
+
+`POST /v1/me/analytics-consent` só grava quando a escolha muda: repetir a mesma
+resposta não cria outra linha no histórico.
 
 ### Livros na nuvem
 
