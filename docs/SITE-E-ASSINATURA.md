@@ -1,6 +1,6 @@
 # Site, conta e assinatura na web
 
-_Escrito em 21/12/2026. Decisão do Rafael nesse dia: **nenhum pagamento pelas lojas**. Assinatura do app e clubes pagos são contratados, geridos e cancelados no site, num lugar só. Este documento substitui a seção 4 de [CONTA-E-ASSINATURA.md](CONTA-E-ASSINATURA.md) (cobrança pelas lojas). **Situação:** site, área da conta e cobrança construídos em 21/12/2026 e testados com um Asaas simulado. Falta testar no Sandbox deles e publicar (seção 12)._
+_Escrito em 21/12/2026. Decisão do Rafael nesse dia: **nenhum pagamento pelas lojas**. Assinatura do app e clubes pagos são contratados, geridos e cancelados no site, num lugar só. Este documento substitui a seção 4 de [CONTA-E-ASSINATURA.md](CONTA-E-ASSINATURA.md) (cobrança pelas lojas). **Situação em 22/12/2026:** cobrança testada no Sandbox do Asaas. Em produção estão no ar a API com o Asaas, os preços, os e-mails pelo Resend e a área da conta em `/conta/`. **Quem chega a `/conta/` já consegue assinar.** O site ainda não anuncia a venda (`SALES_OPEN` desligado). Antes de anunciar faltam a chave Pix, o saldo para devoluções e a nuvem nos aplicativos (seção 12)._
 
 ## 1. O modelo
 
@@ -165,16 +165,20 @@ O maior risco é a pessoa **assinar com uma conta do Google e usar o app com out
 
 ## 10. E-mails
 
-O servidor ainda não envia nenhum. O domínio de envio já está pronto no Resend, com limite de **100 por dia e 3.000 por mês**.
+**Ligados em produção em 22/12/2026.** O servidor envia pelo Resend, de `Pinha Book <pinhabook@mail.studioaraucaria.com>`, e as respostas vão para `contato@studioaraucaria.com`. A chave do servidor só envia e só por esse domínio. O plano gratuito do Resend permite **100 por dia e 3.000 por mês**. Os textos estão em `api/src/billing/mail.ts`, só em português, porque a venda é só no Brasil.
 
-| E-mail | Tipo |
-|---|---|
-| Boas-vindas à conta, com o que é gratuito e o que a assinatura traz | Oferta: precisa de descadastro |
-| Assinatura ativa, recibo e nota | Serviço |
-| Renovação em 30 e em 7 dias | Serviço |
-| Pagamento recusado | Serviço |
-| Cancelamento e devolução confirmados | Serviço |
-| Nuvem perto de ser apagada | Serviço |
+| E-mail | Tipo | Situação |
+|---|---|---|
+| Boas-vindas à conta, com o que é gratuito e o que a assinatura traz | Oferta: precisa de descadastro | A fazer |
+| Assinatura ativa, com recibo | Serviço | Pronto. A nota fiscal fica para quando o contador responder |
+| Renovação em 30 e em 7 dias | Serviço | Pronto |
+| Pagamento recusado | Serviço | Pronto |
+| Cancelamento e devolução confirmados | Serviço | Pronto |
+| Nuvem perto de ser apagada | Serviço | A fazer |
+
+Nenhum e-mail real tinha saído até 22/12. O primeiro confirma a chave: ela passa a mostrar a data em "Last used", na lista de chaves do Resend.
+
+**Visual (22/12/2026):** o desenho está no Figma, na [seção E-mails](https://www.figma.com/design/cOzOxkseCgwcLbmbeE0fJm?node-id=136-3927) da página "Site e assinatura", com os componentes `v2/E-mail/*`. Cada e-mail é um cartão sobre papel colorido: sálvia quando está tudo certo, manteiga para lembrete e rosa para atenção. Tem selo de situação, resumo em linhas e colinas no rodapé. O HTML é feito de tabelas com estilo em linha. Fraunces e Shantell Sans vêm do site, e onde não carregam (no Gmail) ficam Georgia e Arial. **O logo e as colinas são imagens em `site/assets/email/`, publicadas junto com o site.** Se o site sair do ar ou mudar de endereço, os e-mails ficam sem elas.
 
 Ao desligar as ofertas, os e-mails de serviço continuam. A política de privacidade precisa dizer isso.
 
@@ -246,16 +250,18 @@ As etapas 3 e 4 podem andar enquanto você resolve o provedor e o contador.
 
 1. Terminar o teste no Sandbox do Asaas ([passo a passo](../api/README.md)). **Feito em 21/12/2026, no cartão:** pagar, trocar para mensal e desfazer, cancelar e devolver, todos conferidos no Sandbox. O filtro `checkoutSession` da documentação voltou vazio lá; a API agora procura a primeira cobrança pela data e confere o checkout de cada uma. **Pix na nossa tela, também feito:** gerar, ver o QR Code e o código, pagar (pelo comando de teste do Sandbox) e ativar. O Sandbox só entrega o código com chave Pix cadastrada; sem ela, agora o Pix nem começa e a pessoa fica na tela de assinar. **A devolução no Pix foi recusada por "Saldo insuficiente":** o Asaas devolve do saldo da conta, que recebeu o valor menos a taxa. Em produção, manter no Asaas saldo para cobrir as devoluções dos últimos 7 dias. **Falta:** devolução no Pix com saldo, cartão recusado e renovação.
 2. ~~Autorizar `https://pinha.studioaraucaria.com` na credencial web do Google Cloud, para o login no site.~~ **Feito em 22/12/2026**, junto com a área da conta no ar em `/conta/` (`ACCOUNT_OPEN`); a venda segue fechada (`SALES_OPEN`).
-3. Conta de produção no Asaas, chave de API, **chave Pix cadastrada** (sem ela o Asaas recusa o Pix), **saldo reservado para devoluções** (no Pix, a devolução sai do saldo), avisos cadastrados e chave de envio do Resend, nas variáveis do servidor. **Em 22/12/2026:** chave de produção, ambiente, segredo e endereço da conta no servidor, e aviso cadastrado no Asaas com os 11 eventos. Falta a chave Pix, o saldo, o Resend e gravar os preços (`npm run plans:set` no banco de produção).
+3. Conta de produção no Asaas, chave de API, **chave Pix cadastrada** (sem ela o Asaas recusa o Pix), **saldo reservado para devoluções** (no Pix, a devolução sai do saldo), avisos cadastrados e chave de envio do Resend, nas variáveis do servidor. **Em 22/12/2026:** chave de produção, ambiente, segredo e endereço da conta no servidor, e aviso cadastrado no Asaas com os 11 eventos. Também em 22/12, **preços gravados** no banco de produção, anual de R$ 59,90 e mensal de R$ 7,90, os dois ligados, e **chave de envio do Resend** no servidor. **Falta:** a chave Pix e o saldo.
 4. Nota fiscal automática: falta o contador dizer o código do serviço e o imposto.
 5. Ligar a nuvem nos aplicativos. **Sem ela, quem assina não recebe o que comprou.**
-6. Virar as chaves em `site/config.mjs` e publicar.
+6. Virar `SALES_OPEN` em `site/config.mjs` e publicar. `ACCOUNT_OPEN` já está ligado.
+
+**Atenção:** com os preços gravados, a API já responde que a venda está aberta. Quem entra em `/conta/` vê a opção de assinar e consegue pagar, mesmo antes dos itens 3 e 5. O site só não divulga. Para fechar de novo, desligue os planos no banco.
 
 **Ficou para depois do Sandbox:** trocar o cartão pela área da conta. Hoje, se a renovação falha, a pessoa paga por outra página do Asaas ("Resolver agora").
 
 ## 13. Decisões para você
 
-1. **Plano mensal:** oferecer também, a R$ 7,90? O anual de R$ 59,90 está decidido.
+1. ~~**Plano mensal:** oferecer também, a R$ 7,90?~~ **Decidido em 22/12/2026:** sim. Os dois planos foram gravados ligados.
 2. **Venda só no Brasil no começo?** Recomendo que sim. O site em inglês e espanhol continua, sem preço.
 3. **iPhone:** deixar para depois, sabendo que ali o pagamento só na web pode não passar?
 

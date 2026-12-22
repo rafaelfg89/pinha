@@ -524,7 +524,8 @@ export async function refund(db: Database, accountId: string): Promise<void> {
     .returning()
   await writeRight(db, marked!)
   await stopRenewal(db, marked!).catch(() => undefined)
-  await sendNotice(db, marked!, 'refunded', refundedMail())
+  const refundedCents = payments.filter((p) => p.status === 'paid').reduce((sum, p) => sum + p.amountCents, 0)
+  await sendNotice(db, marked!, 'refunded', refundedMail(refundedCents || null, marked!.method))
 }
 
 /** Antes de a conta sumir: nenhuma cobrança nova depois disso, mesmo que o Asaas esteja fora do ar agora. */
@@ -654,7 +655,7 @@ async function sendNotice(db: Database, sub: WebSubscription, kind: string, mail
 
 async function notify(db: Database, sub: WebSubscription, covered: boolean): Promise<void> {
   if (!covered || !sub.paidUntil || sub.refundedAt) return
-  await sendNotice(db, sub, 'activated', welcomeMail(sub.paidUntil, autoRenews(sub)))
+  await sendNotice(db, sub, 'activated', await welcomeFor(db, sub))
   const [overdue] = await db
     .select()
     .from(webPayment)
@@ -663,6 +664,25 @@ async function notify(db: Database, sub: WebSubscription, covered: boolean): Pro
   if (overdue && autoRenews(sub)) {
     await sendNotice(db, sub, `payment_failed:${overdue.id}`, paymentFailedMail(new Date(sub.paidUntil.getTime() + GRACE_DAYS * DAY)))
   }
+}
+
+/** O recibo do e-mail de boas-vindas: o plano e o último valor pago. */
+async function welcomeFor(db: Database, sub: WebSubscription): Promise<Mail> {
+  const plan = (await listPlans(db)).find((p) => p.productId === sub.productId)
+  const [paid] = await db
+    .select({ amountCents: webPayment.amountCents })
+    .from(webPayment)
+    .where(and(eq(webPayment.subscriptionId, sub.id), eq(webPayment.status, 'paid')))
+    .orderBy(desc(webPayment.paidAt))
+    .limit(1)
+  return welcomeMail({
+    until: sub.paidUntil!,
+    renews: autoRenews(sub),
+    period: plan?.period ?? null,
+    amountCents: paid?.amountCents ?? plan?.priceCents ?? null,
+    method: sub.method,
+    cardLastDigits: sub.cardLastDigits,
+  })
 }
 
 /** Anual: avisa 30 e 7 dias antes de renovar (cartão) ou de acabar (Pix). */
@@ -684,7 +704,7 @@ export async function sendRenewalNotices(db: Database): Promise<number> {
   for (const sub of due) {
     const days = (sub.paidUntil!.getTime() - Date.now()) / DAY <= 7 ? 7 : 30
     const next = plans.find((p) => p.productId === (sub.nextProductId ?? sub.productId))!
-    await sendNotice(db, sub, `renewal_${days}:${localDay(sub.paidUntil!)}`, renewalMail(sub.paidUntil!, next.priceCents, autoRenews(sub)))
+    await sendNotice(db, sub, `renewal_${days}:${localDay(sub.paidUntil!)}`, renewalMail({ at: sub.paidUntil!, daysLeft: days, renews: autoRenews(sub), period: next.period, amountCents: next.priceCents, cardLastDigits: sub.cardLastDigits }))
   }
   return due.length
 }
