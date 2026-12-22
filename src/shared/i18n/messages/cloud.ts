@@ -48,7 +48,7 @@ const pt = {
   'cloud.none.body': 'A Pinha Cloud guarda os seus livros e leva cada um ao celular e ao computador.',
   'cloud.none.benefit1': 'Seus livros no celular e no computador',
   'cloud.none.benefit2': 'Guardados mesmo se o aparelho faltar',
-  'cloud.none.benefit3': 'Até 10 GB de livros',
+  'cloud.none.benefit3': 'Até 2 GB de livros',
   'cloud.none.button': 'Conhecer a Pinha Cloud'
 }
 
@@ -98,7 +98,7 @@ export const cloud: Catalog<typeof pt> = {
     'cloud.none.body': 'Pinha Cloud keeps your books safe and takes each one to your phone and your computer.',
     'cloud.none.benefit1': 'Your books on your phone and your computer',
     'cloud.none.benefit2': 'Safe even if a device goes missing',
-    'cloud.none.benefit3': 'Up to 10 GB of books',
+    'cloud.none.benefit3': 'Up to 2 GB of books',
     'cloud.none.button': 'Discover Pinha Cloud'
   },
   es: {
@@ -145,7 +145,7 @@ export const cloud: Catalog<typeof pt> = {
     'cloud.none.body': 'Pinha Cloud guarda tus libros y lleva cada uno al celular y a la computadora.',
     'cloud.none.benefit1': 'Tus libros en el celular y en la computadora',
     'cloud.none.benefit2': 'Guardados aunque falte un dispositivo',
-    'cloud.none.benefit3': 'Hasta 10 GB de libros',
+    'cloud.none.benefit3': 'Hasta 2 GB de libros',
     'cloud.none.button': 'Conocer Pinha Cloud'
   }
 }
