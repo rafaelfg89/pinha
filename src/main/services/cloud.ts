@@ -1,6 +1,6 @@
 import { app, shell, type BrowserWindow } from 'electron'
 import { createWriteStream, existsSync } from 'node:fs'
-import { mkdir, open, rename, rm } from 'node:fs/promises'
+import { mkdir, open, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -257,31 +257,18 @@ async function download(docId: string): Promise<string> {
     emit()
     const part = `${dest}.part`
     try {
-      const link = await downloadUrl(transport, twin.md5)
       await mkdir(booksDir(), { recursive: true })
-      const res = await fetch(link.url, { signal: AbortSignal.timeout(60 * 60_000) })
-      if (!res.ok || !res.body) throw new Error(`download ${res.status}`)
-      const total = link.sizeBytes || Number(res.headers.get('content-length')) || 0
-      let received = 0
-      let shown = 0
-      const meter = new Transform({
-        transform(chunk: Buffer, _enc, done) {
-          received += chunk.length
-          const ratio = total ? Math.min(1, received / total) : 0
-          // Avisa a tela a cada 2%, não a cada pedaço.
-          if (ratio - shown >= 0.02) {
-            shown = ratio
-            downloads.set(docId, ratio)
-            emit()
-          }
-          done(null, chunk)
+      // O pedaço guardado não bate com a nuvem (arquivo trocado, disco com problema): recomeça do zero, uma vez.
+      if (!(await fetchInto(docId, twin.md5, part))) {
+        await rm(part, { force: true })
+        if (!(await fetchInto(docId, twin.md5, part))) {
+          await rm(part, { force: true })
+          throw new Error('arquivo diferente do da nuvem')
         }
-      })
-      await pipeline(Readable.fromWeb(res.body as WebReadableStream), meter, createWriteStream(part))
-      if ((await hashFile(part)).md5 !== twin.md5) throw new Error('arquivo diferente do da nuvem')
+      }
       await rename(part, dest)
     } catch (err) {
-      await rm(part, { force: true }).catch(() => {})
+      // O que já chegou fica em `.part`: a próxima tentativa continua dali, sem baixar de novo.
       if (!(err instanceof ApiError && err.status === 0)) console.error('[nuvem] download falhou', err instanceof ApiError ? `${err.status} ${err.code}` : err)
       throw new Error(t('cloud.error.download'))
     }
@@ -290,6 +277,63 @@ async function download(docId: string): Promise<string> {
   const [doc] = await importPaths([dest])
   if (!doc) throw new Error(t('cloud.error.download'))
   return doc.id
+}
+
+const sizeOf = (path: string): Promise<number> => stat(path).then((s) => s.size, () => 0)
+
+/**
+ * Baixa o livro para `part`, continuando do tamanho que ele já tem (`Range: bytes=N-`), com um link
+ * assinado novo a cada tentativa. Devolve se o arquivo completo bate com o MD5 da nuvem.
+ */
+async function fetchInto(docId: string, md5: string, part: string): Promise<boolean> {
+  const link = await downloadUrl(transport, md5)
+  const total = link.sizeBytes > 0 ? link.sizeBytes : 0
+  let offset = await sizeOf(part)
+  if (total && offset > total) {
+    await rm(part, { force: true })
+    offset = 0
+  }
+  if (!total || offset < total) {
+    const get = (from: number): Promise<Response> =>
+      fetch(link.url, { headers: from ? { range: `bytes=${from}-` } : {}, signal: AbortSignal.timeout(60 * 60_000) })
+    let res = await get(offset)
+    if (res.status === 416) {
+      // A nuvem não tem esse trecho: o pedaço guardado não é deste arquivo.
+      await res.body?.cancel()
+      await rm(part, { force: true })
+      offset = 0
+      res = await get(0)
+    }
+    if (!res.ok || !res.body) throw new Error(`download ${res.status}`)
+    if (res.status === 206) {
+      // Continua só se o trecho começa exatamente onde o pedaço guardado termina.
+      const start = /^bytes (\d+)-/.exec(res.headers.get('content-range') ?? '')
+      if (!start || Number(start[1]) !== offset) {
+        await res.body.cancel()
+        return false
+      }
+    } else offset = 0 // 200: o servidor mandou o arquivo inteiro, que substitui o pedaço
+    const size = total || offset + Number(res.headers.get('content-length')) || 0
+    let received = offset
+    let shown = size ? received / size : 0
+    downloads.set(docId, shown)
+    emit()
+    const meter = new Transform({
+      transform(chunk: Buffer, _enc, done) {
+        received += chunk.length
+        const ratio = size ? Math.min(1, received / size) : 0
+        // Avisa a tela a cada 2%, não a cada pedaço.
+        if (ratio - shown >= 0.02) {
+          shown = ratio
+          downloads.set(docId, ratio)
+          emit()
+        }
+        done(null, chunk)
+      }
+    })
+    await pipeline(Readable.fromWeb(res.body as WebReadableStream), meter, createWriteStream(part, { flags: offset ? 'a' : 'w' }))
+  }
+  return (await hashFile(part)).md5 === md5
 }
 
 /** Baixa, um por vez, todos os livros da nuvem que ainda não estão aqui. */
