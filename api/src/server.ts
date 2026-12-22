@@ -5,6 +5,7 @@ import Fastify, { type FastifyRequest } from 'fastify'
 import { adminAuthRoutes } from './auth/admin.ts'
 import { authRoutes } from './auth/routes.ts'
 import { env } from './env.ts'
+import { trustNearestProxies } from './lib/proxy.ts'
 import { registerErrorHandling } from './lib/http.ts'
 import { adminRoutes } from './routes/admin.ts'
 import { billingRoutes } from './routes/billing.ts'
@@ -50,7 +51,8 @@ export async function createServer() {
         ? { transport: { target: 'pino-pretty', options: { translateTime: 'HH:MM:ss' } } }
         : {}),
     },
-    trustProxy: env.NODE_ENV === 'production',
+    // O IP de cada pedido, que os tetos usam: ver lib/proxy.ts.
+    trustProxy: trustNearestProxies(env.NODE_ENV === 'production' ? env.TRUST_PROXY_HOPS : 0),
     requestIdHeader: 'x-request-id',
     // Teto do JSON comum. As rotas que precisam de mais (sync, partes do
     // envio) dizem o próprio teto.
@@ -90,14 +92,15 @@ export async function createServer() {
     (_req, body, done) => done(null, Object.fromEntries(new URLSearchParams(body as string))),
   )
 
-  // Teto global, por aparelho quando o app diz qual é, senão por IP.
+  /*
+    Teto global por IP. Nunca por cabeçalho que o cliente escolhe (como o
+    x-device-id): trocar o valor a cada pedido zeraria o teto. Quem precisa de
+    teto por conta tem o próprio, depois de saber quem é (cobrança).
+  */
   await app.register(rateLimit, {
     max: 300,
     timeWindow: '1 minute',
-    keyGenerator: (req) => {
-      const device = req.headers['x-device-id']
-      return typeof device === 'string' && device.length <= 100 ? `d:${device}` : `ip:${req.ip}`
-    },
+    keyGenerator: (req) => `ip:${req.ip}`,
   })
 
   registerErrorHandling(app)

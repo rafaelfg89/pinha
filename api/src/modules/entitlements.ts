@@ -57,12 +57,19 @@ export type CloudAccess = {
 
 const LIVE: EntitlementStatus[] = ['active', 'grace']
 
+/** Segunda barreira do env.ts: no ar, um pagamento do Sandbox do Asaas não libera nada. */
+export function entitlementCounts(row: { store: string; environment: string }, nodeEnv: string = env.NODE_ENV): boolean {
+  return !(nodeEnv === 'production' && row.store === 'web' && row.environment === 'sandbox')
+}
+
 export async function cloudAccess(db: Database | Transaction, accountId: string): Promise<CloudAccess> {
-  const rows = await db
-    .select()
-    .from(entitlement)
-    .where(eq(entitlement.accountId, accountId))
-    .orderBy(desc(entitlement.expiresAt))
+  const rows = (
+    await db
+      .select()
+      .from(entitlement)
+      .where(eq(entitlement.accountId, accountId))
+      .orderBy(desc(entitlement.expiresAt))
+  ).filter((row) => entitlementCounts(row))
 
   const now = Date.now()
   const live = rows.find((r) => LIVE.includes(r.status) && (!r.expiresAt || r.expiresAt.getTime() > now))

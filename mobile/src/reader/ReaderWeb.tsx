@@ -9,6 +9,7 @@ import { WebView as RNWebView, type WebViewMessageEvent, type WebViewProps } fro
 import type { BookFormat } from '@/lib/formats'
 import type { ReaderFont, WebSettings } from './appearance'
 import { MAX_MESSAGE_CHARS, parseReaderEvent } from './readerEvents'
+import { allowReaderNavigation, BASE_URL } from './readerNavigation'
 
 // Página de leitura (assets/reader/*.html, gerada por scripts/build-reader.mjs)
 // dentro de uma WebView. O livro vai em pedaços base64; a página responde com
@@ -29,6 +30,7 @@ export type ReaderEvent =
   | { type: 'text'; chunks: { page: number; locator: string; label: string | null; text: string }[] }
   | { type: 'textDone' }
   | { type: 'error'; message: string; fatal?: boolean }
+  | { type: 'link'; href: string }
 
 export interface ReaderHandle {
   next(): void
@@ -53,9 +55,6 @@ interface WebViewHandle {
   reload(): void
 }
 const WebView = RNWebView as unknown as ComponentType<WebViewProps & RefAttributes<WebViewHandle>>
-
-// Origem fixa e sem rede: dá à página um endereço "de verdade" (workers e blobs funcionam).
-const BASE_URL = 'https://reader.pinhabook.app/'
 
 const FONT_FILES: Record<Exclude<ReaderFont, 'original'>, { family: string; module: number }> = {
   literata: { family: 'Literata', module: Literata_400Regular },
@@ -229,8 +228,8 @@ export const ReaderWeb = forwardRef<ReaderHandle, Props>(function ReaderWeb({ fi
       textZoom={100}
       overScrollMode="never"
       bounces={false}
-      // links externos do livro não abrem dentro do leitor
-      onShouldStartLoadWithRequest={req => req.url.startsWith(BASE_URL) || req.url.startsWith('about:') || req.url.startsWith('blob:') || req.url.startsWith('data:')}
+      // links do livro não abrem dentro do leitor: chegam como evento 'link'
+      onShouldStartLoadWithRequest={req => allowReaderNavigation(req.url, req.isTopFrame)}
       // o sistema matou a página (pouca memória): recarrega e reabre na última posição
       onContentProcessDidTerminate={reloadPage}
       onRenderProcessGone={reloadPage}

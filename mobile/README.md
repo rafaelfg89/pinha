@@ -23,6 +23,7 @@ npm run typecheck
 npm run lint
 npm run test:timer
 npm run test:account                 # conta, termos e dados compartilhados
+npm run test:reader                  # origem, navegação, links e CSP do leitor
 # sincronização com o Windows: cd ../api; npm run test:sync-apps
 npx expo-doctor
 npx expo export --platform android   # confere que o pacote JavaScript compila

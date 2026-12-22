@@ -26,6 +26,19 @@ async function loadViewer() {
   return import('pdfjs-dist/legacy/web/pdf_viewer.mjs')
 }
 
+// Link para fora do PDF: o leitor não sai do lugar; o app pergunta se abre no navegador.
+document.addEventListener(
+  'click',
+  e => {
+    const a = e.target instanceof Element ? e.target.closest('a[href]') : null
+    if (!a || !/^https?:/i.test(a.href)) return
+    e.preventDefault()
+    e.stopPropagation()
+    post({ type: 'link', href: a.href })
+  },
+  true,
+)
+
 on('open', async ({ file, locator, settings }) => {
   applySettings(settings)
   const { EventBus, PDFLinkService, PDFViewer, LinkTarget } = await loadViewer()

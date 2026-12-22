@@ -64,7 +64,8 @@
     "build:legal": "node scripts/build-legal.mjs",
     "test:timer": "node scripts/test-timer.mjs",
     "test:account": "node scripts/test-account.mjs",
-    "test:lookup": "node scripts/test-book-lookup.mjs"
+    "test:lookup": "node scripts/test-book-lookup.mjs",
+    "test:reader": "node scripts/test-reader.mjs"
   },
   "private": true
 }

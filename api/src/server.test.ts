@@ -16,6 +16,9 @@ import { eq } from 'drizzle-orm'
 import { closeConnection, db } from './db/client.ts'
 import { events } from './db/schema.ts'
 import { env } from './env.ts'
+import Fastify from 'fastify'
+import { trustNearestProxies } from './lib/proxy.ts'
+import { entitlementCounts } from './modules/entitlements.ts'
 import { createServer } from './server.ts'
 import { cleanupAccounts, device, googleToken, grantCloud, installProviderKeys, md5, pdf, trackAccount } from './test/helpers.ts'
 
@@ -243,6 +246,51 @@ describe('o servidor', () => {
       last = (await app.inject({ method: 'POST', url: '/v1/auth/refresh', payload: { refreshToken: 'x'.repeat(30) }, remoteAddress: '10.9.9.9' })).statusCode
     }
     assert.equal(last, 429)
+  })
+
+  it('o IP vem do proxy, não da parte do X-Forwarded-For que o cliente escreve', async () => {
+    const probe = async (hops: number) => {
+      const app = Fastify({ trustProxy: trustNearestProxies(hops) })
+      app.get('/ip', async (req) => ({ ip: req.ip }))
+      const res = await app.inject({ url: '/ip', remoteAddress: '127.0.0.1', headers: { 'x-forwarded-for': '6.6.6.6, 203.0.113.7' } })
+      await app.close()
+      return res.json().ip as string
+    }
+    // Em produção, um salto: vale o IP que o proxy acrescentou, nunca o inventado.
+    assert.equal(await probe(1), '203.0.113.7')
+    // Fora dela, o socket.
+    assert.equal(await probe(0), '127.0.0.1')
+  })
+
+  it('o teto geral não zera trocando o x-device-id', async () => {
+    let last = 0
+    for (let i = 0; i < 305; i++) {
+      last = (await app.inject({ method: 'GET', url: '/health', remoteAddress: '10.8.8.8', headers: { 'x-device-id': `device-${i}-abcdef` } })).statusCode
+    }
+    assert.equal(last, 429)
+  })
+
+  it('as consultas da cobrança, que falam com o Asaas, têm teto por conta', async () => {
+    const { accessToken } = await login(`g-poll-${Date.now()}`)
+    let last = 0
+    for (let i = 0; i < 32; i++) {
+      // IP e aparelho diferentes a cada pedido: só a conta segura o teto.
+      last = (await app.inject({
+        method: 'GET',
+        url: `/v1/billing/checkout/${randomUUID()}`,
+        remoteAddress: `10.7.${i}.1`,
+        headers: { ...auth(accessToken), 'x-device-id': `poll-${i}-abcdef` },
+      })).statusCode
+    }
+    assert.equal(last, 429)
+  })
+
+  it('no ar, direito vindo do Sandbox do Asaas não conta', () => {
+    assert.equal(entitlementCounts({ store: 'web', environment: 'sandbox' }, 'production'), false)
+    assert.equal(entitlementCounts({ store: 'web', environment: 'production' }, 'production'), true)
+    assert.equal(entitlementCounts({ store: 'web', environment: 'sandbox' }, 'development'), true)
+    // A Apple em sandbox segue valendo: a App Review compra assim.
+    assert.equal(entitlementCounts({ store: 'apple', environment: 'sandbox' }, 'production'), true)
   })
 
   it('JSON quebrado é 400 com código estável, não 500', async () => {

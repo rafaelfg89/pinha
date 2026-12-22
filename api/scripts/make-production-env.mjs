@@ -30,6 +30,8 @@ DATA_ENCRYPTION_KEY=${key()}
 LOOKUP_HMAC_KEY=${key()}
 GOOGLE_CLIENT_IDS=172176408721-vvttqcm3iroc5h10dvmrr75a9fj7lfm6.apps.googleusercontent.com
 STORAGE_DIR=/home/${username}/domains/${domain}/storage
+# Cobranca: no ar, so o Asaas de producao (chave $aact_prod_, entre aspas simples).
+ASAAS_ENVIRONMENT=production
 `,
 )
 console.log(`${FILE} criado. Falta preencher a DATABASE_URL.`)

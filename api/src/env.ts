@@ -46,6 +46,11 @@ const envShape = z.object({
   }),
   PORT: z.coerce.number().int().positive().default(3340),
   HOST: z.string().default('0.0.0.0'),
+  /**
+   * Quantos proxies ficam entre a internet e a API em produção (a Hostinger
+   * tem um). Decide de onde sai o IP de cada pedido, que os tetos usam.
+   */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),
 
   DATABASE_URL: z.string().url().transform(cleanDatabaseUrl),
 
@@ -263,6 +268,10 @@ const parsed = envShape
     // Pela metade não sobe: sem o segredo do aviso, um pagamento só entraria na conferência diária.
     if (value.ASAAS_API_KEY && !value.ASAAS_WEBHOOK_TOKEN) {
       fail('ASAAS_WEBHOOK_TOKEN', 'com o Asaas ligado, é obrigatório: 32 caracteres ou mais, o mesmo do painel deles')
+    }
+    // No ar, só o Asaas de verdade: com o Sandbox, um cartão de teste público liberaria a Pinha Cloud.
+    if (value.ASAAS_API_KEY && (value.ASAAS_ENVIRONMENT !== 'production' || !value.ASAAS_API_KEY.startsWith('$aact_prod_'))) {
+      fail('ASAAS_ENVIRONMENT', 'em produção, só o Asaas de produção: ASAAS_ENVIRONMENT=production e chave $aact_prod_. O Sandbox é testado na própria máquina')
     }
     if (value.ASAAS_API_KEY && !value.ACCOUNT_URL.startsWith('https://')) {
       fail('ACCOUNT_URL', 'com o Asaas ligado, diga o endereço HTTPS da área da conta')

@@ -19,6 +19,7 @@ const MAX_CHUNK_TEXT = 8_000_000
 /** Teto da mensagem crua, antes do JSON.parse. */
 export const MAX_MESSAGE_CHARS = 16_000_000
 const MAX_PAGE = 1_000_000
+const MAX_URL = 2048
 
 type Raw = Record<string, unknown>
 
@@ -99,6 +100,18 @@ export function parseReaderEvent(msg: unknown): ReaderEvent | null {
       return { type: 'tap' }
     case 'textDone':
       return { type: 'textDone' }
+    case 'link': {
+      // Só endereço web completo. O app ainda pergunta antes de abrir.
+      if (!isText(msg.href, MAX_URL)) return null
+      let url: URL
+      try {
+        url = new URL(msg.href)
+      } catch {
+        return null
+      }
+      if ((url.protocol !== 'https:' && url.protocol !== 'http:') || !url.hostname) return null
+      return { type: 'link', href: url.href }
+    }
     case 'error': {
       if (typeof msg.message !== 'string') return null
       return { type: 'error', message: msg.message.slice(0, MAX_ERROR), fatal: msg.fatal === true }

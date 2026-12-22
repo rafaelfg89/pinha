@@ -34,14 +34,23 @@ npm run dev              # http://localhost:3340
 npm run typecheck
 npm test                 # testes contra o Postgres real, em série
 npm run test:sync-apps   # os apps do Windows e do celular sincronizando por esta API
-npm run smoke            # 35 passos por HTTP de verdade (ver "Testes")
+npm run smoke            # 37 passos por HTTP de verdade (ver "Testes")
 ```
 
 Sem as variáveis obrigatórias o processo **não sobe** — de propósito, como no
 Bardofolk. `NODE_ENV` é uma delas e não tem padrão: no servidor é
 **`NODE_ENV=production`**, e é ela que liga as travas de produção. Em produção,
 o `env.ts` exige ainda CORS fechado, HTTPS, Google e as quatro chaves diferentes
-entre si. A Apple é opcional: sem nenhuma variável dela, a entrada com a Apple
+entre si, e, com o Asaas ligado, o Asaas de produção (`ASAAS_ENVIRONMENT=production`
+e chave `$aact_prod_`): o Sandbox se testa só na própria máquina.
+
+O IP de cada pedido, que os tetos usam, vem do proxy da hospedagem: a API confia
+nos `TRUST_PROXY_HOPS` saltos mais próximos (padrão 1, o proxy da Hostinger), e
+o que vem antes no `X-Forwarded-For` foi escrito pelo cliente e é ignorado. Os
+tetos nunca contam por cabeçalho que o cliente escolhe; as consultas da cobrança,
+que falam com o Asaas, têm teto próprio por conta. Depois de publicar, confira:
+mais de 20 pedidos seguidos a `POST /v1/auth/refresh`, com `X-Forwarded-For`
+diferente em cada um, precisam levar 429. A Apple é opcional: sem nenhuma variável dela, a entrada com a Apple
 responde `APPLE_NOT_CONFIGURED`; com alguma, a chave de revogação é obrigatória.
 
 O backoffice local entra sem Google com `ADMIN_DEV_LOGIN=true` (o
@@ -101,7 +110,9 @@ com `account = { id, email, providers, storeAccountToken, cloud, createdAt }`.
 dias no armazenamento seguro do aparelho (Keychain, Keystore,
 `safeStorage` do Electron), **rotativo**: cada `refresh` devolve um novo e
 invalida o anterior; reapresentar o antigo derruba o aparelho inteiro
-(`REFRESH_TOKEN_REUSED`). Só o hash do refresh vai para o banco.
+(`REFRESH_TOKEN_REUSED`). A renovação nunca muda o aparelho da sessão: o
+`device.deviceId` do pedido é ignorado, para que quem roubou o token não escape
+da revogação dizendo ser outro aparelho. Só o hash do refresh vai para o banco.
 
 **Apple pelo navegador (Windows, Android, web).** O app gera um
 `codeVerifier` (43–128 caracteres), abre
@@ -362,14 +373,14 @@ dono do produto:
 | Item | Onde | Variáveis |
 |---|---|---|
 | Domínio e HTTPS da API (a Apple exige) | hospedagem | `PUBLIC_API_URL`, `CORS_ORIGINS` |
-| Hospedagem Node + Postgres 17 | Hostinger (VPS) ou Postgres gerenciado | **`NODE_ENV=production`**, `DATABASE_URL`, `STORAGE_DIR` em disco persistente com backup |
+| Hospedagem Node + Postgres 17 | Hostinger (VPS) ou Postgres gerenciado | **`NODE_ENV=production`**, `DATABASE_URL`, `STORAGE_DIR` em disco persistente com backup, `TRUST_PROXY_HOPS` se houver mais de um proxy na frente |
 | Clientes OAuth do Google (iOS, Android, web, desktop, backoffice) | Google Cloud Console | `GOOGLE_CLIENT_IDS`, `GOOGLE_DESKTOP_CLIENT_*`, `GOOGLE_BACKOFFICE_CLIENT_IDS` |
 | Apple Developer (US$ 99/ano): App ID com Sign in with Apple, Services ID com o retorno `https://<api>/v1/auth/apple/callback`, chave .p8 | Apple Developer | `APPLE_BUNDLE_ID`, `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` |
 | Assinaturas na App Store + URL das notificações v2 (`/v1/webhooks/apple`) | App Store Connect | `APPLE_APP_ID` |
 | Google Play Console (US$ 25), assinatura, conta de serviço com acesso à API, tópico Pub/Sub com push autenticado para `/v1/webhooks/google` | Play Console + Google Cloud | `GOOGLE_PLAY_*`, `GOOGLE_PUBSUB_*` |
 | Add-on de assinatura na Microsoft Store + app no Entra ID ligado ao Partner Center | Partner Center + Azure | `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` |
 | Preço e cota do plano | `npm run plans:set` (R$ 59,90 por ano, R$ 7,90 por mês) | `store_product`, `CLOUD_QUOTA_BYTES` |
-| Cobrança do site | conta no Asaas (Sandbox primeiro) e chave | `ASAAS_API_KEY`, `ASAAS_ENVIRONMENT`, `ASAAS_WEBHOOK_TOKEN`, `ACCOUNT_URL` |
+| Cobrança do site | conta no Asaas (Sandbox na máquina local; no servidor, só a de produção) e chave | `ASAAS_API_KEY`, `ASAAS_ENVIRONMENT=production`, `ASAAS_WEBHOOK_TOKEN`, `ACCOUNT_URL` |
 | E-mails da assinatura | chave só de envio no Resend | `RESEND_API_KEY` |
 | Deploy | `.hostinger/site.example.json` → `site.json` com o domínio real | — |
 

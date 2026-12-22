@@ -49,14 +49,24 @@ export async function billingRoutes(app: FastifyInstance) {
 
     authed.get('/v1/billing', async (req) => ok(await billingSummary(db, currentAccount(req).id)))
 
-    authed.get('/v1/billing/checkout/:id', async (req) => {
-      const { id } = z.object({ id: z.string().uuid() }).parse(req.params)
-      return ok({ status: await checkoutStatus(db, currentAccount(req).id, id) })
-    })
+    // As duas falam com o Asaas, cuja chave é uma só para todo o serviço: teto por conta.
+    await authed.register(async (waiting) => {
+      await waiting.register(rateLimit, {
+        max: 30,
+        timeWindow: '1 minute',
+        hook: 'preHandler',
+        keyGenerator: (req) => `billing-read:${req.account?.id ?? req.ip}`,
+      })
 
-    authed.get('/v1/billing/pix/:id', async (req) => {
-      const { id } = z.object({ id: z.string().uuid() }).parse(req.params)
-      return ok(await pixToPay(db, currentAccount(req).id, id))
+      waiting.get('/v1/billing/checkout/:id', async (req) => {
+        const { id } = z.object({ id: z.string().uuid() }).parse(req.params)
+        return ok({ status: await checkoutStatus(db, currentAccount(req).id, id) })
+      })
+
+      waiting.get('/v1/billing/pix/:id', async (req) => {
+        const { id } = z.object({ id: z.string().uuid() }).parse(req.params)
+        return ok(await pixToPay(db, currentAccount(req).id, id))
+      })
     })
 
     // Cada uma destas fala com o provedor e mexe em dinheiro: teto próprio, por conta.
