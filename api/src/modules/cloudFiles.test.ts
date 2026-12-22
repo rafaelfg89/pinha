@@ -179,8 +179,13 @@ describe('livros na nuvem', () => {
     // Um link forjado com o id do arquivo do Bob em nome da Alice não abre nada.
     const forged = new URL((await signDownloadUrl(alice, file.id)).url).searchParams.get('t')!
     await assert.rejects(resolveDownload(db, forged), code('CLOUD_FILE_NOT_FOUND'))
-    // E um link adulterado não passa da assinatura.
-    await assert.rejects(resolveDownload(db, token.slice(0, -2) + 'xx'), code('DOWNLOAD_LINK_INVALID'))
+    // E um link adulterado não passa da assinatura. Troca um caractere do meio
+    // dela: o último carrega bits que o base64url descarta, e trocá-lo às
+    // vezes não mudava nada (o teste falhava de vez em quando).
+    const [head, body, signature] = token.split('.') as [string, string, string]
+    const i = Math.floor(signature.length / 2)
+    const tampered = `${head}.${body}.${signature.slice(0, i)}${signature[i] === 'A' ? 'B' : 'A'}${signature.slice(i + 1)}`
+    await assert.rejects(resolveDownload(db, tampered), code('DOWNLOAD_LINK_INVALID'))
   })
 
   it('a coleta apaga o conteúdo que ninguém usa mais, e só ele', async () => {
