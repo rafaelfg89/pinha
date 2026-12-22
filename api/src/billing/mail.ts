@@ -1,9 +1,12 @@
 /**
- * Os e-mails de serviço da assinatura, enviados pelo Resend.
+ * Os e-mails da conta e da assinatura, enviados pelo Resend.
  *
- * Só serviço: recibo, renovação, problema no pagamento, cancelamento e
- * devolução. Nada aqui é propaganda, por isso não há descadastro. A venda é só
- * no Brasil por enquanto, então só português.
+ * Quase tudo é serviço: recibo, renovação, problema no pagamento,
+ * cancelamento, devolução e o aviso de que os livros vão sair da nuvem. Esses
+ * não têm descadastro. A única oferta é o pedaço da Pinha Cloud nas
+ * boas-vindas da conta, e e-mail com oferta sempre leva o link de descadastro
+ * (no rodapé e no cabeçalho `List-Unsubscribe`). A venda é só no Brasil por
+ * enquanto, então só português.
  *
  * O desenho está no Figma, página "Site e assinatura", seção "E-mails". O HTML
  * é de tabela com estilo em linha porque o Gmail e o Outlook ignoram quase todo
@@ -19,6 +22,9 @@ export type Paper = 'sage' | 'butter' | 'rose'
 /** O selo no topo do cartão, como `v2/Site/Selo`. */
 export type Badge = { tone: 'active' | 'attention' | 'closed'; label: string }
 
+/** Um botão. O caminho é da área da conta, ou do site com `on: 'site'`. */
+export type MailButton = { label: string; path: string; on?: 'account' | 'site' }
+
 export type Mail = {
   subject: string
   /** O título grande. Sem ele, vale o assunto. */
@@ -30,8 +36,15 @@ export type Mail = {
   rows?: Array<[string, string]>
   /** Texto menor, depois do resumo. */
   note?: string
-  button?: { label: string; path: string }
+  button?: MailButton
+  /** O bloco de oferta no fim do cartão. Com ele, o e-mail precisa de descadastro. */
+  offer?: { title: string; text: string; button: MailButton }
+  /** Por que o e-mail chegou, no rodapé. */
+  reason?: string
 }
+
+/** Os detalhes do envio que não são do conteúdo: o link de descadastro de quem recebe. */
+export type MailOptions = { unsubscribeUrl?: string }
 
 export type Period = 'monthly' | 'yearly'
 export type Method = 'card' | 'pix'
@@ -119,6 +132,50 @@ export const refundedMail = (amountCents: number | null, method: Method): Mail =
       : 'No cartão, aparece em até duas faturas. Sua conta gratuita continua com você.',
 })
 
+// -------------------------------------------------------------------- conta
+
+const ACCOUNT_REASON = 'Você recebe este e-mail porque criou uma conta no Pinha Book.'
+
+/** As boas-vindas da conta. A oferta só vai quando há plano anual à venda e a pessoa não pediu para sair. */
+export const accountWelcomeMail = (offer: { yearlyCents: number } | null): Mail => ({
+  subject: 'Que bom ter você no Pinha Book',
+  paper: 'butter',
+  lines: ['Sua conta está pronta, e tudo isto já é seu, de graça:'],
+  rows: [
+    ['Ler', 'PDF, EPUB e outros formatos'],
+    ['Dicionário', 'Toque na palavra, ela explica'],
+    ['Hábito', 'Metas, cronômetro e livros de papel'],
+    ['Aparelhos', 'Seu progresso no celular e no computador'],
+  ],
+  ...(offer
+    ? {
+        offer: {
+          title: 'Quando quiser mais',
+          text: `A Pinha Cloud guarda seus livros na nuvem e leva cada um a todos os seus aparelhos. ${money(offer.yearlyCents)} por ano.`,
+          button: { label: 'Conhecer a Pinha Cloud', path: '/planos/', on: 'site' as const },
+        },
+      }
+    : {}),
+  reason: ACCOUNT_REASON,
+})
+
+/**
+ * Os livros vão sair da nuvem: a assinatura acabou e a leitura de 90 dias está
+ * no fim. Baixar é pelo app (a área da conta não guarda arquivos), por isso o
+ * texto ensina o caminho e o botão leva de volta à assinatura.
+ */
+export const cloudLeavingMail = (at: Date, daysLeft: number): Mail => ({
+  subject: `Seus livros saem da nuvem em ${day(at)}`,
+  badge: { tone: 'attention', label: daysLeft === 1 ? 'Falta 1 dia' : `Faltam ${daysLeft} dias` },
+  paper: 'rose',
+  lines: [
+    'Sua assinatura terminou, e guardamos seus livros para você baixar com calma.',
+    'Para baixar, entre no Pinha Book com esta conta, no celular ou no computador.',
+    'Depois dessa data, eles saem da nuvem. Os que já estão nos seus aparelhos continuam lá.',
+  ],
+  button: { label: 'Voltar para a Pinha Cloud', path: '/subscription' },
+})
+
 // -------------------------------------------------------------------- HTML
 
 /** As cores de `Pinha v2 · Cores`, no modo claro. */
@@ -163,15 +220,29 @@ function summary(rows: Array<[string, string]>): string {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px">${rows.map(row).join('')}</table>`
 }
 
+const urlOf = (b: MailButton) => (b.on === 'site' ? `${siteUrl()}${b.path}` : `${env.ACCOUNT_URL}${b.path}`)
+
+function offerBlock(offer: NonNullable<Mail['offer']>): string {
+  return `<h2 style="margin:8px 0 8px;font-family:${serif};font-size:20px;line-height:26px;font-weight:700;color:${color.ink}">${escape(offer.title)}</h2>
+${paragraph(offer.text)}
+${button(offer.button.label, urlOf(offer.button))}`
+}
+
 function button(label: string, url: string): string {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr>
 <td bgcolor="${color.ink}" style="border-radius:4px"><a href="${escape(url)}" style="display:inline-block;padding:16px 28px;font-family:${sans};font-size:16px;line-height:20px;font-weight:bold;color:${color.paper};text-decoration:none;border-radius:4px">${escape(label)}</a></td>
 </tr></table>`
 }
 
-export function renderMail(mail: Mail): { html: string; text: string } {
+export function renderMail(mail: Mail, options: MailOptions = {}): { html: string; text: string } {
+  // Oferta sem descadastro não sai daqui: é a regra, não um detalhe do desenho.
+  if (mail.offer && !options.unsubscribeUrl) throw new Error('E-mail com oferta precisa do link de descadastro')
   const site = siteUrl()
-  const url = mail.button ? `${env.ACCOUNT_URL}${mail.button.path}` : null
+  const url = mail.button ? urlOf(mail.button) : null
+  const reason = escape(mail.reason ?? 'Este é um aviso sobre a sua conta e a sua assinatura.')
+  const footnote = mail.offer
+    ? `${reason} Não quer mais receber novidades? <a href="${escape(options.unsubscribeUrl!)}" style="color:${color.onForestSoft};text-decoration:underline">Descadastrar</a>. Studio Araucária.`
+    : `${reason} Studio Araucária.`
   const title = mail.title ?? mail.subject
   const badge = mail.badge
     ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr><td bgcolor="${badges[mail.badge.tone]}" style="border-radius:999px;padding:4px 12px;font-family:${sans};font-size:14px;line-height:20px;color:${color.ink}">${escape(mail.badge.label)}</td></tr></table>`
@@ -186,6 +257,7 @@ ${mail.lines.map((l) => paragraph(l)).join('\n')}
 ${mail.rows?.length ? summary(mail.rows) : ''}
 ${mail.note ? paragraph(mail.note, 'muted') : ''}
 ${url ? button(mail.button!.label, url) : ''}
+${mail.offer ? offerBlock(mail.offer) : ''}
 <p style="margin:0;font-family:${sans};font-size:18px;line-height:24px;font-weight:bold;color:${color.ember}">Boas leituras,<br>equipe Pinha Book</p>
 </td></tr></table>
 </td></tr></table>`
@@ -210,7 +282,7 @@ ${url ? button(mail.button!.label, url) : ''}
 <p style="margin:0 0 8px;font-family:${serif};font-size:18px;line-height:24px;font-weight:700;color:${color.onForest}">Pinha Book</p>
 <p style="margin:0 0 8px;font-family:${sans};font-size:16px;line-height:24px;color:${color.onForest}">Dúvidas? É só responder este e-mail, a gente lê todos.</p>
 <p style="margin:0 0 8px;font-family:${sans};font-size:14px;line-height:20px"><a href="${site}" style="color:${color.butter};text-decoration:none">${escape(new URL(site).host)}</a></p>
-<p style="margin:0;font-family:${sans};font-size:13px;line-height:18px;color:${color.onForestSoft}">Este é um aviso sobre a sua conta e a sua assinatura. Studio Araucária.</p>
+<p style="margin:0;font-family:${sans};font-size:13px;line-height:18px;color:${color.onForestSoft}">${footnote}</p>
 </td></tr>
 </table>
 </td></tr></table>
@@ -223,20 +295,27 @@ ${url ? button(mail.button!.label, url) : ''}
     ...(mail.rows?.length ? ['', ...mail.rows.map(([label, value]) => `${label}: ${value}`)] : []),
     ...(mail.note ? ['', mail.note] : []),
     ...(url ? ['', `${mail.button!.label}: ${url}`] : []),
+    ...(mail.offer ? ['', mail.offer.title, mail.offer.text, `${mail.offer.button.label}: ${urlOf(mail.offer.button)}`] : []),
     '',
     'Boas leituras,',
     'equipe Pinha Book',
     '',
     'Dúvidas? É só responder este e-mail.',
+    ...(mail.offer ? [`Não quer mais receber novidades? Descadastre-se: ${options.unsubscribeUrl}`] : []),
   ].join('\n')
   return { html, text }
 }
 
-export async function sendMail(to: string, mail: Mail): Promise<void> {
+export async function sendMail(to: string, mail: Mail, options: MailOptions = {}): Promise<void> {
+  const rendered = renderMail(mail, options)
+  // O descadastro de um clique (RFC 8058): o Gmail e o Yahoo mostram o botão e mandam um POST.
+  const headers = options.unsubscribeUrl
+    ? { 'List-Unsubscribe': `<${options.unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }
+    : undefined
   const response = await outbound('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: env.MAIL_FROM, reply_to: env.MAIL_REPLY_TO, to: [to], subject: mail.subject, ...renderMail(mail) }),
+    body: JSON.stringify({ from: env.MAIL_FROM, reply_to: env.MAIL_REPLY_TO, to: [to], subject: mail.subject, ...rendered, ...(headers ? { headers } : {}) }),
   })
   await readJson(response, 'Resend')
 }

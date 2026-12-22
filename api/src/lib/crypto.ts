@@ -51,6 +51,16 @@ export function lookupHash(value: string): string {
 }
 
 /**
+ * Assinatura curta de um valor para um fim só (o link de descadastro, por
+ * exemplo). A chave é derivada da de busca com o nome do fim: uma assinatura
+ * de um fim não vale em outro, nem como chave de busca.
+ */
+export function purposeMac(purpose: string, value: string): string {
+  const key = createHmac('sha256', lookupKey).update(`pinha/${purpose}/v1`).digest()
+  return createHmac('sha256', key).update(value).digest('base64url').slice(0, 32)
+}
+
+/**
  * Cifra com AES-256-GCM. Formato: `v1.<iv>.<tag>.<cifrado>`, tudo base64url.
  *
  * O prefixo de versão existe para a troca de chave: quando houver `v2`, as

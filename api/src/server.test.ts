@@ -17,6 +17,7 @@ import { closeConnection, db } from './db/client.ts'
 import { adminAccount, adminAudit, events } from './db/schema.ts'
 import { env } from './env.ts'
 import Fastify from 'fastify'
+import { replaceOutbound } from './lib/outbound.ts'
 import { trustNearestProxies } from './lib/proxy.ts'
 import { recordAdminAudit } from './modules/audit.ts'
 import { entitlementCounts } from './modules/entitlements.ts'
@@ -40,12 +41,17 @@ async function login(sub: string) {
 const auth = (token: string) => ({ authorization: `Bearer ${token}` })
 
 describe('o servidor', () => {
+  let restoreOutbound: typeof fetch
   before(async () => {
+    // O aceite dos termos manda as boas-vindas: o Resend fica aqui, sem rede.
+    restoreOutbound = replaceOutbound(((input: string | URL | Request, init?: RequestInit) =>
+      new URL(String(input)).hostname === 'api.resend.com' ? Promise.resolve(Response.json({ id: 'mail' })) : restoreOutbound(input, init)) as typeof fetch)
     await installProviderKeys()
     app = await createServer()
     await app.ready()
   })
   after(async () => {
+    replaceOutbound(restoreOutbound)
     await cleanupAccounts()
     await app.close()
   })

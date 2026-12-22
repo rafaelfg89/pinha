@@ -66,6 +66,8 @@ export const account = pgTable(
     storeAccountToken: uuid().notNull().defaultRandom(),
     /** Access token emitido antes disto não vale: "sair de todos os aparelhos". */
     sessionsValidAfter: timestamp({ withTimezone: true }),
+    /** Pediu para não receber mais ofertas por e-mail. Os avisos de serviço continuam. */
+    offersOptedOutAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
@@ -345,6 +347,20 @@ export const billingNotice = pgTable(
     sentAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.subscriptionId, t.kind] })],
+)
+
+/** E-mails da conta já enviados (boas-vindas, livros saindo da nuvem): o laço roda toda hora e não pode repetir. */
+export const accountNotice = pgTable(
+  'account_notice',
+  {
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    /** `welcome`, `cloud_leaving:2028-03-21`… */
+    kind: text().notNull(),
+    sentAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.kind] })],
 )
 
 // ============================================================ sincronização
