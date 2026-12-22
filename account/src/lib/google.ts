@@ -117,6 +117,8 @@ export async function drawButton(
     started = true
   }
 
+  // O Google desenha o botão com largura fixa (de 200 a 400 px): mede o espaço do cartão, ou ele vaza no celular.
+  const width = Math.round(Math.min(400, Math.max(200, target.clientWidth || 400)))
   id.renderButton(target, {
     type: 'standard',
     theme: 'outline',
@@ -124,7 +126,7 @@ export async function drawButton(
     text: 'continue_with',
     shape: 'rectangular',
     locale: 'pt-BR',
-    width: 400,
+    width,
   })
 }
 

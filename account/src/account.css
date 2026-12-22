@@ -67,11 +67,13 @@ button.button--line { border: 1.5px solid currentColor }
 
 /* ----------------------------------------------------------------- entrar */
 .sign-in { display: grid; place-items: center; padding-block: 40px }
-.sign-in__card { display: grid; justify-items: center; gap: 20px; width: min(520px, 100%); padding: 40px; border-radius: 14px; background: var(--card); box-shadow: var(--lift); text-align: center }
+/* Largura definida no papel: a arte tem 960 px de largura natural e, sem isso, esticava o papel de fundo. */
+.sign-in > .paper { width: min(520px, 100%) }
+.sign-in__card { display: grid; justify-items: center; gap: 20px; width: 100%; min-width: 0; padding: 40px; border-radius: 14px; background: var(--card); box-shadow: var(--lift); text-align: center }
 .sign-in__card > img { width: 100%; border-radius: 8px }
 .showcase .sign-in h1 { font-size: 32px }
 .sign-in__card > p { color: var(--ink-2) }
-.sign-in__google { min-height: 44px; max-width: 100%; color-scheme: light }
+.sign-in__google { display: flex; justify-content: center; width: 100%; max-width: 400px; min-height: 44px; color-scheme: light }
 .sign-in form { display: grid; gap: 12px; width: 100%; text-align: left }
 .sign-in input { width: 100%; min-height: 48px; padding: 8px 14px; border: 1.5px solid var(--ink); border-radius: 4px; background: transparent; color: inherit; font: inherit }
 .sign-in__card > .sign-in__terms { font-size: 14px }
