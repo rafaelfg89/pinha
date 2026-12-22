@@ -109,7 +109,7 @@ Sete telas. As seis primeiras estão no Figma, na página **08 · Backoffice**; 
 **Como ficou (as mesmas ferramentas do Bardofolk):**
 - React 19 + Vite, site estático próprio (`backoffice/`), lendo só `/v1/admin/*` da API (Fastify).
 - Consultas SQL diretas (`api/src/modules/metrics.ts`).
-- Login de administrador **com Google e lista fechada** (`admin_account`), sessão de 8 horas sem renovação. Papéis: `admin` (abre, exporta, exclui) e `analista` (só números agregados). A passkey ficou para depois: cabe no mesmo ponto sem mexer nas telas.
+- Login de administrador **com Google e lista fechada** (`admin_account`), sessão de 8 horas sem renovação. Papéis: `admin` (abre, exporta, exclui) e `analista` (só números agregados). No registro de auditoria, o analista vê data, nome de quem agiu, ação e alvo (pseudônimo); IP, e-mail da equipe e o detalhe (como o motivo de uma exclusão) saem só para `admin`, também na API. A passkey ficou para depois: cabe no mesmo ponto sem mexer nas telas.
 - Toda ação sensível (entrar, abrir o detalhe de um usuário, exportar, excluir, mudar a equipe) vai para `admin_audit`.
 
 ## 8. Onde roda (decisão pendente)

@@ -313,7 +313,9 @@ malformado é **422**. Ao revogar, mande um lote sem `anonId` com um único
 ### Backoffice
 
 `/v1/admin/*`, com token próprio (`aud: backoffice`). Ver
-[`../backoffice/README.md`](../backoffice/README.md).
+[`../backoffice/README.md`](../backoffice/README.md). Em `GET /v1/admin/audit`,
+o analista recebe só `id, at, action, targetType, target, adminName`; `ip`,
+`adminEmail` e `detail` vêm só para o papel `admin`.
 
 ## Decisões
 
