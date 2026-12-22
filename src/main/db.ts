@@ -209,7 +209,13 @@ const MIGRATIONS: string[] = [
       syncTrigger('paper_note', 'book_notes', 'INSERT'),
       syncTrigger('paper_note', 'book_notes', 'UPDATE'),
       syncTrigger('paper_note', 'book_notes', 'DELETE')
-    ].join('')
+    ].join(''),
+  // 6: Pinha Cloud (services/cloud.ts). O livro que a pessoa tirou da nuvem não volta a subir sozinho, em
+  // nenhum aparelho: a marca viaja no registro do livro, e o gatilho passa a olhar para ela também.
+  `
+  ALTER TABLE documents ADD COLUMN keep_off_cloud INTEGER NOT NULL DEFAULT 0;
+  DROP TRIGGER IF EXISTS sync_documents_update;
+  ` + syncTrigger('book', 'documents', 'UPDATE OF title, author, page_count, md5, deleted_at, file_path, keep_off_cloud')
 ]
 
 export function openDb(): DatabaseSync {

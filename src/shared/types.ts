@@ -180,7 +180,39 @@ export interface AccountInfo {
   providers: SignInProvider[]
   createdAt: number
   plan: 'free' | 'cloud'
+  /** A Pinha Cloud como o servidor vê: ativa, só para baixar (assinatura encerrada) ou sem ela. */
+  cloud: CloudAccount
 }
+
+export type CloudMode = 'full' | 'read_only' | 'none'
+
+export interface CloudAccount {
+  mode: CloudMode
+  /** Até quando os livros ficam para baixar, depois que a assinatura acaba. */
+  readOnlyUntil: number | null
+  usage: { usedBytes: number; files: number; quotaBytes: number } | null
+}
+
+/** O que a tela precisa saber da Pinha Cloud neste computador (services/cloud.ts). */
+export interface CloudState {
+  mode: CloudMode
+  /** Livros de outros aparelhos que estão na nuvem e ainda não foram baixados aqui. */
+  remote: Doc[]
+  /** Livros deste computador que já estão na nuvem. */
+  storedDocIds: string[]
+  /** Livros deste computador que a pessoa tirou da nuvem: não sobem sozinhos. */
+  keptOffDocIds: string[]
+  /** Quantos livros a nuvem guarda. */
+  files: number
+  /** Envio em andamento: quantos já subiram desta leva, e de quantos. */
+  uploading: { done: number; total: number } | null
+  /** Downloads em andamento: id do livro → 0..1. */
+  downloads: Record<string, number>
+  /** A nuvem encheu: livros novos ficam só aqui até abrir espaço. */
+  full: boolean
+}
+
+export type CloudNotice = { kind: 'protected'; title: string } | { kind: 'full' }
 
 export interface AccountState {
   /** Falso enquanto o app não tem o endereço do servidor (a entrada ainda não abriu). */
@@ -426,6 +458,18 @@ export interface FolioApi {
     /** Salva em JSON tudo o que o servidor tem. Falso se a pessoa desistiu de salvar. */
     exportData(): Promise<boolean>
   }
+  cloud: {
+    get(): Promise<CloudState>
+    /** Baixa um livro da nuvem e devolve o id dele, pronto para abrir. */
+    download(docId: string): Promise<string>
+    downloadAll(): Promise<void>
+    /** Tira da nuvem. Nos aparelhos onde já foi baixado, o livro continua. */
+    remove(docId: string): Promise<void>
+    /** Devolve à nuvem um livro que a pessoa tinha tirado. */
+    keep(docId: string): Promise<void>
+    /** Abre a página de planos no navegador. */
+    openPlans(): Promise<void>
+  }
   sharing: {
     screenViewed(screen: ScreenName): Promise<void>
     /** Apaga do servidor o que este computador já enviou. */
@@ -435,6 +479,9 @@ export interface FolioApi {
   onAccountChange(cb: (state: AccountState) => void): () => void
   /** Chegou leitura de outro aparelho: diz quais coleções mudaram. */
   onSync(cb: (changed: SyncCollection[]) => void): () => void
+  onCloudChange(cb: (state: CloudState) => void): () => void
+  /** Um livro ficou fora da nuvem, ou ela encheu: o app avisa uma vez. */
+  onCloudNotice(cb: (notice: CloudNotice) => void): () => void
   onOpenDocument(cb: (documentId: string) => void): () => void
   /** Erro inesperado no processo principal: o app mostra um aviso próprio, nunca a caixa do sistema. */
   onAppError(cb: () => void): () => void

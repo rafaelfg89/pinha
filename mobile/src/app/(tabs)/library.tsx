@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { BookOpen, Check, Plus, Trash2 } from 'lucide-react-native'
+import { BookOpen, Check, Cloud, CloudOff, CloudUpload, Plus, Trash2 } from 'lucide-react-native'
 import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { BookCover } from '@/components/BookCover'
@@ -10,6 +10,8 @@ import { Screen } from '@/components/Screen'
 import { SearchField } from '@/components/SearchField'
 import { useToast } from '@/components/Toast'
 import { Chip } from '@/components/ui'
+import { useCloudDownload } from '@/components/useCloudDownload'
+import { booksInCloudOnly, keepInCloud, removeFromCloud, useCloud } from '@/data/cloud'
 import { booksWithWords, hideBook, listBooks, type Book } from '@/data/library'
 import { useLive } from '@/data/live'
 import { hidePaperBook, listPaperBooks, progressOf, setPaperStatus, type PaperBook } from '@/data/paperBooks'
@@ -36,7 +38,13 @@ export default function LibraryScreen() {
   const toast = useToast()
   const dialog = useDialog()
   const { widthClass } = useWindowLayout()
-  const books = useLive('books', listBooks)
+  const local = useLive('books', listBooks)
+  // Pinha Cloud: o que está na nuvem e não neste aparelho entra na estante e baixa ao abrir.
+  const cloud = useCloud()
+  const elsewhere = useLive('books', () => booksInCloudOnly(cloud.files), cloud.files)
+  const books = useMemo(() => [...local, ...elsewhere], [local, elsewhere])
+  const cloudOnly = useMemo(() => new Set(elsewhere.map(b => b.id)), [elsewhere])
+  const download = useCloudDownload()
   const paper = useLive('paper', listPaperBooks)
   const [kind, setKind] = useState<Kind>('all')
   const withWords = useLive('vocab', booksWithWords)
@@ -98,18 +106,41 @@ export default function LibraryScreen() {
     const undo = hidePaperBook(p.id)
     toast({ message: t('library.removed', { title: p.title }), action: { label: t('common.undo'), onPress: undo } })
   }
-  // Folha de opções da marca (Figma AV5) no toque longo.
+  /** Abre o livro; o que está só na nuvem baixa antes (Figma N02 e N03). */
+  const open = async (b: Book) => {
+    if (cloudOnly.has(b.id) && !(await download(b))) return
+    router.push({ pathname: '/reader/[id]', params: { id: b.id } })
+  }
+  /** Tirar da nuvem (Figma N05): o arquivo fica nos aparelhos onde já foi baixado. */
+  const uncloud = async (b: Book) => {
+    const yes = await dialog.confirm({
+      kind: 'destructive',
+      title: t('cloud.remove.title', { title: b.title }),
+      message: t(cloudOnly.has(b.id) ? 'cloud.remove.bodyElsewhere' : 'cloud.remove.body'),
+      confirm: t('cloud.remove.confirm'),
+      cancel: t('cloud.remove.cancel'),
+      icon: CloudOff,
+    })
+    if (!yes) return
+    toast({ message: (await removeFromCloud(b.fingerprint)) ? t('cloud.removed', { title: b.title }) : t('cloud.remove.failed') })
+  }
+  // Folha de opções da marca (Figma AV5 e N04) no toque longo.
   const options = async (b: Book) => {
     const reading = bookState(b) === 'reading'
+    const here = !cloudOnly.has(b.id)
     const choice = await dialog.options({
       title: b.title,
       subtitle: [b.author, formatLabelOf(b.format), reading ? `${Math.round(b.progress * 100)}%` : null].filter(Boolean).join(' · '),
       options: [
-        { id: 'open', label: reading && b.page ? t('library.continueFrom', { page: b.page }) : t('library.openBook'), icon: BookOpen },
+        { id: 'open', label: !here ? t('library.downloadOpen') : reading && b.page ? t('library.continueFrom', { page: b.page }) : t('library.openBook'), icon: BookOpen },
+        ...(cloud.files[b.fingerprint] && cloud.mode !== 'none' ? [{ id: 'uncloud', label: t('library.removeFromCloud'), icon: CloudOff }] : []),
+        ...(here && b.keepOffCloud && cloud.mode === 'full' ? [{ id: 'cloud', label: t('library.keepInCloud'), icon: CloudUpload }] : []),
         { id: 'remove', label: t('library.removeConfirm'), icon: Trash2, destructive: true },
       ],
     })
-    if (choice === 'open') router.push({ pathname: '/reader/[id]', params: { id: b.id } })
+    if (choice === 'open') void open(b)
+    if (choice === 'uncloud') void uncloud(b)
+    if (choice === 'cloud') keepInCloud(b.fingerprint)
     if (choice === 'remove') remove(b)
   }
   const paperOptions = async (p: PaperBook) => {
@@ -207,7 +238,18 @@ export default function LibraryScreen() {
         {shownDigital.map(b => {
           const s = bookState(b)
           const pct = Math.round(b.progress * 100)
-          const status = s === 'done' ? t('library.statusDone') : s === 'new' ? t('library.statusNew') : `${pct}%`
+          const downloading = cloud.downloads[b.id]
+          const inCloud = cloudOnly.has(b.id)
+          const status =
+            downloading !== undefined
+              ? t('library.downloading', { pct: Math.round(downloading * 100) })
+              : inCloud
+                ? t('library.inCloud')
+                : s === 'done'
+                  ? t('library.statusDone')
+                  : s === 'new'
+                    ? t('library.statusNew')
+                    : `${pct}%`
           return (
             <Pressable
               key={b.id}
@@ -216,18 +258,30 @@ export default function LibraryScreen() {
                 title: b.title,
                 author: b.author ?? t('library.unknownAuthor'),
                 format: formatLabelOf(b.format),
-                progress: s === 'reading' ? t('home.percentRead', { pct }) : status,
+                progress: inCloud ? status : s === 'reading' ? t('home.percentRead', { pct }) : status,
               })}
-              accessibilityHint={t('library.bookHint')}
+              accessibilityHint={inCloud ? t('library.cloudHint') : t('library.bookHint')}
               accessibilityActions={[{ name: 'remove', label: t('library.remove') }]}
               onAccessibilityAction={e => {
                 if (e.nativeEvent.actionName === 'remove') remove(b)
               }}
-              onPress={() => router.push({ pathname: '/reader/[id]', params: { id: b.id } })}
+              onPress={() => void open(b)}
               onLongPress={() => void options(b)}
               style={[styles.item, { width: itemW }]}
             >
-              <BookCover title={b.title} author={b.author} seed={b.id} width={itemW} />
+              <View>
+                <BookCover title={b.title} author={b.author} seed={b.id} width={itemW} />
+                {inCloud ? (
+                  <View style={[styles.cloudBadge, { backgroundColor: c.card, borderColor: c.lineSoft }]}>
+                    <Cloud size={16} color={c.textPrimary} strokeWidth={2} />
+                  </View>
+                ) : null}
+                {downloading !== undefined ? (
+                  <View style={[styles.downloadTrack, { backgroundColor: c.lineSoft }]}>
+                    <View style={[styles.downloadFill, { backgroundColor: c.ember, width: `${Math.max(4, Math.round(downloading * 100))}%` }]} />
+                  </View>
+                ) : null}
+              </View>
               <Text style={[type.caption, { color: c.textSecondary }]}>{status}</Text>
             </Pressable>
           )
@@ -246,4 +300,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, rowGap: 20 },
   item: { gap: 6 },
   paperMeta: { gap: 4 },
+  cloudBadge: { position: 'absolute', top: 6, right: 6, width: 28, height: 28, borderRadius: radius.full, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  downloadTrack: { position: 'absolute', left: 8, right: 8, bottom: 10, height: 4, borderRadius: 2, overflow: 'hidden' },
+  downloadFill: { height: 4, borderRadius: 2 },
 })

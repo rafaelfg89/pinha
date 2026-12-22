@@ -65,24 +65,41 @@ const collections: LocalCollections = {
     seed: seedFrom('SELECT id AS localId, added_at AS changedAt FROM documents WHERE deleted_at IS NULL'),
     read(id) {
       const d = first('SELECT * FROM documents WHERE id = ?', id)
-      // Tirar da biblioteca vale só para este computador: nos outros aparelhos o livro continua.
-      if (!d || d.deleted_at || !d.file_path) return null
+      if (!d || d.deleted_at) return null
+      // Tirar da biblioteca vale só para este computador: nos outros aparelhos o livro continua. O livro
+      // sem arquivo é de outro aparelho e só volta para lá quando a pessoa o tira da nuvem daqui (e este
+      // app só oferece isso para PDF, então o formato é sabido).
+      if (!d.file_path && !d.keep_off_cloud) return null
       if (!d.md5) return 'later'
-      return { md5: d.md5, title: d.title, author: d.author, format: 'pdf', sizeBytes: d.size ?? 0, pageCount: d.page_count, addedAt: d.added_at }
+      return {
+        md5: d.md5,
+        title: d.title,
+        author: d.author,
+        format: 'pdf',
+        sizeBytes: d.size ?? 0,
+        pageCount: d.page_count,
+        addedAt: d.added_at,
+        keepOffCloud: !!d.keep_off_cloud
+      }
     },
     match: (data) => first<{ id: string }>('SELECT id FROM documents WHERE md5 = ?', text(data.md5))?.id ?? null,
     apply(id, data, updatedAt) {
       const title = text(data.title) ?? 'Sem título'
       const author = text(data.author)
       const pages = num(data.pageCount)
+      // Só muda quando o outro aparelho diz: versões antigas não mandam o campo.
+      const keepOff = typeof data.keepOffCloud === 'boolean' ? (data.keepOffCloud ? 1 : 0) : null
       if (exists('documents', id)) {
-        run('UPDATE documents SET title = ?, author = COALESCE(?, author), page_count = COALESCE(page_count, ?) WHERE id = ?', title, author, pages, id)
+        run(
+          'UPDATE documents SET title = ?, author = COALESCE(?, author), page_count = COALESCE(page_count, ?), keep_off_cloud = COALESCE(?, keep_off_cloud) WHERE id = ?',
+          title, author, pages, keepOff, id
+        )
         return
       }
       run(
-        `INSERT INTO documents (id, fingerprint, md5, size, title, author, file_path, page_count, added_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?)`,
-        id, `md5:${text(data.md5)}`, text(data.md5), num(data.sizeBytes), title, author, pages, num(data.addedAt) ?? updatedAt, updatedAt
+        `INSERT INTO documents (id, fingerprint, md5, size, title, author, file_path, page_count, added_at, updated_at, keep_off_cloud)
+         VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?)`,
+        id, `md5:${text(data.md5)}`, text(data.md5), num(data.sizeBytes), title, author, pages, num(data.addedAt) ?? updatedAt, updatedAt, keepOff ?? 0
       )
     },
     remove: () => {}

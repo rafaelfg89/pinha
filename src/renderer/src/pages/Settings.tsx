@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import { BookA, FolderOpen, Goal, Info, LibraryBig, Monitor, Moon, Palette, ShieldCheck, Sun, UserRound, type LucideIcon } from 'lucide-react'
+import { ArrowRight, BookA, Check, Cloud, FolderOpen, Goal, Info, LibraryBig, Monitor, Moon, Palette, ShieldCheck, Sun, UserRound, type LucideIcon } from 'lucide-react'
 import { LOCALES, intlLocale } from '@shared/i18n'
 import type { AccountState, LanguageSetting, Settings, ThemeSetting, TranslateTarget } from '@shared/types'
 import { useApp, type SettingsSection } from '../app-context'
@@ -8,12 +8,14 @@ import { useDialog } from '../components/Dialog'
 import { useLegal } from '../components/Legal'
 import { getIntlLocale, useI18n } from '../i18n'
 import { useAccount } from '../lib/account'
-import { ipcErrorMessage } from '../lib/format'
+import { useCloud } from '../lib/cloud'
+import { ipcErrorMessage, plural } from '../lib/format'
 import { invalidate, useQuery } from '../lib/store'
 import { useImport } from '../lib/useImport'
 
 const SECTIONS: { id: SettingsSection; icon: LucideIcon }[] = [
   { id: 'account', icon: UserRound },
+  { id: 'cloud', icon: Cloud },
   { id: 'appearance', icon: Palette },
   { id: 'goals', icon: Goal },
   { id: 'dictionary', icon: BookA },
@@ -133,7 +135,7 @@ function NumberRow({ title, desc, unit, min, max, value, onSave }: {
 
 // ---------- Página ----------
 
-export function SettingsPage({ section = 'account' }: { section?: SettingsSection }): ReactNode {
+export function SettingsPage({ section: asked = 'account' }: { section?: SettingsSection }): ReactNode {
   const { go } = useApp()
   const { t } = useI18n()
   const state = useAccount()
@@ -149,6 +151,9 @@ export function SettingsPage({ section = 'account' }: { section?: SettingsSectio
   }
 
   if (!form || !state) return <div className="screen" />
+  // A Pinha Cloud é da conta: sem ninguém dentro, a seção não aparece.
+  const sections = SECTIONS.filter((s) => s.id !== 'cloud' || state.account)
+  const section: SettingsSection = sections.some((s) => s.id === asked) ? asked : 'account'
 
   return (
     <div className="screen settings-page">
@@ -159,7 +164,7 @@ export function SettingsPage({ section = 'account' }: { section?: SettingsSectio
       <ProfileCard state={state} name={form.userName} />
       <div className="settings-layout">
         <nav className="settings-nav" aria-label={t('settings.nav')}>
-          {SECTIONS.map(({ id, icon: Icon }) => (
+          {sections.map(({ id, icon: Icon }) => (
             <button
               key={id}
               className={section === id ? 'on' : ''}
@@ -174,6 +179,7 @@ export function SettingsPage({ section = 'account' }: { section?: SettingsSectio
         <div className="settings-panel">
           <h2 className="t-h2">{t(`settings.section.${section}`)}</h2>
           {section === 'account' && <AccountSection state={state} form={form} save={save} />}
+          {section === 'cloud' && <CloudSection state={state} />}
           {section === 'appearance' && <AppearanceSection form={form} save={save} />}
           {section === 'goals' && <GoalsSection form={form} save={save} />}
           {section === 'dictionary' && <DictionarySection form={form} save={save} />}
@@ -308,6 +314,114 @@ function AccountSection({ state, form, save }: SectionProps & { state: AccountSt
           </Row>
         </Group>
       )}
+    </>
+  )
+}
+
+/** Bytes em MB ou GB, com o número do idioma ("1,2 GB"). */
+function size(bytes: number): string {
+  const gb = bytes >= 1e9
+  return new Intl.NumberFormat(getIntlLocale(), {
+    style: 'unit',
+    unit: gb ? 'gigabyte' : 'megabyte',
+    unitDisplay: 'short',
+    maximumFractionDigits: gb ? 1 : 0
+  }).format(bytes / (gb ? 1e9 : 1e6))
+}
+
+/** Ajustes › Pinha Cloud (Figma › W02, W03): assinante, assinatura encerrada ou sem assinatura. */
+function CloudSection({ state }: { state: AccountState }): ReactNode {
+  const { t } = useI18n()
+  const { toast } = useApp()
+  const cloud = useCloud()
+  const [busy, setBusy] = useState(false)
+  const info = state.account?.cloud
+  const mode = info?.mode ?? 'none'
+
+  if (mode === 'none') {
+    return (
+      <>
+        <div className="col" style={{ gap: 8 }}>
+          <h3 className="t-h2">{t('cloud.none.title')}</h3>
+          <p className="t-body">{t('cloud.none.body')}</p>
+        </div>
+        <Group>
+          <ul className="cloud-benefits t-body" style={{ padding: '12px 0' }}>
+            {(['benefit1', 'benefit2', 'benefit3'] as const).map((b) => (
+              <li key={b}>
+                <Check size={20} aria-hidden /> {t(`cloud.none.${b}`)}
+              </li>
+            ))}
+          </ul>
+        </Group>
+        <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => void window.folio.cloud.openPlans()}>
+          {t('cloud.none.button')} <ArrowRight aria-hidden />
+        </button>
+      </>
+    )
+  }
+
+  const usage = info?.usage
+  const files = cloud.files || usage?.files || 0
+  const sending = cloud.uploading ? cloud.uploading.total - cloud.uploading.done : 0
+  const remote = cloud.remote.length
+  const downloading = busy || Object.keys(cloud.downloads).length > 0
+
+  const downloadAll = async (): Promise<void> => {
+    setBusy(true)
+    try {
+      await window.folio.cloud.downloadAll()
+      invalidate('docs')
+      toast({ message: t('cloud.downloadAll.done') })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const downloadRow = (
+    <Row title={t('cloud.downloadAll')} desc={remote ? undefined : t('cloud.downloadAll.none')}>
+      <button className="btn btn-secondary btn-sm" disabled={!remote || downloading} onClick={() => void downloadAll()}>
+        {downloading ? t('cloud.downloadAll.busy') : t('cloud.downloadAll.button')}
+      </button>
+    </Row>
+  )
+
+  if (mode === 'read_only') {
+    const until = info?.readOnlyUntil
+      ? new Date(info.readOnlyUntil).toLocaleDateString(getIntlLocale(), { day: 'numeric', month: 'long', year: 'numeric' })
+      : null
+    return (
+      <>
+        <span className="cloud-status ended">{t('cloud.status.ended')}</span>
+        <div className="col" style={{ gap: 8 }}>
+          {until && <h3 className="t-h2">{t('cloud.ended.title', { date: until })}</h3>}
+          <p className="t-body">{t('cloud.ended.body')}</p>
+        </div>
+        <Group title={plural(files, 'cloud.files')} desc={usage ? size(usage.usedBytes) : undefined} />
+        <Group>{downloadRow}</Group>
+        <p className="t-caption c-secondary">{t('cloud.ended.resubscribe')}</p>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <span className="cloud-status">{t('cloud.status.active')}</span>
+      <h3 className="t-h2">{t('cloud.active.title')}</h3>
+      <section className="set-group" style={{ padding: 20, gap: 10 }}>
+        {usage && <span className="t-h3">{t('cloud.usage', { used: size(usage.usedBytes), quota: size(usage.quotaBytes) })}</span>}
+        {usage && (
+          <div className="cloud-usage" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((usage.usedBytes / usage.quotaBytes) * 100)}>
+            <span style={{ width: `${Math.min(100, (usage.usedBytes / usage.quotaBytes) * 100)}%` }} />
+          </div>
+        )}
+        <span className="t-caption c-secondary">
+          {[plural(files, 'cloud.files'), sending ? plural(sending, 'cloud.sending') : null].filter(Boolean).join(' · ')}
+        </span>
+        {cloud.full && <span className="t-caption c-secondary">{t('cloud.active.full')}</span>}
+      </section>
+      <Group>{downloadRow}</Group>
+      <p className="t-caption c-secondary">{t('cloud.active.manage')}</p>
     </>
   )
 }

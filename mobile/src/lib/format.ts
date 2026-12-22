@@ -43,3 +43,21 @@ export function bookState(b: Book): BookState {
   if (b.positionUpdatedAt === null || (b.progress <= 0.001 && (b.page ?? 1) <= 1)) return 'new'
   return 'reading'
 }
+
+/** Tamanho de arquivo para pessoas: "4 MB", "1,2 GB". */
+export function fileSize(locale: Locale, bytes: number): string {
+  const units = ['KB', 'MB', 'GB']
+  let value = bytes / 1024
+  let unit = 0
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1024
+    unit++
+  }
+  const digits = value < 10 && unit > 0 ? 1 : 0
+  return `${value.toLocaleString(intlLocale(locale), { maximumFractionDigits: digits })} ${units[unit]}`
+}
+
+/** "21 de março de 2028". */
+export function longDate(locale: Locale, ts: number): string {
+  return new Date(ts).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'long', year: 'numeric' })
+}

@@ -37,20 +37,21 @@ const collections: LocalCollections = {
       const b = first('SELECT * FROM books WHERE id = ?', id)
       // Tirar da biblioteca vale só para este aparelho: nos outros o livro continua.
       if (!b || b.deleted_at || !b.file_uri || !MD5.test(String(b.fingerprint))) return null
-      return { md5: b.fingerprint, title: b.title, author: b.author, format: b.format, sizeBytes: b.size, pageCount: b.page_count, addedAt: b.added_at }
+      return { md5: b.fingerprint, title: b.title, author: b.author, format: b.format, sizeBytes: b.size, pageCount: b.page_count, addedAt: b.added_at, keepOffCloud: !!b.keep_off_cloud }
     },
     match: data => first<{ id: string }>('SELECT id FROM books WHERE fingerprint = ?', text(data.md5))?.id ?? null,
     apply(id, data, updatedAt) {
       const title = text(data.title) ?? 'Sem título'
       const author = text(data.author)
       const pages = num(data.pageCount)
+      const offCloud = typeof data.keepOffCloud === 'boolean' ? (data.keepOffCloud ? 1 : 0) : null
       if (exists('books', id)) {
-        run('UPDATE books SET title = ?, author = COALESCE(?, author), page_count = COALESCE(page_count, ?) WHERE id = ?', title, author, pages, id)
+        run('UPDATE books SET title = ?, author = COALESCE(?, author), page_count = COALESCE(page_count, ?), keep_off_cloud = COALESCE(?, keep_off_cloud) WHERE id = ?', title, author, pages, offCloud, id)
         return
       }
       run(
-        "INSERT INTO books (id, fingerprint, title, author, format, file_uri, size, page_count, added_at) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?)",
-        id, text(data.md5), title, author, text(data.format) ?? 'pdf', num(data.sizeBytes) ?? 0, pages, num(data.addedAt) ?? updatedAt,
+        "INSERT INTO books (id, fingerprint, title, author, format, file_uri, size, page_count, added_at, keep_off_cloud) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?)",
+        id, text(data.md5), title, author, text(data.format) ?? 'pdf', num(data.sizeBytes) ?? 0, pages, num(data.addedAt) ?? updatedAt, offCloud ?? 0,
       )
     },
     remove: () => {},

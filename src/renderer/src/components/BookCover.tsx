@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Cloud } from 'lucide-react'
 import type { Doc } from '@shared/types'
 import { COVER_COLOR_PAPER, coverPaper } from '../lib/format'
 import type { CoverColor } from '@shared/types'
@@ -13,6 +14,10 @@ interface Props {
   title?: string
   /** Livro de papel: a cor escolhida pela pessoa (sem ela, a cor sai do id). */
   color?: CoverColor
+  /** Está só na Pinha Cloud: a capa ganha a nuvem no canto. */
+  cloud?: boolean
+  /** Baixando da nuvem: 0..1. */
+  downloading?: number
 }
 
 // ---------- Título que cabe na capa ----------
@@ -60,7 +65,7 @@ function useFontsReady(): boolean {
   return ready
 }
 
-export function BookCover({ doc, width, height, className = '', onClick, title, color }: Props): React.ReactNode {
+export function BookCover({ doc, width, height, className = '', onClick, title, color, cloud, downloading }: Props): React.ReactNode {
   const { t } = useI18n()
   const fonts = useFontsReady()
   const h = height ?? Math.round(width * 1.44)
@@ -94,6 +99,16 @@ export function BookCover({ doc, width, height, className = '', onClick, title, 
         </div>
       )}
       {doc.missing && <span className="missing">{t('shell.fileMissing')}</span>}
+      {cloud && (
+        <span className="cloud-badge" title={t('cloud.onCloud')}>
+          <Cloud size={16} aria-hidden />
+        </span>
+      )}
+      {downloading !== undefined && (
+        <span className="cover-download" aria-hidden>
+          <span style={{ width: `${Math.max(4, Math.round(downloading * 100))}%` }} />
+        </span>
+      )}
     </Tag>
   )
 }

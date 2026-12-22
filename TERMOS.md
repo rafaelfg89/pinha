@@ -23,7 +23,8 @@ Estes termos valem para quem cria uma conta no Pinha Book, feito pelo Studio Ara
 
 ## Sua leitura em todos os aparelhos
 
-- Quando você aceita estes termos, o app guarda na sua conta a lista de livros, a página onde você parou, marcadores, trechos, notas, palavras salvas, metas e tempo de leitura, para você continuar em qualquer aparelho. Os arquivos dos livros não vão.
+- Quando você aceita estes termos, o app guarda na sua conta a lista de livros, a página onde você parou, marcadores, trechos, notas, palavras salvas, metas e tempo de leitura, para você continuar em qualquer aparelho. Os arquivos dos livros só vão se você assinar a Pinha Cloud.
+- Com a Pinha Cloud, os arquivos dos seus livros ficam guardados na sua conta, só para você baixar nos seus aparelhos. Você pode tirar um livro da nuvem quando quiser. Se a assinatura termina, eles ficam 90 dias para você baixar e depois são apagados.
 - Usamos isso só para mostrar a sua leitura a você. Você pode desligar em Ajustes › Conta.
 
 ## Dados de leitura
@@ -78,7 +79,8 @@ These terms apply to anyone who creates an account on Pinha Book, made by Studio
 
 ## Your reading on all your devices
 
-- When you accept these terms, the app keeps in your account the list of books, the page where you stopped, bookmarks, passages, notes, saved words, goals and reading time, so you can continue on any device. The book files are not sent.
+- When you accept these terms, the app keeps in your account the list of books, the page where you stopped, bookmarks, passages, notes, saved words, goals and reading time, so you can continue on any device. The book files are sent only if you subscribe to Pinha Cloud.
+- With Pinha Cloud, the files of your books are kept in your account, only for you to download on your devices. You can remove a book from the cloud whenever you want. If the subscription ends, they stay for 90 days for you to download and are then deleted.
 - We use this only to show your reading to you. You can turn it off in Settings › Account.
 
 ## Reading data
@@ -133,7 +135,8 @@ Estos términos valen para quien crea una cuenta en Pinha Book, hecho por Studio
 
 ## Tu lectura en todos tus dispositivos
 
-- Cuando aceptas estos términos, la app guarda en tu cuenta la lista de libros, la página donde te quedaste, marcadores, fragmentos, notas, palabras guardadas, metas y tiempo de lectura, para que sigas en cualquier dispositivo. Los archivos de los libros no se envían.
+- Cuando aceptas estos términos, la app guarda en tu cuenta la lista de libros, la página donde te quedaste, marcadores, fragmentos, notas, palabras guardadas, metas y tiempo de lectura, para que sigas en cualquier dispositivo. Los archivos de los libros solo se envían si te suscribes a Pinha Cloud.
+- Con Pinha Cloud, los archivos de tus libros se guardan en tu cuenta, solo para que los descargues en tus dispositivos. Puedes quitar un libro de la nube cuando quieras. Si la suscripción termina, se quedan 90 días para que los descargues y después se borran.
 - Usamos esto solo para mostrarte tu lectura. Puedes desactivarlo en Ajustes › Cuenta.
 
 ## Datos de lectura

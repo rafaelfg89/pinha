@@ -77,11 +77,11 @@ As lojas obrigam o uso da cobrança delas para assinaturas digitais no celular. 
 
 ## 5. Sincronização
 
-> **Pronta nos apps do Windows e do celular em 21/12/2026** (`src/shared/syncEngine.ts`, igual em `mobile/src/data`; cada app em `services/sync.ts` e `data/sync.ts`). Os arquivos dos livros ainda não: são a próxima etapa, paga.
+> **Pronta nos apps do Windows e do celular em 21/12/2026** (`src/shared/syncEngine.ts`, igual em `mobile/src/data`; cada app em `services/sync.ts` e `data/sync.ts`). Os arquivos dos livros vão com a Pinha Cloud (seção 5.1).
 
 - **Quando vale:** conta, termos aceitos (versão 2026-12-22 em diante) e a opção "Sincronizar minha leitura" ligada em Ajustes › Conta. Vem ligada.
 - **Ritmo:** ao abrir, ao voltar para o app, ao sair e enquanto está aberto (até 15 segundos depois de uma mudança; busca novidades a cada minuto).
-- **Livro que só existe em outro aparelho** fica guardado sem arquivo e não aparece na estante. Importar o mesmo arquivo continua de onde a leitura estava.
+- **Livro que só existe em outro aparelho** fica guardado sem arquivo e não aparece na estante, a menos que esteja na Pinha Cloud (seção 5.1). Importar o mesmo arquivo continua de onde a leitura estava.
 - **Tirar um livro digital da biblioteca** vale só para aquele aparelho. Livro de papel, palavra e nota apagados somem em todos.
 - **Livro aberto dos dois lados:** o leitor avisa onde a leitura parou no outro aparelho e oferece ir para lá; nunca muda a página sozinho.
 - **Não sincronizam:** foto da capa, verbete completo da palavra, tema, idioma e nome.
@@ -99,6 +99,19 @@ As lojas obrigam o uso da cobrança delas para assinaturas digitais no celular. 
 - **Cota:** por conta (10 GB de exemplo), contada pelo tamanho de cada livro.
 - **Arquivos privados:** nada é público; o download é por link assinado que vale 5 minutos, para um arquivo e uma conta.
 - **Offline:** tudo continua local. O sync alcança quando a internet volta.
+
+### 5.1 Pinha Cloud nos apps
+
+> **Pronta no celular e no Windows em 22/12/2026** (`src/shared/cloudEngine.ts`, igual em `mobile/src/data`; cada app em `services/cloud.ts` e `data/cloud.ts`). Telas no Figma, página "Pinha Cloud nos apps". Decisões do Rafael no mesmo dia.
+
+- **Envio automático.** Com a assinatura, todo livro sobe sozinho, um por vez, os menores primeiro. Os que já estavam na estante sobem ao assinar.
+- **No celular, só no Wi-Fi.** Ajustes › Pinha Cloud tem "Usar dados móveis", desligado por padrão. No Windows não há essa opção.
+- **No outro aparelho, baixa ao abrir.** O livro aparece na estante com a nuvem na capa e baixa quando a pessoa toca nele (fora do Wi-Fi, pergunta antes). Ajustes tem "Baixar todos os livros". O Windows só abre PDF: os outros formatos ficam fora da estante dele.
+- **Tirar da nuvem** fica no menu do livro. O arquivo continua nos aparelhos onde já foi baixado, e nenhum deles manda de novo: a marca `keepOffCloud` vai pela sincronização. "Guardar na nuvem" devolve.
+- **Recusas.** Livro com proteção contra cópia, grande demais ou que não confere fica fora da nuvem e não é tentado de novo; o de proteção avisa uma vez. Nuvem cheia para a fila e avisa uma vez, até abrir espaço.
+- **Assinatura encerrada:** nada sobe; os livros ficam para baixar até o fim dos 90 dias, com a data em Ajustes.
+- **Sem assinatura:** Ajustes › Pinha Cloud explica em uma frase. No Android diz só que dá para assinar no site, sem link nem preço; no Windows, o botão abre os planos no navegador.
+- **Só com o app aberto.** Envio e download em segundo plano ficam para depois.
 
 ## 6. Ciclo de vida
 

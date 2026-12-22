@@ -69,6 +69,8 @@ const SCHEMAS = {
     pageCount: z.number().int().min(0).max(1_000_000).nullish(),
     addedAt: epochMs,
     lastOpenedAt: epochMs.nullish(),
+    /** A pessoa tirou da nuvem: nenhum aparelho manda de novo até ela pedir. */
+    keepOffCloud: z.boolean().nullish(),
   }),
   position: z.object({
     bookId: uuid,

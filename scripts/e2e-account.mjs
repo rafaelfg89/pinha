@@ -263,7 +263,7 @@ const profileText = await win.textContent('.profile-card')
 check('perfil com nome, e-mail e plano', profileText.includes('Clara') && profileText.includes('leitora@example.com') && profileText.includes('Conta gratuita'))
 await shot('settings-account')
 const categories = await win.$$eval('.settings-nav button', (b) => b.map((x) => x.textContent))
-check('ajustes separados por categoria', categories.length === 7, categories.join(' | '))
+check('ajustes separados por categoria, com a Pinha Cloud para quem tem conta', categories.length === 8 && categories.includes('Pinha Cloud'), categories.join(' | '))
 for (const label of categories) {
   await win.click(`.settings-nav button:has-text("${label}")`)
   const text = await win.textContent('.settings-panel')

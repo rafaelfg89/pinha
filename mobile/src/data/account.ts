@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react'
 import { Platform } from 'react-native'
 import { GoogleSignIn } from '../../modules/google-sign-in'
 import { ApiError, apiAvailable, device, request } from './api'
+import type { CloudMode, CloudUsage } from './cloudEngine'
 import { TERMS_VERSION } from './telemetryEvents'
 
 // Conta do Pinha Book: mesmo estado e mesmas regras do desktop
@@ -25,6 +26,8 @@ export interface AccountInfo {
   providers: SignInProvider[]
   createdAt: number
   plan: 'free' | 'cloud'
+  /** A Pinha Cloud: `read_only` é a assinatura que acabou, com os livros ainda para baixar. */
+  cloud: { mode: CloudMode; readOnlyUntil: number | null; usage: CloudUsage | null }
 }
 
 export interface AccountState {
@@ -40,7 +43,9 @@ interface ServerAccount {
   createdAt: string
   /** Última versão dos termos aceita nesta conta, em qualquer aparelho. */
   termsVersion?: string | null
-  cloud?: { mode: 'full' | 'read_only' | 'none' }
+  cloud?: { mode: CloudMode; readOnlyUntil?: string | null }
+  /** Só em `GET /v1/me`. */
+  usage?: CloudUsage
 }
 interface TokenPair {
   accessToken: string
@@ -83,7 +88,14 @@ function buildState(account: AccountInfo | null): AccountState {
   return { account, termsAccepted: !!account && readAcceptances()[account.id]?.version === TERMS_VERSION }
 }
 
-let state = buildState(readJson<AccountInfo>(ACCOUNT_KEY))
+/** Conta guardada por uma versão anterior do app, sem os dados da nuvem: vale o plano até a próxima resposta. */
+function storedAccount(): AccountInfo | null {
+  const a = readJson<AccountInfo>(ACCOUNT_KEY)
+  if (!a || a.cloud) return a
+  return { ...a, cloud: { mode: a.plan === 'cloud' ? 'full' : 'none', readOnlyUntil: null, usage: null } }
+}
+
+let state = buildState(storedAccount())
 const listeners = new Set<() => void>()
 
 export const accountState = (): AccountState => state
@@ -110,6 +122,11 @@ function toInfo(a: ServerAccount): AccountInfo {
     providers: a.providers,
     createdAt: Date.parse(a.createdAt) || Date.now(),
     plan: a.cloud?.mode === 'full' ? 'cloud' : 'free',
+    cloud: {
+      mode: a.cloud?.mode ?? 'none',
+      readOnlyUntil: a.cloud?.readOnlyUntil ? Date.parse(a.cloud.readOnlyUntil) : null,
+      usage: a.usage ?? null,
+    },
   }
 }
 
@@ -149,10 +166,17 @@ export function initAccount(): void {
   else clearLocal()
 }
 
-/** Atualiza plano e e-mail em segundo plano. Sem internet, fica o que já se sabia. */
-async function refreshAccount(): Promise<void> {
+let lastRefresh = 0
+
+/**
+ * Atualiza plano, e-mail e espaço da nuvem em segundo plano. Sem internet, fica o que já se sabia.
+ * `maxAgeMs`: não pergunta de novo se a última resposta é mais nova que isso.
+ */
+export async function refreshAccount(maxAgeMs = 0): Promise<void> {
+  if (Date.now() - lastRefresh < maxAgeMs) return
   const token = await accessToken()
   if (!token) return
+  lastRefresh = Date.now()
   try {
     const me = await request<ServerAccount>('GET', '/v1/me', { token })
     if (!me || me.id !== state.account?.id) return

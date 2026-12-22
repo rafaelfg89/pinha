@@ -252,7 +252,7 @@ As etapas 3 e 4 podem andar enquanto você resolve o provedor e o contador.
 2. ~~Autorizar `https://pinha.studioaraucaria.com` na credencial web do Google Cloud, para o login no site.~~ **Feito em 22/12/2026**, junto com a área da conta no ar em `/conta/` (`ACCOUNT_OPEN`); a venda segue fechada (`SALES_OPEN`).
 3. Conta de produção no Asaas, chave de API, **chave Pix cadastrada** (sem ela o Asaas recusa o Pix), **saldo reservado para devoluções** (no Pix, a devolução sai do saldo), avisos cadastrados e chave de envio do Resend, nas variáveis do servidor. **Em 22/12/2026:** chave de produção, ambiente, segredo e endereço da conta no servidor, e aviso cadastrado no Asaas com os 11 eventos. Também em 22/12, **preços gravados** no banco de produção, anual de R$ 59,90 e mensal de R$ 7,90, os dois ligados, e **chave de envio do Resend** no servidor. **Falta:** a chave Pix e o saldo.
 4. Nota fiscal automática: falta o contador dizer o código do serviço e o imposto.
-5. Ligar a nuvem nos aplicativos. **Sem ela, quem assina não recebe o que comprou.**
+5. Ligar a nuvem nos aplicativos. **Sem ela, quem assina não recebe o que comprou.** **Feito em 22/12/2026** no celular e no Windows ([CONTA-E-ASSINATURA.md](CONTA-E-ASSINATURA.md), seção 5.1). Falta publicar: a API com a marca `keepOffCloud`, um build novo do Android e o instalador do Windows.
 6. Virar `SALES_OPEN` em `site/config.mjs` e publicar. `ACCOUNT_OPEN` já está ligado.
 
 **Atenção:** com os preços gravados, a API já responde que a venda está aberta. Quem entra em `/conta/` vê a opção de assinar e consegue pagar, mesmo antes dos itens 3 e 5. O site só não divulga. Para fechar de novo, desligue os planos no banco.

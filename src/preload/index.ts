@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { SyncCollection } from '@shared/syncEngine'
-import type { AccountState, ActiveSession, FolioApi, SessionBoundaryEvent } from '@shared/types'
+import type { AccountState, ActiveSession, CloudNotice, CloudState, FolioApi, SessionBoundaryEvent } from '@shared/types'
 
 const call =
   (channel: string) =>
@@ -78,6 +78,14 @@ const api: FolioApi = {
     discard: call('session:discard')
   },
   settings: { get: call('settings:get'), set: call('settings:set'), openDataFolder: call('settings:openDataFolder') },
+  cloud: {
+    get: call('cloud:get'),
+    download: call('cloud:download'),
+    downloadAll: call('cloud:downloadAll'),
+    remove: call('cloud:remove'),
+    keep: call('cloud:keep'),
+    openPlans: call('cloud:openPlans')
+  },
   account: {
     get: call('account:get'),
     signIn: call('account:signIn'),
@@ -99,6 +107,16 @@ const api: FolioApi = {
     const listener = (_e: unknown, changed: SyncCollection[]): void => cb(changed)
     ipcRenderer.on('sync:changed', listener)
     return () => ipcRenderer.removeListener('sync:changed', listener)
+  },
+  onCloudChange(cb) {
+    const listener = (_e: unknown, state: CloudState): void => cb(state)
+    ipcRenderer.on('cloud:changed', listener)
+    return () => ipcRenderer.removeListener('cloud:changed', listener)
+  },
+  onCloudNotice(cb) {
+    const listener = (_e: unknown, notice: CloudNotice): void => cb(notice)
+    ipcRenderer.on('cloud:notice', listener)
+    return () => ipcRenderer.removeListener('cloud:notice', listener)
   },
   onOpenDocument(cb) {
     const listener = (_e: unknown, id: string): void => cb(id)

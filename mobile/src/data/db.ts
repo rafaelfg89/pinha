@@ -145,6 +145,10 @@ const MIGRATIONS: string[] = [
       syncTrigger('paper_note', 'book_notes', 'UPDATE'),
       syncTrigger('paper_note', 'book_notes', 'DELETE'),
     ].join(''),
+  // 8: Pinha Cloud. Tirado da nuvem fica fora dela em todos os aparelhos (cloud.ts), e isso
+  // também sincroniza: o gatilho do livro passa a olhar a coluna nova.
+  `ALTER TABLE books ADD COLUMN keep_off_cloud INTEGER NOT NULL DEFAULT 0;
+   DROP TRIGGER sync_books_update;` + syncTrigger('book', 'books', 'UPDATE OF title, author, page_count, deleted_at, file_uri, keep_off_cloud'),
 ]
 
 export function getDb(): SQLiteDatabase {

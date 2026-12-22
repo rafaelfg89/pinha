@@ -11,6 +11,7 @@ const TIMEOUT = 15_000
 
 /** No app publicado, a conversa com o servidor é sempre cifrada. */
 export const apiAvailable = (): boolean => (__DEV__ ? !!API_URL : API_URL.startsWith('https://'))
+export const apiUrl = (path: string): string => `${API_URL}${path}`
 
 export const appVersion = (): string => Constants.expoConfig?.version ?? '0.1.0'
 export const platform = Platform.OS
@@ -18,10 +19,13 @@ export const platform = Platform.OS
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
-  constructor(status: number, code: string) {
+  /** Detalhes que o servidor manda junto (ex.: `receivedBytes` de um envio fora de ordem). */
+  readonly meta?: Record<string, unknown>
+  constructor(status: number, code: string, meta?: Record<string, unknown>) {
     super(code)
     this.status = status
     this.code = code
+    this.meta = meta
   }
 }
 
@@ -56,8 +60,8 @@ export async function request<T>(method: 'GET' | 'POST' | 'DELETE', path: string
       throw new ApiError(0, 'NETWORK')
     }
     if (res.status === 204) return undefined as T
-    const json = (await res.json().catch(() => null)) as { data?: T; error?: { code?: string } } | null
-    if (!res.ok) throw new ApiError(res.status, json?.error?.code ?? 'UNKNOWN')
+    const json = (await res.json().catch(() => null)) as { data?: T; error?: { code?: string }; meta?: Record<string, unknown> } | null
+    if (!res.ok) throw new ApiError(res.status, json?.error?.code ?? 'UNKNOWN', json?.meta)
     return json?.data as T
   } finally {
     clearTimeout(timer)

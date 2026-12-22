@@ -568,6 +568,80 @@ button.cover:hover {
   text-align: center;
 }
 
+/* Livro só na Pinha Cloud (Figma › W01): a nuvem no canto e, baixando, o trilho no pé da capa. */
+.cover .cloud-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--surface-card);
+  border: 1px solid var(--line-soft);
+  color: var(--text-primary);
+  transition: opacity 0.15s;
+}
+.lib-item:hover .cloud-badge,
+.lib-item:focus-within .cloud-badge {
+  opacity: 0;
+}
+.cover .cover-download {
+  position: absolute;
+  inset: auto 8px 8px 8px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-soft);
+  overflow: hidden;
+}
+.cover .cover-download > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--ember);
+  transition: width 0.2s;
+}
+
+/* Ajustes › Pinha Cloud (Figma › W02, W03) */
+.cloud-status {
+  align-self: flex-start;
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  font: 500 14px/20px var(--font-ui);
+  color: var(--text-on-paper);
+  background: var(--paper-sage);
+}
+.cloud-status.ended {
+  background: var(--surface-paper-2);
+}
+.cloud-usage {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line-soft);
+  overflow: hidden;
+}
+.cloud-usage > span {
+  display: block;
+  height: 100%;
+  min-width: 8px;
+  border-radius: 4px;
+  background: var(--surface-forest);
+}
+.cloud-benefits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cloud-benefits li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 /* ---------- Aviso (Figma › v2/Aviso) ---------- */
 .toast-wrap {
   position: fixed;
