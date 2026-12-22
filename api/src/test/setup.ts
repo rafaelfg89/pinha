@@ -18,6 +18,8 @@ const root = new X509Certificate(readFileSync(new URL('../stores/fixtures/root.p
 // Uma chave .p8 de mentira, só para o `client_secret` da Apple ser assinável
 // nos testes de revogação (a chamada à Apple é trocada por uma falsa).
 const appleKey = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' })
+// Uma conta de serviço do Firebase de mentira: os avisos são assinados de verdade, e o Google é trocado por um falso.
+const fcmKey = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' })
 
 Object.assign(process.env, {
   APPLE_TEAM_ID: 'TESTTEAM01',
@@ -45,4 +47,7 @@ Object.assign(process.env, {
   ASAAS_WEBHOOK_TOKEN: 'test-webhook-token-with-32-characters',
   RESEND_API_KEY: 'test-resend-key',
   ACCOUNT_URL: 'https://web.pinha.test/conta',
+  FCM_PROJECT_ID: 'pinha-test',
+  FCM_CLIENT_EMAIL: 'push@pinha-test.iam.gserviceaccount.com',
+  FCM_PRIVATE_KEY: String(fcmKey),
 })

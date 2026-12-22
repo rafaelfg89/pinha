@@ -1,6 +1,6 @@
 # Clubes de leitura: planejamento e estudo de pagamento
 
-_Escrito em 21/12/2026. Taxas e regras conferidas nesse dia nas páginas oficiais, salvo onde está dito o contrário (fontes no fim). Nada aqui foi construído ainda. **Decidido pelo Rafael em 21/12:** assinatura de R$ 59,90 por ano, mensalidades de R$ 29,90, R$ 59,90 e R$ 99,90 para os clubes, clube gratuito até 100 pessoas e Asaas como provedor. O resto é proposta (seção 12)._
+_Escrito em 21/12/2026. Taxas e regras conferidas nesse dia nas páginas oficiais, salvo onde está dito o contrário (fontes no fim). Nada aqui foi construído ainda. **Decidido pelo Rafael em 21/12:** assinatura de R$ 59,90 por ano, mensalidades de R$ 29,90, R$ 59,90 e R$ 99,90 para os clubes, clube gratuito até 100 pessoas e Asaas como provedor. **Em 22/12, o Rafael aceitou as demais propostas** (seção 12), e as notificações foram decididas (seção 4)._
 
 _Revisado no mesmo dia: **todo pagamento é na web, nada pelas lojas**. O site, a conta e a assinatura do app estão em [SITE-E-ASSINATURA.md](SITE-E-ASSINATURA.md)._
 
@@ -62,7 +62,19 @@ O limite de 100 nos gratuitos protege você: conversa e moderação têm custo. 
 
 Não vale fazer vídeo próprio: custa caro, e os criadores já têm a ferramenta deles.
 
-**O que falta no projeto:** o app ainda não envia avisos (push). No Android isso passa obrigatoriamente pelo serviço do Google. É entrega, não análise de dados, mas precisa entrar na política de privacidade.
+### Avisos (decidido em 22/12/2026)
+
+Hoje os apps só mostram avisos locais (o cronômetro de leitura). O que muda:
+
+| Aviso | Como chega |
+|---|---|
+| **Lembretes de encontro** (um dia antes e 15 minutos antes) | Agendados no próprio aparelho quando a pessoa confirma presença. Não passam pelo servidor |
+| **Sala aberta, mensagens novas, convites** | Enviados pelo servidor. No Android, **direto pelo Firebase Cloud Messaging do Google**, sem intermediário (a Expo fica de fora) |
+| **Windows** | Aviso do sistema com o app aberto ou na bandeja, como o cronômetro. Com o app fechado, fica para depois (exigiria o serviço da Microsoft e cadastro no Partner Center). O e-mail é a reserva do que for importante |
+
+- Nos Ajustes, a pessoa escolhe os avisos por tipo: encontros, sala aberta, mensagens e convites.
+- No Android, a permissão é pedida na primeira vez que um aviso for útil (ao confirmar presença ou entrar num clube), nunca ao abrir o app.
+- **Antes de ligar:** a Privacidade cita o Google como entrega dos avisos; o formulário de segurança de dados do Google Play declara o identificador do aparelho; o projeto no Firebase e a chave do servidor são criados pelo Rafael.
 
 ## 5. Links de compra e afiliados
 
@@ -217,6 +229,8 @@ Hoje o Pinha Book é um leitor individual. Com clubes, ele passa a ter **conteú
 
 ## 11. O que construir, em ordem
 
+**Andamento (22/12/2026):** telas no Figma (página "Clubes de leitura") e **servidor das fases 1 e 2 pronto** em `api/` (branch `feature/reading-clubs`): perfil público, criar clube (só Pinha Cloud), convite, aprovação e lista de espera, cronograma por capítulos, conversa por etapa sem spoiler, reações, respostas, bloqueio, denúncia com prazo de 2 dias úteis, links de compra, encontros com sala aberta, avisos (caixa de entrada e Firebase) e moderação no backoffice. Faltam os apps (celular e Windows), as telas do backoffice, o projeto no Firebase e os textos legais.
+
 | Fase | Entrega | Para seguir adiante |
 |---|---|---|
 | **0. Base** | App publicado, site com conta e assinatura ([etapas](SITE-E-ASSINATURA.md)). Avisos (push). Perfil público. Consultas a advogado, contador, Google Play e Amazon | App no ar e respostas em mãos |
@@ -248,14 +262,30 @@ Hoje o Pinha Book é um leitor individual. Com clubes, ele passa a ter **conteú
 - **Excluir a conta** precisa tratar o dono de clube: transferir ou encerrar antes, com devoluções.
 - **Sem internet:** cronograma e agenda ficam no aparelho; a conversa precisa de conexão.
 
-**Telas para o Figma:** Clubes, página do clube, criar clube, convite, etapa com conversa, encontro, sala aberta, perfil, denunciar, regras de convivência. Na web: página pública, pagamento e painel do criador. No backoffice: denúncias e clubes.
+**Navegação (decidido em 22/12/2026):** na barra de baixo do celular e na barra lateral do Windows, **Clubes entra no lugar de Estatísticas** (Início, Biblioteca, Clubes, Salvos, Ajustes). As estatísticas passam a abrir pelo cartão de dias seguidos no Início.
 
-## 12. Decisões para você
+**Telas no Figma** (página "Clubes de leitura", desenhadas em 22/12/2026; a lista original era: Clubes, página do clube, criar clube, convite, etapa com conversa, encontro, sala aberta, perfil, denunciar, regras de convivência. Na web: página pública, pagamento e painel do criador. No backoffice: denúncias e clubes.)
 
-1. **Preço e nome da assinatura:** ver [SITE-E-ASSINATURA.md](SITE-E-ASSINATURA.md).
-2. **Clube gratuito acima de 100:** usar as mesmas mensalidades, como na seção 9?
-3. **Idade:** clubes só para maiores de 18 no lançamento?
-4. **Piloto:** você já conhece criadores que toparia convidar?
+## 12. Decisões
+
+**Aceitas pelo Rafael em 22/12/2026:**
+
+1. **Plano mensal** de R$ 7,90, ao lado do anual de R$ 59,90.
+2. **Clube gratuito acima de 100:** as mesmas mensalidades da seção 9, com lista de espera até o dono escolher a faixa.
+3. **Preço do clube pago:** o criador escolhe, com mínimo de R$ 9,90. Mensal só no cartão; trimestral e anual também no Pix.
+4. **Mensalidade do clube pago:** contam só os pagantes em dia, e a cobrança começa depois de dois meses seguidos acima de 50.
+5. **Repasse:** subconta do Asaas para cada criador, só na fase do clube pago e depois de saber a taxa de criação.
+6. **Piloto antes da cobrança:** 5 a 10 criadores com assinatura de cortesia, cobrando onde já cobram.
+7. **Devoluções:** arrependimento em 7 dias sai da conta do criador; clube encerrado antes do fim devolve a parte proporcional. Entra nos termos do criador.
+8. **Dono com a assinatura vencida:** 30 dias de aviso, depois só leitura, sem apagar nada; as cobranças dos participantes param.
+9. **Idade:** clubes só para maiores de 18 no lançamento, com advogado antes.
+10. **Denúncias:** quem atende no começo é o Rafael, com resposta em até 2 dias úteis. Clubes fechados primeiro.
+11. **Perfil público:** nome escolhido e **avatar ilustrado**, sem foto na primeira versão (nada de imagem para moderar).
+12. **Conversa:** só texto e reações. Sem anexos, imagens nem links clicáveis de participantes; só o criador põe links.
+13. **Progresso no clube:** desligado por padrão; a pessoa liga se quiser.
+14. **Links de compra:** no celular, só livro impresso. Links da Amazon passam pela página do criador.
+
+**Ainda em aberto:** quais criadores convidar para o piloto, e as consultas ao advogado (idade, termos do criador, regras de convivência), ao contador (nota da mensalidade, reforma tributária) e à Amazon (página pública do clube como página do criador).
 
 ## 13. O que não consegui confirmar
 

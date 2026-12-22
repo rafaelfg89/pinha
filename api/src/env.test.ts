@@ -122,6 +122,13 @@ describe('env: travas da partida', () => {
     assert.match(boot({ NODE_ENV: 'development', ASAAS_API_URL: 'https://exemplo.test' }).stderr, /ASAAS_API_URL/)
   })
 
+  it('não sobe com os avisos do Android pela metade (nenhum sairia, e ninguém saberia por quê)', () => {
+    const half = boot({ NODE_ENV: 'development', FCM_PROJECT_ID: 'pinha-book', FCM_CLIENT_EMAIL: 'push@pinha-book.iam.gserviceaccount.com' })
+    assert.notEqual(half.code, 0)
+    assert.match(half.stderr, /FCM_PRIVATE_KEY/)
+    assert.equal(boot({ NODE_ENV: 'development' }).code, 0)
+  })
+
   it('não sobe em produção com o banco de exemplo (pinha:pinha) ou outro endereço local', () => {
     for (const url of [
       'postgres://pinha:pinha@localhost:5434/pinha',
