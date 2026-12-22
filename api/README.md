@@ -298,7 +298,9 @@ puro, para os apps copiarem e validarem antes de enfileirar. Só envie depois do
 aceite dos termos e com o grupo ligado em Ajustes › Privacidade. Eventos com
 `requiresAccount` (`book_reading_updated`, `reading_profile_updated`) só entram
 com `Authorization` e consentimento registrado; sem isso são recusados um a um
-(`no_consent`), sem derrubar o lote. Lotes na versão 1 continuam aceitos. Lote
+(`no_consent`), sem derrubar o lote. O `Authorization` passa pela mesma
+conferência das rotas da conta (conta existente, token posterior ao "sair de
+todos"); se não passar, o lote entra sem dono, nunca recusado. Lotes na versão 1 continuam aceitos. Lote
 malformado é **422**. Ao revogar, mande um lote sem `anonId` com um único
 `analytics_consent_set { granted: false }`.
 

@@ -6,7 +6,8 @@
  *
  * Aceita sem sessão os eventos de uso. Livros e hábitos (`requiresAccount`) só
  * entram com sessão e consentimento da conta. Com sessão válida, o `user_id` é
- * o da sessão — nunca o do corpo.
+ * o da sessão — nunca o do corpo. Sessão válida é a do guarda: conta que
+ * existe e token posterior ao "sair de todos".
  */
 
 import type { FastifyInstance } from 'fastify'
@@ -14,8 +15,7 @@ import { z } from 'zod'
 import { db } from '../db/client.ts'
 import { privacyRequest } from '../db/schema.ts'
 import { batchShape, forgetInstallation, ingest } from '../analytics/ingest.ts'
-import { bearer } from '../auth/guard.ts'
-import { verifyAccessToken } from '../auth/session.ts'
+import { optionalAccount } from '../auth/guard.ts'
 import { lookupHash } from '../lib/crypto.ts'
 import { ok } from '../lib/http.ts'
 
@@ -24,9 +24,9 @@ export async function eventRoutes(app: FastifyInstance) {
     const batch = batchShape.parse(req.body)
 
     // Sessão é opcional aqui; token inválido não recusa o lote, só não atribui.
-    let userId: string | null = null
-    const token = bearer(req)
-    if (token) userId = await verifyAccessToken(token).then((c) => c.sub, () => null)
+    // A conferência é a do guarda: conta excluída ou "sair de todos" deixam o
+    // token sem dono na hora, não quando ele expira.
+    const userId = (await optionalAccount(req))?.id ?? null
 
     return ok(await ingest(db, batch, { userId }))
   })

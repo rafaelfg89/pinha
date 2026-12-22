@@ -186,6 +186,33 @@ describe('o servidor', () => {
     assert.equal(row!.userId, account.id)
   })
 
+  it('evento com token de conta excluída ou depois de "sair de todos" entra sem dono', async () => {
+    const send = async (token: string) => {
+      const eventId = randomUUID()
+      const res = await app.inject({
+        method: 'POST', url: '/v1/events', headers: auth(token),
+        payload: { anonId: randomUUID(), platform: 'android', appVersion: '1.0.0', schemaVersion: 1,
+          events: [{ eventId, name: 'app_opened', ts: Date.now(), props: { theme: 'dark' } }] },
+      })
+      assert.equal(res.statusCode, 200, res.body)
+      const [row] = await db.select().from(events).where(eq(events.eventId, eventId))
+      return row!.userId
+    }
+
+    const all = await login(`srv-ev-all-${Date.now()}`)
+    assert.equal(await send(all.accessToken), all.account.id)
+    // O carimbo é em segundos: espera virar o segundo para o token ficar "de antes".
+    await new Promise((r) => setTimeout(r, 1100))
+    await app.inject({ method: 'POST', url: '/v1/auth/logout-all', headers: auth(all.accessToken) })
+    assert.equal(await send(all.accessToken), null, '"sair de todos" corta o token na hora')
+
+    const gone = await login(`srv-ev-del-${Date.now()}`)
+    const deleted = await app.inject({ method: 'DELETE', url: '/v1/me', headers: auth(gone.accessToken), payload: { confirm: 'DELETE_MY_ACCOUNT' } })
+    assert.equal(deleted.statusCode, 200)
+    assert.equal(await send(gone.accessToken), null, 'conta excluída não recebe evento novo')
+    await db.delete(events).where(eq(events.userId, all.account.id))
+  })
+
   it('aceite dos termos e livro pelo HTTP: sem consentimento recusa, com ele entra', async () => {
     const { accessToken, account } = await login(`srv-terms-${Date.now()}`)
     const headers = auth(accessToken)

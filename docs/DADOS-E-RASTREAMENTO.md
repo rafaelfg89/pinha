@@ -27,7 +27,7 @@ Nome de arquivo, texto do livro, palavras consultadas ou salvas, trechos, destaq
 - **No aceite dos termos**, logo depois do primeiro login social. A tela diz o que é compartilhado e que já vem ligado. Antes do aceite, nada é enviado. Quem não aceita sai da conta.
 - **Três grupos** em Ajustes › Privacidade, ligados de fábrica e desligáveis um a um: **livros** (`book_reading_updated`), **hábitos** (`reading_profile_updated`, `reading_session_ended`) e **uso do app** (os demais).
 - Desligar um grupo apaga a fila local dele. Com os três desligados, o app registra `POST /v1/me/analytics-consent {granted:false}`, e a conta sai dos números de leitura do backoffice na hora.
-- **O servidor confere de novo:** livros e hábitos só entram com sessão válida e consentimento registrado da conta. O aceite fica em `terms_acceptance` (versão e data), e outro aparelho não pergunta de novo.
+- **O servidor confere de novo:** livros e hábitos só entram com sessão válida e consentimento registrado da conta. Sessão válida é a mesma das outras rotas: a conta existe e o token é posterior ao "sair de todos os aparelhos". Sem isso, o evento de uso entra sem dono e o de livro ou hábito é recusado. O aceite fica em `terms_acceptance` (versão e data), e outro aparelho não pergunta de novo.
 - Privacidade só é mencionada nos termos e na área de Privacidade; nada em onboarding ou login.
 - **Apagar meus dados de uso:** pelo app (`POST /v1/events/forget` com o próprio `anon_id`), o que apaga tudo que aquela instalação enviou. Excluir a conta apaga os dados de todos os aparelhos.
 - **Eventos do servidor** (`sync_completed`) só saem se a conta tiver registrado consentimento (`POST /v1/me/analytics-consent`). Sem registro, a resposta é não.
