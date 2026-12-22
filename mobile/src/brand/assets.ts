@@ -45,6 +45,11 @@ export const ART = {
   readerAvatars: require('../../assets/art/reader-avatars.jpg'),
   readerUnderAraucaria: require('../../assets/art/reader-under-araucaria.jpg'),
   personOpeningBook: require('../../assets/art/person-opening-book.webp'),
+  // Clubes de leitura (Figma "Direção de arte v2", Artes 05 a 08)
+  readersOnBench: require('../../assets/art/readers-on-bench.webp'),
+  readerOpensInvite: require('../../assets/art/reader-opens-invite.webp'),
+  readerAndBell: require('../../assets/art/reader-and-bell.webp'),
+  readerWavesMeeting: require('../../assets/art/reader-waves-meeting.webp'),
 } as const
 /** Proporção (largura / altura) de cada ilustração, para reservar o espaço certo. */
 export const ART_RATIO: Record<keyof typeof ART, number> = {
@@ -53,7 +58,21 @@ export const ART_RATIO: Record<keyof typeof ART, number> = {
   readerAvatars: 1080 / 458,
   readerUnderAraucaria: 1,
   personOpeningBook: 1,
+  readersOnBench: 1,
+  readerOpensInvite: 1,
+  readerAndBell: 1,
+  readerWavesMeeting: 1,
 }
+
+/** Avatares ilustrados do perfil dos clubes, recortados da Arte 03 (mesmo recorte do componente v2/Avatar no Figma). */
+export const AVATARS = [
+  require('../../assets/art/avatars/avatar-1.webp'),
+  require('../../assets/art/avatars/avatar-2.webp'),
+  require('../../assets/art/avatars/avatar-3.webp'),
+  require('../../assets/art/avatars/avatar-4.webp'),
+  require('../../assets/art/avatars/avatar-5.webp'),
+  require('../../assets/art/avatars/avatar-6.webp'),
+] as const
 
 export const LOGO = require('../../assets/brand/logo-paper-symbol.png')
 /** Ícone do app (arte 17). */

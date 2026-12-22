@@ -1,0 +1,248 @@
+import { accessToken } from './account'
+import { ApiError, request } from './api'
+
+// Clubes de leitura (contrato em api/src/routes/clubs.ts). Tudo aqui precisa de
+// conta e de internet: a conversa não fica guardada no aparelho. Cada função
+// devolve o que o servidor manda, sem cache próprio; as telas recarregam ao voltar.
+
+export type Role = 'owner' | 'moderator' | 'member'
+export type Membership = 'active' | 'pending' | 'waitlisted' | 'removed'
+export type ReactionKind = 'agree' | 'love' | 'hmm'
+export type ReportReason = 'spoiler' | 'offense' | 'spam' | 'inappropriate' | 'other'
+
+export interface Profile {
+  publicId: string
+  displayName: string
+  avatar: number
+}
+
+export interface ClubSummary {
+  id: string
+  name: string
+  status: 'active' | 'read_only' | 'suspended' | 'closed'
+  membership: Membership
+  role: Role
+  members: number
+  book: { title: string; author: string | null; coverUrl: string | null } | null
+  stage: { firstChapter: number; lastChapter: number; dueOn: string } | null
+  nextMeetingAt: string | null
+}
+
+export interface Stage {
+  id: string
+  position: number
+  firstChapter: number
+  lastChapter: number
+  dueOn: string
+  current: boolean
+}
+
+export interface Person {
+  publicId: string
+  displayName: string
+  avatar: number
+  role: Role
+}
+
+export interface ClubDetail {
+  id: string
+  name: string
+  about: string | null
+  status: ClubSummary['status']
+  joinPolicy: 'invite' | 'approval'
+  memberLimit: number
+  members: number
+  people: Person[]
+  me: { role: Role; progressChapter: number | null; shareProgress: boolean }
+  book: {
+    id: string
+    title: string
+    author: string | null
+    coverUrl: string | null
+    chapters: number
+    links: { id: string; label: string; url: string; partnership: boolean }[]
+    stages: Stage[]
+  } | null
+}
+
+export interface Member extends Person {
+  status: Membership
+  progressChapter: number | null
+}
+
+export interface Post {
+  id: string
+  body: string | null
+  hidden: boolean
+  replyToId: string | null
+  createdAt: string
+  mine: boolean
+  author: Person
+  reactions: { kind: ReactionKind; count: number; mine: boolean }[]
+}
+
+export interface PostPage {
+  locked: boolean
+  stage: { id: string; firstChapter: number; lastChapter: number }
+  total: number
+  posts: Post[]
+}
+
+export interface MeetingSummary {
+  id: string
+  startsAt: string
+  endsAt: string
+  stageId: string | null
+  open: boolean
+  closed: boolean
+  going: number
+}
+
+export interface Meeting {
+  id: string
+  startsAt: string
+  endsAt: string
+  stageId: string | null
+  note: string | null
+  state: 'scheduled' | 'open' | 'closed' | 'cancelled'
+  roomUrl: string | null
+  going: number
+  people: { publicId: string; displayName: string; avatar: number }[]
+  myRsvp: boolean | null
+}
+
+export interface InvitePreview {
+  name: string
+  about: string | null
+  joinPolicy: 'invite' | 'approval'
+  members: number
+  owner: { displayName: string; avatar: number } | null
+  book: { title: string; author: string | null; coverUrl: string | null } | null
+}
+
+export interface NewClub {
+  name: string
+  about?: string | null
+  joinPolicy: 'invite' | 'approval'
+  book: { title: string; author?: string | null; isbn?: string | null; coverUrl?: string | null; chapters: number }
+  stages: { firstChapter: number; lastChapter: number; dueOn: string }[]
+}
+
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
+/** Chamada com a conta. Sem conta ou sem internet, o erro tem status 0 e código NETWORK. */
+async function call<T>(method: Method, path: string, body?: unknown): Promise<T> {
+  const token = await accessToken()
+  if (!token) throw new ApiError(0, 'NETWORK')
+  return request<T>(method, path, { token, body })
+}
+
+const enc = encodeURIComponent
+
+// ---------- Perfil ----------
+
+export const getProfile = () => call<Profile | null>('GET', '/v1/clubs/profile')
+export const saveProfile = (displayName: string, avatar: number) =>
+  call<Profile>('PUT', '/v1/clubs/profile', { displayName, avatar, adultConfirmed: true, rulesAccepted: true })
+
+// ---------- Clubes ----------
+
+export const listClubs = () => call<ClubSummary[]>('GET', '/v1/clubs')
+export const getClub = (id: string) => call<ClubDetail>('GET', `/v1/clubs/${enc(id)}`)
+export const createClub = (input: NewClub) => call<{ clubId: string }>('POST', '/v1/clubs', input)
+export const closeClub = (id: string) => call<void>('DELETE', `/v1/clubs/${enc(id)}`)
+export const leaveClub = (id: string) => call<void>('DELETE', `/v1/clubs/${enc(id)}/me`)
+export const updateMe = (id: string, input: { progressChapter?: number | null; shareProgress?: boolean }) =>
+  call<void>('PATCH', `/v1/clubs/${enc(id)}/me`, input)
+export const listMembers = (id: string) => call<Member[]>('GET', `/v1/clubs/${enc(id)}/members`)
+export const approveMember = (id: string, publicId: string) => call<void>('POST', `/v1/clubs/${enc(id)}/members/${enc(publicId)}/approve`)
+export const declineMember = (id: string, publicId: string) => call<void>('POST', `/v1/clubs/${enc(id)}/members/${enc(publicId)}/decline`)
+export const removeMember = (id: string, publicId: string) => call<void>('DELETE', `/v1/clubs/${enc(id)}/members/${enc(publicId)}`)
+
+// ---------- Convites ----------
+
+export const createInvite = (id: string) => call<{ code: string; expiresAt: string }>('POST', `/v1/clubs/${enc(id)}/invites`, {})
+export const previewInvite = (code: string) => call<InvitePreview>('GET', `/v1/clubs/invites/${enc(code)}`)
+export const acceptInvite = (code: string) => call<{ clubId: string; membership: Membership }>('POST', `/v1/clubs/invites/${enc(code)}/accept`, {})
+
+/** O código de um convite colado: aceita o link inteiro ou só o código. */
+export function inviteCode(text: string): string | null {
+  const match = text.trim().match(/(?:convite\/|invite\/)?([A-Za-z0-9_-]{10,20})\s*$/)
+  return match ? match[1] : null
+}
+
+/** O link que vai junto do convite. Abre o app direto em quem o tem instalado. */
+export const inviteLink = (code: string) => `pinhabook://clubs/invite/${code}`
+
+// ---------- Conversa ----------
+
+export const listPosts = (id: string, stageId: string, opts: { reveal?: boolean; before?: string } = {}) => {
+  const q = new URLSearchParams()
+  if (opts.reveal) q.set('reveal', 'true')
+  if (opts.before) q.set('before', opts.before)
+  const qs = q.toString()
+  return call<PostPage>('GET', `/v1/clubs/${enc(id)}/stages/${enc(stageId)}/posts${qs ? `?${qs}` : ''}`)
+}
+export const sendPost = (id: string, stageId: string, body: string, replyToId?: string | null) =>
+  call<{ id: string; createdAt: string }>('POST', `/v1/clubs/${enc(id)}/stages/${enc(stageId)}/posts`, { body, replyToId: replyToId ?? null })
+export const deletePost = (id: string, postId: string) => call<void>('DELETE', `/v1/clubs/${enc(id)}/posts/${enc(postId)}`)
+export const toggleReaction = (id: string, postId: string, kind: ReactionKind) =>
+  call<{ on: boolean }>('POST', `/v1/clubs/${enc(id)}/posts/${enc(postId)}/reactions`, { kind })
+export const reportPost = (id: string, postId: string, reason: ReportReason, note?: string) =>
+  call<{ id: string; dueAt: string }>('POST', `/v1/clubs/${enc(id)}/posts/${enc(postId)}/report`, { reason, note: note || null })
+export const blockPerson = (publicId: string) => call<void>('PUT', `/v1/clubs/blocks/${enc(publicId)}`)
+export const unblockPerson = (publicId: string) => call<void>('DELETE', `/v1/clubs/blocks/${enc(publicId)}`)
+export const listBlocks = () => call<Profile[]>('GET', '/v1/clubs/blocks')
+
+// ---------- Encontros ----------
+
+export const listMeetings = (id: string) => call<MeetingSummary[]>('GET', `/v1/clubs/${enc(id)}/meetings`)
+export const getMeeting = (id: string, meetingId: string) => call<Meeting>('GET', `/v1/clubs/${enc(id)}/meetings/${enc(meetingId)}`)
+export const createMeeting = (id: string, startsAt: string, stageId?: string | null) =>
+  call<{ id: string }>('POST', `/v1/clubs/${enc(id)}/meetings`, { startsAt, stageId: stageId ?? null })
+export const rsvp = (id: string, meetingId: string, going: boolean) => call<void>('POST', `/v1/clubs/${enc(id)}/meetings/${enc(meetingId)}/rsvp`, { going })
+export const openRoom = (id: string, meetingId: string, roomUrl: string, note?: string) =>
+  call<void>('POST', `/v1/clubs/${enc(id)}/meetings/${enc(meetingId)}/open`, { roomUrl, note: note || null })
+export const closeRoom = (id: string, meetingId: string) => call<void>('POST', `/v1/clubs/${enc(id)}/meetings/${enc(meetingId)}/close`)
+
+// ---------- Erros ----------
+
+/** A chave do texto para um erro dos clubes. Os códigos são do servidor; o texto, do app. */
+export function clubErrorKey(err: unknown): string {
+  if (!(err instanceof ApiError)) return 'clubs.error.generic'
+  if (err.status === 0) return 'clubs.error.network'
+  const known = [
+    'CLUB_NOT_FOUND', 'CLUB_MANAGER_ONLY', 'CLUB_OWNER_ONLY', 'CLUB_READ_ONLY', 'CLUB_SUSPENDED', 'CLUB_FULL', 'INVITE_INVALID',
+    'POST_LINKS_NOT_ALLOWED', 'POST_LENGTH', 'PROFILE_NAME_INVALID', 'PROFILE_REQUIRED', 'CLUBS_ADULTS_ONLY', 'CLUB_RULES_REQUIRED',
+    'CLUB_CREATE_REQUIRES_CLOUD', 'CLUB_NAME_INVALID', 'CLUB_SCHEDULE_INVALID', 'CLUB_OWNER_LIMIT', 'CLUB_OWNER_CANNOT_LEAVE',
+    'MEETING_NOT_NOW', 'ROOM_URL_INVALID', 'MEETING_TIME_INVALID', 'MEETING_OVER', 'REPORT_OWN_POST', 'BLOCK_SELF',
+  ]
+  return known.includes(err.code) ? `clubs.error.${err.code}` : 'clubs.error.generic'
+}
+
+// ---------- Cronograma ----------
+
+/** Data local no formato do servidor (AAAA-MM-DD). */
+export function isoDay(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+/**
+ * Divide o livro em etapas quase iguais, a primeira terminando `everyDays`
+ * depois de `start`. As primeiras etapas ficam com o capítulo que sobra.
+ */
+export function splitSchedule(chapters: number, count: number, start: Date, everyDays: number): NewClub['stages'] {
+  const n = Math.max(1, Math.min(count, chapters, 30))
+  const base = Math.floor(chapters / n)
+  const extra = chapters % n
+  const out: NewClub['stages'] = []
+  let first = 1
+  for (let i = 0; i < n; i++) {
+    const last = first + base - 1 + (i < extra ? 1 : 0)
+    const due = new Date(start.getFullYear(), start.getMonth(), start.getDate() + everyDays * (i + 1))
+    out.push({ firstChapter: first, lastChapter: last, dueOn: isoDay(due) })
+    first = last + 1
+  }
+  return out
+}

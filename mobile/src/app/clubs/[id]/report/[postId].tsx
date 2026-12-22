@@ -1,0 +1,123 @@
+import { router, useLocalSearchParams } from 'expo-router'
+import { Check, X } from 'lucide-react-native'
+import { useState } from 'react'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { Button } from '@/components/Button'
+import { IconButton } from '@/components/IconButton'
+import { useToast } from '@/components/Toast'
+import { Toggle } from '@/components/ui'
+import { blockPerson, clubErrorKey, reportPost, unblockPerson, type ReportReason } from '@/data/clubs'
+import { useI18n } from '@/i18n'
+import { READABLE_WIDTH, useWindowLayout } from '@/theme/layout'
+import { radius, type } from '@/theme/tokens'
+import { useTheme } from '@/theme/useTheme'
+
+const REASONS: ReportReason[] = ['spoiler', 'offense', 'spam', 'inappropriate', 'other']
+
+// Figma "Clubes de leitura" › K16 Denunciar mensagem e K17 Denúncia enviada.
+export default function ReportScreen() {
+  const { id, postId, name, publicId } = useLocalSearchParams<{ id: string; postId: string; name?: string; publicId?: string }>()
+  const { t } = useI18n()
+  const { c } = useTheme()
+  const { gutter } = useWindowLayout()
+  const toast = useToast()
+  const [reason, setReason] = useState<ReportReason | null>(null)
+  const [sending, setSending] = useState(false)
+  const [sent, setSent] = useState(false)
+  const [blocked, setBlocked] = useState(false)
+
+  const send = async () => {
+    if (!reason) return
+    setSending(true)
+    try {
+      await reportPost(id, postId, reason)
+      setSent(true)
+    } catch (e) {
+      toast({ message: t(clubErrorKey(e)) })
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const toggleBlock = async (v: boolean) => {
+    if (!publicId) return
+    setBlocked(v)
+    try {
+      await (v ? blockPerson(publicId) : unblockPerson(publicId))
+    } catch (e) {
+      setBlocked(!v)
+      toast({ message: t(clubErrorKey(e)) })
+    }
+  }
+
+  return (
+    <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={[styles.root, { backgroundColor: c.paper }]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: gutter, maxWidth: READABLE_WIDTH }]}>
+        <View style={styles.top}>
+          <IconButton accessibilityLabel={t('common.close')} icon={<X size={24} color={c.textPrimary} />} onPress={() => router.back()} />
+        </View>
+        {sent ? (
+          <>
+            <View style={styles.flex} />
+            <View style={[styles.seal, { backgroundColor: c.sage }]}>
+              <Check size={32} color="#161513" />
+            </View>
+            <Text accessibilityRole="header" style={[type.largeTitle, { color: c.textPrimary }]}>
+              {t('clubs.report.sentTitle')}
+            </Text>
+            <Text style={[type.body, { color: c.textSecondary }]}>{t('clubs.report.sentText')}</Text>
+            {publicId && name ? (
+              <View style={[styles.card, { backgroundColor: c.card }]}>
+                <View style={styles.flex}>
+                  <Text style={[type.body, { color: c.textPrimary }]}>{t('clubs.message.block', { name })}</Text>
+                  <Text style={[type.caption, { color: c.textSecondary }]}>{t('clubs.report.blockNote', { name })}</Text>
+                </View>
+                <Toggle value={blocked} onValueChange={v => void toggleBlock(v)} label={t('clubs.message.block', { name })} />
+              </View>
+            ) : null}
+            <View style={styles.flex} />
+            <Button label={t('clubs.report.backToTalk')} arrow={false} onPress={() => router.back()} />
+          </>
+        ) : (
+          <>
+            <Text accessibilityRole="header" style={[type.largeTitle, { color: c.textPrimary }]}>
+              {t('clubs.report.title')}
+            </Text>
+            <View accessibilityRole="radiogroup" style={styles.reasons}>
+              {REASONS.map(r => {
+                const on = reason === r
+                return (
+                  <Pressable
+                    key={r}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                    onPress={() => setReason(r)}
+                    style={[styles.reason, { backgroundColor: c.card, borderColor: on ? c.lineStrong : 'transparent' }]}
+                  >
+                    <View style={[styles.radio, { borderColor: on ? c.ember : c.lineSoft, borderWidth: on ? 7 : 2 }]} />
+                    <Text style={[type.body, { color: c.textPrimary }]}>{t(`clubs.report.reason.${r}`)}</Text>
+                  </Pressable>
+                )
+              })}
+            </View>
+            <View style={styles.flex} />
+            <Button label={sending ? t('common.loading') : t('clubs.report.send')} arrow={false} disabled={!reason || sending} onPress={() => void send()} />
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  )
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  content: { flexGrow: 1, gap: 14, paddingBottom: 24, width: '100%', alignSelf: 'center' },
+  top: { flexDirection: 'row', marginHorizontal: -8 },
+  flex: { flex: 1 },
+  reasons: { gap: 10 },
+  reason: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 12, borderWidth: 1.5 },
+  radio: { width: 22, height: 22, borderRadius: 11 },
+  seal: { width: 72, height: 72, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 14 },
+})
