@@ -121,6 +121,13 @@ describe('env: travas da partida', () => {
     assert.match(boot({ NODE_ENV: 'development', ASAAS_API_URL: 'https://exemplo.test' }).stderr, /ASAAS_API_URL/)
   })
 
+  it('não sobe com os avisos do Android pela metade (nenhum sairia, e ninguém saberia por quê)', () => {
+    const half = boot({ NODE_ENV: 'development', FCM_PROJECT_ID: 'pinha-book', FCM_CLIENT_EMAIL: 'push@pinha-book.iam.gserviceaccount.com' })
+    assert.notEqual(half.code, 0)
+    assert.match(half.stderr, /FCM_PRIVATE_KEY/)
+    assert.equal(boot({ NODE_ENV: 'development' }).code, 0)
+  })
+
   it('aceita a entrada de dev na máquina local', () => {
     const r = boot({ NODE_ENV: 'development', ADMIN_DEV_LOGIN: 'true', PUBLIC_API_URL: 'http://localhost:3340' })
     assert.equal(r.code, 0, r.stderr)

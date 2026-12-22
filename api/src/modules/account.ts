@@ -35,6 +35,8 @@ import { openSession, type DeviceInfo, type TokenPair } from '../auth/session.ts
 import { cloudAccess, listEntitlements, type CloudAccess } from './entitlements.ts'
 import { cloudUsage } from './cloudFiles.ts'
 import { billingSummary, cancelAllForAccount } from './billing.ts'
+import { closeClubsOwnedBy, exportClubMemberships } from './clubs.ts'
+import { exportPosts } from './conversation.ts'
 
 export type SignInExtras = {
   device: DeviceInfo
@@ -253,6 +255,7 @@ export async function exportAccount(db: Database, accountId: string) {
     billingSummary(db, accountId),
   ])
 
+  const [clubs, posts] = await Promise.all([exportClubMemberships(db, accountId), exportPosts(db, accountId)])
   const anonIds = installs.map((i) => i.anonId)
   const usage = await db
     .select({ name: events.name, ts: events.ts, platform: events.platform, appVersion: events.appVersion, props: events.props })
@@ -270,6 +273,7 @@ export async function exportAccount(db: Database, accountId: string) {
     analyticsConsent: consent,
     termsAccepted: terms,
     usageEvents: usage,
+    clubs: { ...clubs, posts },
   }
 }
 
@@ -313,6 +317,8 @@ export async function deleteAccount(
   if (!row) throw errors.notFound('Conta', 'ACCOUNT_NOT_FOUND')
 
   await cancelAllForAccount(db, accountId)
+  // Clube sem dono não fica aberto: encerra antes de a conta (e a participação de dono) sumir.
+  await closeClubsOwnedBy(db, accountId)
 
   const appleTokens = await db
     .select({ token: socialIdentity.appleRefreshTokenEncrypted, clientId: socialIdentity.appleClientId })

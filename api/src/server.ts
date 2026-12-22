@@ -9,6 +9,7 @@ import { trustNearestProxies } from './lib/proxy.ts'
 import { registerErrorHandling } from './lib/http.ts'
 import { adminRoutes } from './routes/admin.ts'
 import { billingRoutes } from './routes/billing.ts'
+import { clubRoutes } from './routes/clubs.ts'
 import { eventRoutes } from './routes/events.ts'
 import { fileRoutes } from './routes/files.ts'
 import { meRoutes } from './routes/me.ts'
@@ -126,6 +127,7 @@ export async function createServer() {
   await app.register(syncRoutes)
   await app.register(storeRoutes)
   await app.register(billingRoutes)
+  await app.register(clubRoutes)
   await app.register(adminRoutes)
 
   // Ingestão aceita sem sessão: teto próprio por IP.

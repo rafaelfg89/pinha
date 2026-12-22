@@ -86,6 +86,22 @@ O schema completo está em [`api/src/db/schema.ts`](../api/src/db/schema.ts). Pa
 - **Relógio:** evento mais de 10 minutos no futuro ou mais de 8 dias no passado é recusado (a fila do app guarda 7 dias).
 - **Exclusão:** apaga `events` (da conta e das instalações ligadas), `identities` e a conta. Fica registrada em `privacy_request`; se foi pelo backoffice, também em `admin_audit`, com o motivo.
 
+### Clubes de leitura (fases 1 e 2, ainda sem app)
+
+Não é analytics: é conteúdo e participação, e segue a regra da conta.
+
+| Tabela | O que guarda | Na exclusão da conta |
+|---|---|---|
+| `public_profile` | nome escolhido para os clubes, avatar ilustrado (1 a 6), quando confirmou maioridade e aceitou as regras | sai (`CASCADE`) |
+| `club_member`, `club_post`, `club_post_reaction`, `club_meeting_rsvp`, `account_block` | participação, capítulo em que está (para não dar spoiler), mensagens, reações, presença, bloqueios | sai |
+| `push_token`, `notification_preference`, `notification` | token do Firebase com a língua do app, preferências, caixa de entrada (90 dias). O aviso leva ids, nunca o texto de uma mensagem | sai |
+| `club`, `club_book`, `club_stage`, `club_meeting`, `club_invite` | o clube e o que o dono configurou. Convite guarda só o hash do código | o clube do dono **se encerra** antes de a conta sumir |
+| `content_report` | denúncia: motivo, prazo de 2 dias úteis, decisão. Sem cópia da mensagem | fica, **sem dono** (`SET NULL`): é registro de moderação |
+
+- A exportação de dados (`/v1/me/export`) inclui o perfil, as participações e as mensagens.
+- O backoffice vê os clubes e as denúncias pelo pseudônimo, nunca pelo nome escolhido. Ler a mensagem denunciada fica em `admin_audit`.
+- **Antes de abrir os clubes:** a Privacidade e os Termos precisam falar do perfil público, das mensagens, do Google como entrega dos avisos e das regras de convivência, com revisão do advogado. Ainda não mudaram, porque nenhum app usa os clubes.
+
 ## 6. Envio no app
 
 - **Fila local:** no SQLite que o app já usa (`node:sqlite` no desktop, `expo-sqlite` no celular).

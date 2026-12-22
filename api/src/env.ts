@@ -173,6 +173,15 @@ const envShape = z.object({
     .default('http://127.0.0.1:4321/conta')
     .transform((v) => v.replace(/\/$/, '')),
 
+  /**
+   * Avisos no Android, direto pelo Firebase Cloud Messaging (sem intermediário).
+   * Uma conta de serviço do projeto Firebase com permissão de enviar mensagens.
+   * Sem as três, os avisos ficam só na caixa de entrada do app.
+   */
+  FCM_PROJECT_ID: z.string().min(3).optional(),
+  FCM_CLIENT_EMAIL: z.string().email().optional(),
+  FCM_PRIVATE_KEY: pem,
+
   /** E-mails de serviço (recibo, renovação). Sem a chave, nada é enviado. */
   RESEND_API_KEY: z.string().min(10).optional(),
   MAIL_FROM: z.string().default('Pinha Book <pinhabook@mail.studioaraucaria.com>'),
@@ -261,6 +270,12 @@ const parsed = envShape
     const keyEnvironment = value.ASAAS_API_KEY?.startsWith('$aact_prod_') ? 'production' : value.ASAAS_API_KEY?.startsWith('$aact_hmlg_') ? 'sandbox' : null
     if (keyEnvironment && keyEnvironment !== value.ASAAS_ENVIRONMENT) {
       fail('ASAAS_API_KEY', `a chave é de ${keyEnvironment}, e ASAAS_ENVIRONMENT diz ${value.ASAAS_ENVIRONMENT}`)
+    }
+
+    // Pela metade não sobe: com o projeto e sem a chave, nenhum aviso sairia e ninguém saberia por quê.
+    const fcm = [value.FCM_PROJECT_ID, value.FCM_CLIENT_EMAIL, value.FCM_PRIVATE_KEY]
+    if (fcm.some(Boolean) && !fcm.every(Boolean)) {
+      fail('FCM_PRIVATE_KEY', 'avisos do Android: informe as três, FCM_PROJECT_ID, FCM_CLIENT_EMAIL e FCM_PRIVATE_KEY, ou nenhuma')
     }
 
     if (value.NODE_ENV !== 'production') return

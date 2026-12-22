@@ -19,6 +19,9 @@ import { collectBlobs, purgeStaleUploads } from '../modules/cloudFiles.ts'
 import { reconcileBilling, sendRenewalNotices } from '../modules/billing.ts'
 import { purgeDeadSessions, purgeLapsedClouds } from '../modules/lifecycle.ts'
 import { purgeTombstones } from '../modules/sync.ts'
+import { checkClubOwners } from '../modules/clubs.ts'
+import { closeForgottenRooms } from '../modules/meetings.ts'
+import { deliverPushes, purgeOldNotifications } from '../modules/notifications.ts'
 import { listUploadKeys, removeUpload } from '../storage/blobStore.ts'
 import { sql } from 'drizzle-orm'
 
@@ -58,6 +61,10 @@ export async function runHourly(db: Database, log: FastifyBaseLogger): Promise<v
     ['assinaturas do site', () => reconcileBilling(db)],
     ['avisos de renovação', () => sendRenewalNotices(db)],
     ['nuvens vencidas', () => purgeLapsedClouds(db)],
+    ['clubes sem assinatura do dono', () => checkClubOwners(db)],
+    ['salas esquecidas abertas', () => closeForgottenRooms(db)],
+    ['avisos pendentes', () => deliverPushes(db)],
+    ['avisos antigos', () => purgeOldNotifications(db)],
     ['lápides', () => purgeTombstones(db)],
     ['sessões mortas', () => purgeDeadSessions(db)],
     ['fluxos de login', () => purgeExpiredFlows(db)],

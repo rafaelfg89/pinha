@@ -269,6 +269,34 @@ Todas devolvem `{ cloud }` atualizado. **Na compra, grave o
 prende a assinatura à conta. O Windows revalida ao abrir (a Microsoft não
 avisa renovação).
 
+### Clubes de leitura
+
+Fases 1 e 2 de [`../docs/CLUBES-DE-LEITURA.md`](../docs/CLUBES-DE-LEITURA.md):
+clube fechado e gratuito, conversa por etapa, moderação, encontros e avisos. A
+lista completa de rotas está no topo de [`src/routes/clubs.ts`](src/routes/clubs.ts).
+
+| Rota | |
+|---|---|
+| `PUT /v1/clubs/profile` | `{ displayName, avatar (1–6), adultConfirmed, rulesAccepted }`: o perfil que os clubes veem, pedido antes de entrar no primeiro |
+| `POST /v1/clubs` | criar: só com Pinha Cloud viva (`CLUB_CREATE_REQUIRES_CLOUD`, 402). Livro, capítulos e etapas contínuas |
+| `GET /v1/clubs` · `GET /v1/clubs/:id` | meus clubes · o clube, o livro e o cronograma |
+| `POST /v1/clubs/:id/invites` · `POST /v1/clubs/invites/:code/accept` | convite (código aparece uma vez) · entrar: na hora, com aprovação ou na lista de espera |
+| `GET\|POST /v1/clubs/:id/stages/:stageId/posts` | a conversa da etapa. À frente do capítulo da pessoa volta `locked: true`, até `?reveal=true` |
+| `POST /v1/clubs/:id/meetings/:meetingId/open` | `{ roomUrl }` (Meet, Zoom, Teams ou YouTube) e avisa o clube |
+| `GET /v1/notifications` · `PUT /v1/notifications/preferences` · `POST /v1/push-tokens` | caixa de entrada (o Windows lê daqui) · avisos por tipo · token do Firebase com a língua do app |
+
+**O que o servidor garante:** para quem não participa, o clube responde "não
+encontrado", igual a um id inventado. Ninguém vê o id da conta de outra
+pessoa, só o `publicId` do perfil. Participante não manda link. O link da sala
+só aparece com a sala aberta. Até 100 pessoas sem custo; depois, lista de
+espera. Dono sem assinatura: 30 dias de aviso, depois só leitura.
+
+**Avisos:** lembretes de encontro são agendados pelo app no próprio aparelho.
+Daqui sai só o que acontece agora (sala aberta, resposta, pedido para entrar,
+denúncia respondida), gravado em `notification` e enviado depois pelo
+Firebase Cloud Messaging, direto, sem intermediário. Sem as variáveis `FCM_*`,
+os avisos ficam só na caixa de entrada.
+
 ### Analytics
 
 | Rota | |
@@ -288,7 +316,9 @@ malformado é **422**. Ao revogar, mande um lote sem `anonId` com um único
 ### Backoffice
 
 `/v1/admin/*`, com token próprio (`aud: backoffice`). Ver
-[`../backoffice/README.md`](../backoffice/README.md).
+[`../backoffice/README.md`](../backoffice/README.md). A moderação dos clubes
+(`/v1/admin/reports`, `/v1/admin/clubs`) é só do papel `admin`: a fila não
+mostra texto, e abrir a mensagem denunciada ou decidir deixa rastro.
 
 ## Decisões
 
@@ -365,7 +395,9 @@ com os apps, e um PR só mostra os dois lados. Separar depois é mover a pasta.
 `src/jobs/index.ts`, de hora em hora, dentro do processo (como no Bardofolk):
 partições do mês, agregado diário, retenção de 12 meses, fila de revogação da
 Apple, envios vencidos e órfãos, conteúdo sem dono, nuvens vencidas há mais de
-90 dias, lápides de 180 dias, sessões mortas e fluxos de login vencidos. Todo
+90 dias, lápides de 180 dias, sessões mortas e fluxos de login vencidos, e nos
+clubes: dono sem assinatura, salas esquecidas abertas, avisos pendentes e a
+caixa de entrada de mais de 90 dias. Todo
 passo é repetível; com várias instâncias, rodar duas vezes dá o mesmo resultado.
 
 ## O que ainda depende de contas (com o dono do produto)
@@ -385,6 +417,7 @@ dono do produto:
 | Preço e cota do plano | `npm run plans:set` (R$ 59,90 por ano, R$ 7,90 por mês) | `store_product`, `CLOUD_QUOTA_BYTES` |
 | Cobrança do site | conta no Asaas (Sandbox na máquina local; no servidor, só a de produção) e chave | `ASAAS_API_KEY`, `ASAAS_ENVIRONMENT=production`, `ASAAS_WEBHOOK_TOKEN`, `ACCOUNT_URL` |
 | E-mails da assinatura | chave só de envio no Resend | `RESEND_API_KEY` |
+| Avisos no Android (clubes) | projeto no Firebase e conta de serviço com permissão de enviar mensagens | `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` |
 | Deploy | `.hostinger/site.example.json` → `site.json` com o domínio real | — |
 
 O caminho de cada loja está implementado conforme a documentação delas, e o da

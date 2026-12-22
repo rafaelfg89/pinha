@@ -649,3 +649,343 @@ export const privacyRequest = pgTable(
   },
   (t) => [index('privacy_request_created').on(t.createdAt)],
 )
+
+// ===================================================================== clubes
+
+/*
+  Clubes de leitura (docs/CLUBES-DE-LEITURA.md). Primeira versão: só clube
+  fechado e gratuito, por convite ou com aprovação.
+
+  Regra de dado: o que é da pessoa (perfil público, participação, mensagens,
+  bloqueios, avisos) some com a conta, por `CASCADE`. O que é registro de
+  moderação (denúncia) fica, sem dono (`SET NULL`).
+
+  Fora do perfil público, nenhum outro participante vê o id da conta: o que
+  circula entre pessoas é o `publicId` do perfil.
+*/
+
+/**
+ * O nome e o avatar que os outros veem nos clubes. Criado só ao entrar no
+ * primeiro clube; a conta continua sem nome. Avatar ilustrado (1 a 6), sem foto.
+ */
+export const publicProfile = pgTable(
+  'public_profile',
+  {
+    accountId: uuid()
+      .primaryKey()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    publicId: uuid().notNull().defaultRandom(),
+    displayName: text().notNull(),
+    avatar: integer().notNull(),
+    /** Clubes só para maiores de 18 no lançamento: a pessoa confirma, o app usa o sinal da loja. */
+    adultConfirmedAt: timestamp({ withTimezone: true }).notNull(),
+    /** Aceite das regras de convivência, exigido antes de entrar ou criar. */
+    rulesAcceptedAt: timestamp({ withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('public_profile_public_id').on(t.publicId), check('public_profile_avatar', sql`${t.avatar} between 1 and 6`)],
+)
+
+export const clubJoinPolicyEnum = pgEnum('club_join_policy', ['invite', 'approval'])
+/** `read_only`: o dono ficou sem assinatura além do aviso. `suspended`: decisão da moderação. */
+export const clubStatusEnum = pgEnum('club_status', ['active', 'read_only', 'suspended', 'closed'])
+
+export const club = pgTable(
+  'club',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    about: text(),
+    joinPolicy: clubJoinPolicyEnum().notNull().default('invite'),
+    status: clubStatusEnum().notNull().default('active'),
+    /** Sem custo até 100 pessoas; acima disso, lista de espera até o dono escolher a faixa. */
+    memberLimit: integer().notNull().default(100),
+    /** Quando o aviso de assinatura vencida começou (30 dias até ficar só leitura). */
+    ownerLapsedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    closedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index('club_status').on(t.status)],
+)
+
+export const clubRoleEnum = pgEnum('club_role', ['owner', 'moderator', 'member'])
+export const clubMemberStatusEnum = pgEnum('club_member_status', ['active', 'pending', 'waitlisted', 'removed'])
+
+export const clubMember = pgTable(
+  'club_member',
+  {
+    clubId: uuid()
+      .notNull()
+      .references(() => club.id, { onDelete: 'cascade' }),
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    role: clubRoleEnum().notNull().default('member'),
+    status: clubMemberStatusEnum().notNull().default('active'),
+    /** Em que capítulo a pessoa está: abre as conversas sem spoiler. O app informa. */
+    progressChapter: integer(),
+    /** Se o clube vê o progresso dela. Desligado por padrão. */
+    shareProgress: boolean().notNull().default(false),
+    joinedAt: createdAt(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.clubId, t.accountId] }), index('club_member_account').on(t.accountId)],
+)
+
+/** Link de convite. Só o hash do código fica aqui; o código aparece uma vez, para quem criou. */
+export const clubInvite = pgTable(
+  'club_invite',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    clubId: uuid()
+      .notNull()
+      .references(() => club.id, { onDelete: 'cascade' }),
+    codeHash: text().notNull(),
+    createdBy: uuid().references(() => account.id, { onDelete: 'set null' }),
+    maxUses: integer().notNull().default(25),
+    uses: integer().notNull().default(0),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    revokedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('club_invite_code').on(t.codeHash), index('club_invite_club').on(t.clubId)],
+)
+
+/** O livro do clube. Um só é o atual; os anteriores ficam para a estante do clube. */
+export const clubBook = pgTable(
+  'club_book',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    clubId: uuid()
+      .notNull()
+      .references(() => club.id, { onDelete: 'cascade' }),
+    title: text().notNull(),
+    author: text(),
+    isbn: text(),
+    coverUrl: text(),
+    chapters: integer().notNull(),
+    current: boolean().notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [index('club_book_club').on(t.clubId), uniqueIndex('club_book_one_current').on(t.clubId).where(sql`${t.current}`)],
+)
+
+/** Onde comprar o livro impresso: até três por livro, só `https`. A comissão é toda do criador. */
+export const clubBookLink = pgTable(
+  'club_book_link',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    bookId: uuid()
+      .notNull()
+      .references(() => clubBook.id, { onDelete: 'cascade' }),
+    label: text().notNull(),
+    url: text().notNull(),
+    partnership: boolean().notNull().default(false),
+    clicks: integer().notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index('club_book_link_book').on(t.bookId)],
+)
+
+/** O cronograma, por capítulo e não por página: a página muda de uma edição para outra. */
+export const clubStage = pgTable(
+  'club_stage',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    bookId: uuid()
+      .notNull()
+      .references(() => clubBook.id, { onDelete: 'cascade' }),
+    position: integer().notNull(),
+    firstChapter: integer().notNull(),
+    lastChapter: integer().notNull(),
+    dueOn: date().notNull(),
+  },
+  (t) => [uniqueIndex('club_stage_position').on(t.bookId, t.position), check('club_stage_range', sql`${t.firstChapter} <= ${t.lastChapter}`)],
+)
+
+/** Mensagem da conversa de uma etapa. Só texto: sem anexo, imagem nem link de participante. */
+export const clubPost = pgTable(
+  'club_post',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    clubId: uuid()
+      .notNull()
+      .references(() => club.id, { onDelete: 'cascade' }),
+    stageId: uuid()
+      .notNull()
+      .references(() => clubStage.id, { onDelete: 'cascade' }),
+    authorId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    replyToId: uuid(),
+    body: text().notNull(),
+    createdAt: createdAt(),
+    /** Ocultada pela moderação. Fica no banco para a denúncia ter contexto. */
+    hiddenAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index('club_post_stage').on(t.stageId, t.createdAt), index('club_post_author').on(t.authorId)],
+)
+
+export const clubReactionEnum = pgEnum('club_reaction', ['agree', 'love', 'hmm'])
+
+export const clubPostReaction = pgTable(
+  'club_post_reaction',
+  {
+    postId: uuid()
+      .notNull()
+      .references(() => clubPost.id, { onDelete: 'cascade' }),
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    kind: clubReactionEnum().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.accountId, t.kind] })],
+)
+
+/** Encontro por vídeo. O link da sala só é mostrado aos participantes, com a sala aberta. */
+export const clubMeeting = pgTable(
+  'club_meeting',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    clubId: uuid()
+      .notNull()
+      .references(() => club.id, { onDelete: 'cascade' }),
+    stageId: uuid().references(() => clubStage.id, { onDelete: 'set null' }),
+    startsAt: timestamp({ withTimezone: true }).notNull(),
+    endsAt: timestamp({ withTimezone: true }).notNull(),
+    roomUrl: text(),
+    note: text(),
+    createdBy: uuid().references(() => account.id, { onDelete: 'set null' }),
+    openedAt: timestamp({ withTimezone: true }),
+    closedAt: timestamp({ withTimezone: true }),
+    cancelledAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('club_meeting_club').on(t.clubId, t.startsAt)],
+)
+
+export const clubMeetingRsvp = pgTable(
+  'club_meeting_rsvp',
+  {
+    meetingId: uuid()
+      .notNull()
+      .references(() => clubMeeting.id, { onDelete: 'cascade' }),
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    going: boolean().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.meetingId, t.accountId] })],
+)
+
+/** "Não ver mais as mensagens de…". De um lado só: quem foi bloqueado não fica sabendo. */
+export const accountBlock = pgTable(
+  'account_block',
+  {
+    blockerId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    blockedId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] })],
+)
+
+export const reportReasonEnum = pgEnum('report_reason', ['spoiler', 'offense', 'spam', 'inappropriate', 'other'])
+export const reportStatusEnum = pgEnum('report_status', ['open', 'resolved', 'dismissed'])
+export const reportActionEnum = pgEnum('report_action', ['hide_post', 'warn', 'remove_member', 'suspend_club', 'dismiss'])
+
+/**
+ * Denúncia de mensagem. Registro de moderação: sobrevive às contas envolvidas
+ * (`SET NULL`), sem guardar cópia da mensagem — se a autora excluir a conta, a
+ * mensagem vai junto, como manda a exclusão.
+ */
+export const contentReport = pgTable(
+  'content_report',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    clubId: uuid().references(() => club.id, { onDelete: 'set null' }),
+    postId: uuid().references(() => clubPost.id, { onDelete: 'set null' }),
+    reporterId: uuid().references(() => account.id, { onDelete: 'set null' }),
+    reportedId: uuid().references(() => account.id, { onDelete: 'set null' }),
+    reason: reportReasonEnum().notNull(),
+    note: text(),
+    status: reportStatusEnum().notNull().default('open'),
+    /** Resposta em até 2 dias úteis. */
+    dueAt: timestamp({ withTimezone: true }).notNull(),
+    action: reportActionEnum(),
+    resolvedBy: uuid().references(() => adminAccount.id, { onDelete: 'restrict' }),
+    resolvedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('content_report_open').on(t.status, t.dueAt),
+    uniqueIndex('content_report_once').on(t.postId, t.reporterId).where(sql`${t.status} = 'open'`),
+  ],
+)
+
+// ===================================================================== avisos
+
+export const pushPlatformEnum = pgEnum('push_platform', ['android', 'ios'])
+export const localeEnum = pgEnum('app_locale', ['pt', 'en', 'es'])
+
+/** Onde entregar avisos fora do app. No Android, o token do Firebase Cloud Messaging. */
+export const pushToken = pgTable(
+  'push_token',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    token: text().notNull(),
+    platform: pushPlatformEnum().notNull(),
+    /** A língua do app: o aviso chega já escrito, com o app fechado. */
+    locale: localeEnum().notNull().default('pt'),
+    createdAt: createdAt(),
+    lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('push_token_token').on(t.token), index('push_token_account').on(t.accountId)],
+)
+
+/** O que a pessoa quer receber, por tipo. Sem linha, vale o padrão: tudo ligado. */
+export const notificationPreference = pgTable('notification_preference', {
+  accountId: uuid()
+    .primaryKey()
+    .references(() => account.id, { onDelete: 'cascade' }),
+  meetings: boolean().notNull().default(true),
+  roomOpen: boolean().notNull().default(true),
+  messages: boolean().notNull().default(true),
+  invites: boolean().notNull().default(true),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+})
+
+export const notificationKindEnum = pgEnum('notification_kind', ['room_open', 'reply', 'join_request', 'join_approved', 'report_answered', 'moderation_warning', 'removed_from_club', 'club_read_only', 'owner_lapsing'])
+
+/**
+ * Cada aviso: é a caixa de entrada do app (o Windows lê daqui com o app aberto)
+ * e a fila de envio do push. Os dados (`payload`) são ids e números, nunca o
+ * texto de uma mensagem.
+ */
+export const notification = pgTable(
+  'notification',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    kind: notificationKindEnum().notNull(),
+    clubId: uuid().references(() => club.id, { onDelete: 'cascade' }),
+    payload: jsonb().notNull().default({}),
+    createdAt: createdAt(),
+    readAt: timestamp({ withTimezone: true }),
+    /** Push: `null` ainda não tentou; preenchido quando entregou, desistiu ou não havia para onde. */
+    pushedAt: timestamp({ withTimezone: true }),
+    pushAttempts: integer().notNull().default(0),
+  },
+  (t) => [index('notification_account').on(t.accountId, t.id), index('notification_push_pending').on(t.createdAt).where(sql`${t.pushedAt} is null`)],
+)

@@ -16,6 +16,11 @@
  *   GET    /v1/admin/admins                quem entra no backoffice  (admin)
  *   POST   /v1/admin/admins                convidar                  (admin, rastro)
  *   PATCH  /v1/admin/admins/:id            papel / ativo             (admin, rastro)
+ *   GET    /v1/admin/reports?status        denúncias dos clubes      (admin)
+ *   GET    /v1/admin/reports/:id           mensagem e contexto       (admin, rastro)
+ *   POST   /v1/admin/reports/:id/resolve   { action, note? }         (admin, rastro)
+ *   GET    /v1/admin/clubs                 clubes, sem conteúdo      (admin)
+ *   POST   /v1/admin/clubs/:id/suspension  { suspended, reason }     (admin, rastro)
  */
 
 import type { FastifyInstance } from 'fastify'
@@ -29,6 +34,7 @@ import { deleteAccount, exportAccount } from '../modules/account.ts'
 import { readAuditTrail, recordAdminAudit } from '../modules/audit.ts'
 import { health, listUsers, overview, privacyOverview, reading, retention, subscriptions, userDetail } from '../modules/metrics.ts'
 import { privacyRequest } from '../db/schema.ts'
+import { listClubs, listReports, reportDetail, resolveReport, setClubSuspended } from '../modules/moderation.ts'
 
 const days = z.object({ days: z.coerce.number().int().refine((d) => [7, 30, 90].includes(d)).default(30) })
 const idParam = z.object({ id: z.string().uuid() })
@@ -193,5 +199,33 @@ export async function adminRoutes(app: FastifyInstance) {
         return { id, role: after!.role, active: after!.active }
       }),
     )
+  })
+
+  // ------------------------------------------------------------ clubes
+
+  app.get('/v1/admin/reports', admin, async (req) => {
+    const { status } = z.object({ status: z.enum(['open', 'closed']).default('open') }).parse(req.query)
+    return ok(await listReports(db, { status }))
+  })
+
+  app.get('/v1/admin/reports/:id', admin, async (req) => {
+    const actor = currentAdmin(req)
+    return ok(await reportDetail(db, { id: actor.id, ip: actor.ip }, idParam.parse(req.params).id))
+  })
+
+  app.post('/v1/admin/reports/:id/resolve', admin, async (req, reply) => {
+    const actor = currentAdmin(req)
+    const body = z.object({ action: z.enum(['hide_post', 'warn', 'remove_member', 'suspend_club', 'dismiss']), note: z.string().max(500).nullish() }).parse(req.body)
+    await resolveReport(db, { id: actor.id, ip: actor.ip }, idParam.parse(req.params).id, body)
+    return reply.status(204).send()
+  })
+
+  app.get('/v1/admin/clubs', admin, async () => ok(await listClubs(db)))
+
+  app.post('/v1/admin/clubs/:id/suspension', admin, async (req, reply) => {
+    const actor = currentAdmin(req)
+    const body = z.object({ suspended: z.boolean(), reason: z.string().min(3).max(300) }).parse(req.body)
+    await setClubSuspended(db, { id: actor.id, ip: actor.ip }, idParam.parse(req.params).id, body.suspended, body.reason)
+    return reply.status(204).send()
   })
 }
