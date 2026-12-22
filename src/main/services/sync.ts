@@ -9,10 +9,13 @@ import {
   runSync,
   setLink,
   text,
+  type IncomingChange,
+  type LocalCollection,
   type LocalCollections,
   type PullResponse,
   type PushResponse,
   type SyncCollection,
+  type SyncData,
   type SyncDb
 } from '@shared/syncEngine'
 import { COVER_COLORS, type Settings } from '@shared/types'
@@ -55,12 +58,116 @@ function progressOf(page: number, pages: number | null): number {
   return pages === 1 ? 1 : Math.min(1, Math.max(0, (page - 1) / (pages - 1)))
 }
 
+// ---------- O que chega do servidor (auditoria B14) ----------
+// A API já valida tudo o que recebe; aqui é a segunda barreira, para um registro malformado não
+// derrubar a sincronização nem gravar lixo no banco local. Os tetos são os mesmos da API.
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+const MD5 = /^[0-9a-f]{32}$/i
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+const LANG = /^[a-z]{2}(-[A-Z]{2})?$/
+const MAX_TIME = 8_640_000_000_000
+const MAX_PAGE = 1_000_000
+const MAX_RECORD = 64 * 1024
+/** Páginas de busca por ciclo: o resto vem no próximo (o cursor avança mesmo assim). */
+const MAX_PULL_PAGES = 100
+
+const COLLECTIONS = new Set<string>([
+  'book', 'paper_book', 'word', 'position', 'bookmark', 'highlight', 'word_occurrence',
+  'reading_session', 'paper_note', 'reading_day', 'setting'
+] satisfies SyncCollection[])
+
+/** Texto com teto de tamanho (vazio ou de outro tipo vira null). */
+const clip = (v: unknown, max: number): string | null => text(v)?.slice(0, max) ?? null
+/** Inteiro dentro da faixa (fora dela, encosta no limite). */
+const int = (v: unknown, min: number, max: number): number | null => {
+  const n = num(v)
+  return n === null ? null : Math.min(max, Math.max(min, Math.round(n)))
+}
+/** Data em milissegundos que o JavaScript consegue representar. */
+const time = (v: unknown): number | null => {
+  const n = num(v)
+  return n !== null && n >= 0 && n <= MAX_TIME ? Math.round(n) : null
+}
+const isTime = (v: unknown): v is number => time(v) !== null
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+
+function cleanChange(c: unknown): IncomingChange | null {
+  if (!isObject(c)) return null
+  if (typeof c.collection !== 'string' || !COLLECTIONS.has(c.collection)) return null
+  if (typeof c.id !== 'string' || !UUID.test(c.id)) return null
+  if (!Number.isSafeInteger(c.rev) || !isTime(c.updatedAt)) return null
+  const deletedAt = c.deletedAt ?? null
+  if (deletedAt !== null && !isTime(deletedAt)) return null
+  const data: SyncData = isObject(c.data) ? { ...c.data } : {}
+  if (deletedAt === null && JSON.stringify(data).length > MAX_RECORD) return null
+  // Os únicos campos que apontam para outro registro: id que não é UUID não aponta para nada.
+  for (const ref of ['bookId', 'wordId']) {
+    if (ref in data && !(typeof data[ref] === 'string' && UUID.test(data[ref] as string))) data[ref] = null
+  }
+  return { collection: c.collection as SyncCollection, id: c.id, rev: c.rev as number, updatedAt: c.updatedAt, deletedAt, data }
+}
+
+/** Uma página da busca, só com as mudanças bem formadas. */
+export function cleanPull(res: unknown): PullResponse {
+  if (!isObject(res) || !Array.isArray(res.changes) || !Number.isSafeInteger(res.rev) || (res.rev as number) < 0) {
+    throw new Error('resposta da busca malformada')
+  }
+  const changes = res.changes.map(cleanChange).filter((c): c is IncomingChange => c !== null)
+  return { changes, rev: res.rev as number, hasMore: res.hasMore === true }
+}
+
+/** A resposta do envio, só com as trocas de id bem formadas. */
+export function cleanPush(res: unknown): PushResponse {
+  const list = isObject(res) && Array.isArray(res.remapped) ? res.remapped : []
+  const remapped = list.filter(
+    (r): r is PushResponse['remapped'][number] =>
+      isObject(r) &&
+      typeof r.collection === 'string' &&
+      COLLECTIONS.has(r.collection) &&
+      typeof r.from === 'string' &&
+      typeof r.to === 'string' &&
+      UUID.test(r.from) &&
+      UUID.test(r.to)
+  )
+  return { rev: isObject(res) && Number.isSafeInteger(res.rev) ? (res.rev as number) : 0, remapped }
+}
+
+/**
+ * Cada registro é gravado sozinho: um que o banco recuse fica de fora, em vez de desfazer a página
+ * inteira e travar a sincronização sempre no mesmo ponto.
+ */
+function guarded(all: LocalCollections): LocalCollections {
+  // Sem protótipo: uma coleção chamada "constructor" ou "toString" não existe aqui.
+  const out: LocalCollections = Object.create(null)
+  for (const [name, c] of Object.entries(all) as [SyncCollection, LocalCollection][]) {
+    out[name] = {
+      ...c,
+      apply(id, data, updatedAt) {
+        try {
+          c.apply(id, data, updatedAt)
+        } catch (err) {
+          console.error(`[sincronização] registro recusado (${name})`, err instanceof Error ? err.message : err)
+        }
+      },
+      remove(id) {
+        try {
+          c.remove(id)
+        } catch (err) {
+          console.error(`[sincronização] remoção recusada (${name})`, err instanceof Error ? err.message : err)
+        }
+      }
+    }
+  }
+  return out
+}
+
 const SETTINGS = { daily_goal: 'dailyGoalMinutes', yearly_goal: 'yearlyGoal' } as const
 type SettingKey = keyof typeof SETTINGS
 const isSetting = (key: string): key is SettingKey => Object.hasOwn(SETTINGS, key)
 
 // Quem aponta para um livro ainda sem MD5 espera ('later'): os outros aparelhos não saberiam qual é.
-const collections: LocalCollections = {
+const collections: LocalCollections = guarded({
   book: {
     seed: seedFrom('SELECT id AS localId, added_at AS changedAt FROM documents WHERE deleted_at IS NULL'),
     read(id) {
@@ -82,11 +189,11 @@ const collections: LocalCollections = {
         keepOffCloud: !!d.keep_off_cloud
       }
     },
-    match: (data) => first<{ id: string }>('SELECT id FROM documents WHERE md5 = ?', text(data.md5))?.id ?? null,
+    match: (data) => first<{ id: string }>('SELECT id FROM documents WHERE md5 = ?', text(data.md5)?.toLowerCase() ?? null)?.id ?? null,
     apply(id, data, updatedAt) {
-      const title = text(data.title) ?? 'Sem título'
-      const author = text(data.author)
-      const pages = num(data.pageCount)
+      const title = clip(data.title, 500) ?? 'Sem título'
+      const author = clip(data.author, 300)
+      const pages = int(data.pageCount, 1, MAX_PAGE)
       // Só muda quando o outro aparelho diz: versões antigas não mandam o campo.
       const keepOff = typeof data.keepOffCloud === 'boolean' ? (data.keepOffCloud ? 1 : 0) : null
       if (exists('documents', id)) {
@@ -96,10 +203,13 @@ const collections: LocalCollections = {
         )
         return
       }
+      // Sem MD5 não há como saber qual arquivo é este livro.
+      const md5 = typeof data.md5 === 'string' && MD5.test(data.md5) ? data.md5.toLowerCase() : null
+      if (!md5) return
       run(
         `INSERT INTO documents (id, fingerprint, md5, size, title, author, file_path, page_count, added_at, updated_at, keep_off_cloud)
          VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?)`,
-        id, `md5:${text(data.md5)}`, text(data.md5), num(data.sizeBytes), title, author, pages, num(data.addedAt) ?? updatedAt, updatedAt, keepOff ?? 0
+        id, `md5:${md5}`, md5, int(data.sizeBytes, 0, 2 ** 40), title, author, pages, time(data.addedAt) ?? updatedAt, updatedAt, keepOff ?? 0
       )
     },
     remove: () => {}
@@ -121,8 +231,9 @@ const collections: LocalCollections = {
     apply(id, data, updatedAt) {
       const doc = first<{ page_count: number | null }>('SELECT page_count FROM documents WHERE id = ?', id)
       if (!doc) return
-      const progress = num(data.progress) ?? 0
-      const page = Math.max(1, num(data.page) ?? Math.round(progress * (doc.page_count ?? 1)))
+      const progress = Math.min(1, Math.max(0, num(data.progress) ?? 0))
+      const last = doc.page_count ?? MAX_PAGE
+      const page = Math.min(last, Math.max(1, int(data.page, 1, MAX_PAGE) ?? Math.round(progress * (doc.page_count ?? 1))))
       const reached = progress >= 0.995 ? Math.max(page, doc.page_count ?? page) : page
       run(
         `INSERT INTO reading_positions (document_id, page, max_page, updated_at) VALUES (?, ?, ?, ?)
@@ -146,12 +257,12 @@ const collections: LocalCollections = {
     match: (data) =>
       first<{ id: string }>('SELECT id FROM bookmarks WHERE document_id = ? AND page = ?', text(data.bookId), num(data.page))?.id ?? null,
     apply(id, data, updatedAt) {
-      const page = num(data.page)
+      const page = int(data.page, 0, MAX_PAGE)
       if (page === null || !exists('documents', String(data.bookId))) return
       run(
         `INSERT INTO bookmarks (id, document_id, page, label, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET label = excluded.label, updated_at = excluded.updated_at`,
-        id, String(data.bookId), page, text(data.label), num(data.createdAt) ?? updatedAt, updatedAt
+        id, String(data.bookId), page, clip(data.label, 200), time(data.createdAt) ?? updatedAt, updatedAt
       )
     },
     remove: (id) => run('DELETE FROM bookmarks WHERE id = ?', id)
@@ -165,12 +276,12 @@ const collections: LocalCollections = {
       return h.md5 ? { bookId: h.document_id, page: h.page, text: h.text, note: h.note, createdAt: h.created_at } : 'later'
     },
     apply(id, data, updatedAt) {
-      const quote = text(data.text)
+      const quote = clip(data.text, 5000)
       if (!quote || !exists('documents', String(data.bookId))) return
       run(
         `INSERT INTO highlights (id, document_id, page, text, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET text = excluded.text, note = excluded.note, updated_at = excluded.updated_at`,
-        id, String(data.bookId), num(data.page) ?? 1, quote, text(data.note), num(data.createdAt) ?? updatedAt, updatedAt
+        id, String(data.bookId), int(data.page, 0, MAX_PAGE) ?? 1, quote, clip(data.note, 5000), time(data.createdAt) ?? updatedAt, updatedAt
       )
     },
     remove: (id) => run('DELETE FROM highlights WHERE id = ?', id)
@@ -187,19 +298,24 @@ const collections: LocalCollections = {
     match: (data) => first<{ id: string }>('SELECT id FROM vocabulary WHERE term = ?', text(data.term))?.id ?? null,
     apply(id, data, updatedAt) {
       const status = data.status === 'learning' || data.status === 'known' ? data.status : 'new'
-      const total = num(data.lookupCount) ?? 0
+      const total = int(data.lookupCount, 0, 1_000_000) ?? 0
+      const ipa = clip(data.ipa, 200)
+      const translation = clip(data.translation, 1000)
       if (exists('vocabulary', id)) {
         run(
           `UPDATE vocabulary SET ipa = COALESCE(?, ipa), translation = COALESCE(?, translation), status = ?,
              other_lookups = MAX(0, ? - lookup_count), updated_at = ? WHERE id = ?`,
-          text(data.ipa), text(data.translation), status, total, updatedAt, id
+          ipa, translation, status, total, updatedAt, id
         )
         return
       }
+      const term = text(data.term)?.trim().slice(0, 200)
+      if (!term) return
+      const lang = typeof data.lang === 'string' && LANG.test(data.lang) ? data.lang : 'en'
       run(
         `INSERT INTO vocabulary (id, term, lang, ipa, translation, status, lookup_count, other_lookups, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
-        id, String(data.term), text(data.lang) ?? 'en', text(data.ipa), text(data.translation), status, total, num(data.createdAt) ?? updatedAt, updatedAt
+        id, term, lang, ipa, translation, status, total, time(data.createdAt) ?? updatedAt, updatedAt
       )
     },
     remove: (id) => run('DELETE FROM vocabulary WHERE id = ?', id)
@@ -218,7 +334,8 @@ const collections: LocalCollections = {
       const book = text(data.bookId)
       run(
         'INSERT INTO vocabulary_occurrences (id, vocabulary_id, document_id, page, sentence, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-        id, String(data.wordId), book && exists('documents', book) ? book : null, num(data.page), text(data.sentence), num(data.createdAt) ?? updatedAt
+        id, String(data.wordId), book && exists('documents', book) ? book : null, int(data.page, 0, MAX_PAGE), clip(data.sentence, 1000),
+        time(data.createdAt) ?? updatedAt
       )
     },
     remove: (id) => run('DELETE FROM vocabulary_occurrences WHERE id = ?', id)
@@ -240,10 +357,12 @@ const collections: LocalCollections = {
       return row ? { day, bookId: book, seconds: Math.min(86_400, row.seconds), pages: Math.min(100_000, row.pages) } : null
     },
     apply(id, data) {
+      const book = clip(data.bookId, 64)
+      if (!book || typeof data.day !== 'string' || !DAY.test(data.day)) return
       run(
         `INSERT INTO remote_reading_days (id, book_id, day, seconds, pages) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET book_id = excluded.book_id, seconds = excluded.seconds, pages = excluded.pages`,
-        id, String(data.bookId), String(data.day), num(data.seconds) ?? 0, num(data.pages) ?? 0
+        id, book, data.day, int(data.seconds, 0, 86_400) ?? 0, int(data.pages, 0, 100_000) ?? 0
       )
     },
     remove: (id) => run('DELETE FROM remote_reading_days WHERE id = ?', id)
@@ -281,8 +400,9 @@ const collections: LocalCollections = {
            current_page = excluded.current_page, status = excluded.status, cover_color = excluded.cover_color,
            genre = excluded.genre, isbn = excluded.isbn, rating = excluded.rating, started_at = excluded.started_at,
            finished_at = excluded.finished_at, updated_at = excluded.updated_at, deleted_at = NULL`,
-        id, text(data.title) ?? 'Sem título', text(data.author), num(data.pageCount), num(data.currentPage), status, color,
-        text(data.genre), text(data.isbn), num(data.rating), num(data.addedAt) ?? updatedAt, num(data.startedAt), num(data.finishedAt), updatedAt
+        id, clip(data.title, 500) ?? 'Sem título', clip(data.author, 300), int(data.pageCount, 0, MAX_PAGE), int(data.currentPage, 0, MAX_PAGE),
+        status, color, clip(data.genre, 40), clip(data.isbn, 20), int(data.rating, 1, 5), time(data.addedAt) ?? updatedAt,
+        time(data.startedAt), time(data.finishedAt), updatedAt
       )
     },
     remove: (id) => run('UPDATE paper_books SET deleted_at = ? WHERE id = ?', Date.now(), id)
@@ -311,8 +431,9 @@ const collections: LocalCollections = {
         `INSERT INTO reading_sessions (id, book_id, mode, started_at, ended_at, read_seconds, rest_seconds, blocks_done,
            start_page, end_page, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id, String(data.bookId), data.mode === 'pomodoro' ? 'pomodoro' : 'free', num(data.startedAt) ?? updatedAt, num(data.endedAt) ?? updatedAt,
-        num(data.readSeconds) ?? 0, num(data.restSeconds) ?? 0, num(data.blocksDone) ?? 0, num(data.startPage), num(data.endPage), updatedAt
+        id, String(data.bookId), data.mode === 'pomodoro' ? 'pomodoro' : 'free', time(data.startedAt) ?? updatedAt, time(data.endedAt) ?? updatedAt,
+        int(data.readSeconds, 0, 864_000) ?? 0, int(data.restSeconds, 0, 864_000) ?? 0, int(data.blocksDone, 0, 10_000) ?? 0,
+        int(data.startPage, 0, MAX_PAGE), int(data.endPage, 0, MAX_PAGE), updatedAt
       )
     },
     remove: (id) => run('DELETE FROM reading_sessions WHERE id = ?', id)
@@ -325,12 +446,12 @@ const collections: LocalCollections = {
       return n ? { bookId: n.book_id, page: n.page, text: n.text, createdAt: n.created_at } : null
     },
     apply(id, data, updatedAt) {
-      const body = text(data.text)
+      const body = clip(data.text, 5000)
       if (!body || !exists('paper_books', String(data.bookId))) return
       run(
         `INSERT INTO book_notes (id, book_id, page, text, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET page = excluded.page, text = excluded.text, updated_at = excluded.updated_at`,
-        id, String(data.bookId), num(data.page), body, num(data.createdAt) ?? updatedAt, updatedAt
+        id, String(data.bookId), int(data.page, 0, MAX_PAGE), body, time(data.createdAt) ?? updatedAt, updatedAt
       )
     },
     remove: (id) => run('DELETE FROM book_notes WHERE id = ?', id)
@@ -350,7 +471,7 @@ const collections: LocalCollections = {
     },
     remove: () => {}
   }
-}
+})
 
 // ---------- MD5: a identidade do livro entre aparelhos ----------
 
@@ -428,18 +549,26 @@ async function cycle(): Promise<void> {
     bindAccount({ db: syncDb, collections }, accountId)
     await hashOldBooks(active)
     lastSeq = newestSeq()
+    let pages = 0
     const changed = await runSync({
       db: syncDb,
       collections,
       uuid: uuidv7,
       active,
       push: async (changes) =>
-        request<PushResponse>('POST', '/v1/sync/push', {
-          token: await freshToken(),
-          timeout: TIMEOUT,
-          body: { deviceId: deviceId(), platform: 'windows', appVersion: app.getVersion(), changes }
-        }),
-      pull: async (since) => request<PullResponse>('GET', `/v1/sync/pull?since=${since}`, { token: await freshToken(), timeout: TIMEOUT }),
+        cleanPush(
+          await request<unknown>('POST', '/v1/sync/push', {
+            token: await freshToken(),
+            timeout: TIMEOUT,
+            body: { deviceId: deviceId(), platform: 'windows', appVersion: app.getVersion(), changes }
+          })
+        ),
+      pull: async (since) => {
+        const page = cleanPull(await request<unknown>('GET', `/v1/sync/pull?since=${since}`, { token: await freshToken(), timeout: TIMEOUT }))
+        // Uma página que não anda, ou páginas demais num ciclo: para aqui e continua no próximo.
+        if (++pages >= MAX_PULL_PAGES || page.rev <= since) page.hasMore = false
+        return page
+      },
       needsReset: (e) => e instanceof ApiError && e.status === 410
     })
     failures = 0
