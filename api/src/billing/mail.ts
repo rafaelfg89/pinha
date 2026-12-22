@@ -103,8 +103,26 @@ export const paymentFailedMail = (until: Date): Mail => ({
   subject: 'Seu cartão não passou na renovação',
   badge: { tone: 'attention', label: 'Pagamento pendente' },
   paper: 'rose',
-  lines: ['Acontece: pode ser limite, validade ou uma trava do banco.', `Tudo segue funcionando até ${day(until)}. Resolva até lá para não perder nada.`],
+  lines: ['Acontece: pode ser limite, validade ou uma trava do banco.', `Tudo segue funcionando até ${day(until)}. Até lá, tente de novo no mesmo cartão ou troque por outro na sua conta.`],
   button: { label: 'Resolver agora', path: '/' },
+})
+
+export type CardChangedFacts = { cardLastDigits: string | null; nextChargeOn: Date; period: Period | null; amountCents: number | null }
+
+/** Também é um aviso de segurança: se não foi a pessoa, ela fica sabendo na hora. */
+export const cardChangedMail = (f: CardChangedFacts): Mail => ({
+  subject: 'Cartão trocado',
+  badge: { tone: 'active', label: 'Cartão novo' },
+  paper: 'sage',
+  lines: ['Pronto. As próximas cobranças da Pinha Cloud vão para o cartão novo, e o anterior não será mais cobrado.'],
+  rows: [
+    ['Cartão', f.cardLastDigits ? `Final ${f.cardLastDigits}` : 'O novo'],
+    ...(f.period ? [['Plano', planName(f.period)] as [string, string]] : []),
+    ...(f.amountCents !== null ? [['Valor', money(f.amountCents)] as [string, string]] : []),
+    ['Próxima cobrança', day(f.nextChargeOn)],
+  ],
+  note: 'Não foi você? Responda este e-mail e a gente ajuda.',
+  button: { label: 'Ver minha assinatura', path: '/subscription' },
 })
 
 export const cancelledMail = (until: Date): Mail => ({

@@ -11,6 +11,8 @@
  *    antes de acabar não perde dias.
  * 3. **Cancelar sempre funciona.** Vale aqui na hora; se o Asaas estiver fora do
  *    ar, o laço insiste, e uma cobrança que escape é devolvida.
+ * 4. **Uma recorrência por vez.** Trocar o cartão abre outra contratação, que
+ *    só passa a valer quando o Asaas a confirma; aí a anterior para de renovar.
  */
 
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
@@ -29,7 +31,7 @@ import {
   type AsaasPayment,
   type Period,
 } from '../billing/asaas.ts'
-import { cancelledMail, paymentFailedMail, refundedMail, renewalMail, sendMail, welcomeMail, type Mail } from '../billing/mail.ts'
+import { cancelledMail, cardChangedMail, paymentFailedMail, refundedMail, renewalMail, sendMail, welcomeMail, type Mail } from '../billing/mail.ts'
 import { env } from '../env.ts'
 import { cleanCpf } from '../lib/cpf.ts'
 import { decrypt } from '../lib/crypto.ts'
@@ -112,6 +114,13 @@ export async function emailOf(db: Database, accountId: string): Promise<string |
   } catch {
     return null
   }
+}
+
+/** O que o Asaas guarda para achar a pessoa no painel dele: o mesmo pseudônimo do backoffice. */
+async function pseudonymOf(db: Database, accountId: string): Promise<string> {
+  const [row] = await db.select({ pseudonym: account.pseudonym }).from(account).where(eq(account.id, accountId)).limit(1)
+  if (!row) throw errors.notFound('Conta', 'ACCOUNT_NOT_FOUND')
+  return row.pseudonym
 }
 
 const autoRenews = (s: WebSubscription) => s.method === 'card' && !s.cancelledAt && !s.refundedAt
@@ -200,7 +209,7 @@ export async function startPix(
     .returning()
   const charge = await createPixCharge({
     reference: row!.id,
-    accountId,
+    customerReference: await pseudonymOf(db, accountId),
     name,
     cpf,
     email: await emailOf(db, accountId),
@@ -374,6 +383,9 @@ export async function syncSubscription(db: Database, id: string): Promise<WebSub
     })
   }
 
+  // Troca de cartão confirmada: a recorrência antiga para aqui, uma vez só.
+  if (updated.sub.replacesId && updated.sub.paidUntil && !updated.sub.refundedAt) await finishCardChange(db, updated.sub)
+
   await notify(db, updated.sub, updated.covered)
   return updated.sub
 }
@@ -400,11 +412,17 @@ export function entitlementFor(
 
 /**
  * Cobrança que não devia existir: venceu depois do cancelamento (o Asaas não
- * soube a tempo), ou foi paga numa página aberta por uma conta já excluída.
+ * soube a tempo), foi paga numa página aberta por uma conta já excluída, ou é
+ * a renovação atrasada do cartão antigo, paga depois de o cartão novo já ter
+ * pago o mesmo período.
  */
-const escaped = (sub: WebSubscription, p: AsaasPayment) =>
-  sub.cancelledAt !== null &&
-  (sub.paidUntil !== null ? p.dueDate.slice(0, 10) > localDay(sub.cancelledAt) : sub.accountId === null)
+function escaped(sub: WebSubscription, p: AsaasPayment): boolean {
+  if (sub.cancelledAt === null) return false
+  if (sub.paidUntil === null) return sub.accountId === null
+  if (p.dueDate.slice(0, 10) > localDay(sub.cancelledAt)) return true
+  const paidOn = (p.confirmedDate ?? p.paymentDate)?.slice(0, 10)
+  return sub.replacedById !== null && paidOn !== undefined && paidOn > p.dueDate.slice(0, 10) && paidOn >= localDay(sub.cancelledAt)
+}
 
 async function refundEscapedCharges(sub: WebSubscription, payments: AsaasPayment[]) {
   for (const p of payments) {
@@ -489,6 +507,157 @@ export async function changePlan(db: Database, accountId: string, productId: str
   await db.update(webSubscription).set({ nextProductId: next, updatedAt: new Date() }).where(eq(webSubscription.id, sub.id))
 }
 
+// ------------------------------------------------------------ trocar o cartão
+
+/** Quanto tempo a página de pagamento do Asaas vale (`minutesToExpire`), com folga. */
+const CHECKOUT_REUSE_MS = 55 * 60_000
+/** Página pedida há pouco e ainda sem endereço: outro clique está abrindo a mesma. */
+const CHECKOUT_OPENING_MS = 60_000
+
+/**
+ * Trocar o cartão de quem renova no cartão.
+ *
+ * O Asaas só troca o cartão de uma recorrência recebendo o número (ou um token
+ * feito com ele) pelo nosso servidor, e **o número nunca passa por aqui**. Então
+ * a troca é uma contratação nova, numa página do Asaas, do mesmo plano, que só
+ * cobra quando o período pago acabar (`startsAfter`): nenhum dia se perde e
+ * nada é cobrado antes da hora. Se a renovação já falhou, a primeira cobrança é
+ * hoje, no cartão novo, e o período emenda no anterior.
+ *
+ * A antiga continua valendo até o Asaas confirmar a nova (`finishCardChange`).
+ * Clicar de novo devolve a mesma página enquanto ela vale.
+ */
+export async function startCardChange(db: Database, accountId: string): Promise<{ subscriptionId: string; url: string }> {
+  const sub = await ownCurrent(db, accountId)
+  if (!autoRenews(sub) || !sub.providerRef) {
+    throw errors.conflict('CARD_CHANGE_UNAVAILABLE', 'Só troca o cartão quem renova no cartão', {
+      userMessage: 'Esta assinatura não renova no cartão. Quando ela acabar, você escolhe como pagar.',
+    })
+  }
+
+  // Uma página aberta e paga, cujo aviso ainda não chegou, já fez a troca.
+  const recent = await db
+    .select()
+    .from(webSubscription)
+    .where(
+      and(
+        eq(webSubscription.replacesId, sub.id),
+        isNull(webSubscription.paidUntil),
+        isNull(webSubscription.cancelledAt),
+        sql`${webSubscription.createdAt} > now() - interval '2 hours'`,
+      ),
+    )
+    .orderBy(desc(webSubscription.createdAt))
+  for (const row of recent) {
+    if (row.checkoutRef && (await syncSubscription(db, row.id))?.paidUntil) {
+      throw errors.conflict('CARD_ALREADY_CHANGED', 'A troca de cartão já foi confirmada', {
+        userMessage: 'Seu cartão novo já está valendo. Está tudo certo.',
+      })
+    }
+  }
+  const age = (row: WebSubscription) => Date.now() - row.createdAt.getTime()
+  const reusable = recent.find((row) => row.checkoutUrl && age(row) < CHECKOUT_REUSE_MS)
+  if (reusable) return { subscriptionId: reusable.id, url: reusable.checkoutUrl! }
+  if (recent.some((row) => !row.checkoutUrl && age(row) < CHECKOUT_OPENING_MS)) {
+    throw errors.conflict('CARD_CHANGE_OPENING', 'Outra página de troca está sendo aberta', {
+      userMessage: 'Já estamos abrindo a página do cartão. Tente de novo em instantes.',
+    })
+  }
+
+  // A próxima cobrança é a do plano que vem: se a troca de plano estava marcada, ela segue.
+  const plan = await findPlan(db, sub.nextProductId ?? sub.productId)
+  const firstDue = new Date(Math.max(sub.paidUntil!.getTime(), Date.now()))
+  // A linha nasce antes da página: se a resposta do Asaas se perder, o pagamento ainda acha dono.
+  const [row] = await db
+    .insert(webSubscription)
+    .values({ accountId, productId: sub.productId, nextProductId: sub.nextProductId, method: 'card', startsAfter: sub.paidUntil, replacesId: sub.id })
+    .returning()
+  const checkout = await createCheckout({
+    reference: row!.id,
+    name: 'Pinha Cloud',
+    description: `Cartão novo para a ${plan.period === 'yearly' ? 'assinatura anual' : 'assinatura mensal'} do Pinha Book. A cobrança começa em ${firstDue.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}.`,
+    amountCents: plan.priceCents,
+    period: plan.period,
+    firstDueOn: localDay(firstDue),
+    purpose: 'card_change',
+  })
+  await db
+    .update(webSubscription)
+    .set({ checkoutRef: checkout.id, checkoutUrl: checkout.url, updatedAt: new Date() })
+    .where(eq(webSubscription.id, row!.id))
+  return { subscriptionId: row!.id, url: checkout.url }
+}
+
+/**
+ * O cartão novo foi confirmado: a recorrência antiga para de renovar, e o que
+ * ela ainda tinha em aberto sai do ar. Repetir não muda nada. Se outra troca da
+ * mesma assinatura chegou antes, esta é desfeita e o que ela cobrou volta.
+ */
+async function finishCardChange(db: Database, fresh: WebSubscription): Promise<void> {
+  const outcome = await db.transaction(async (tx) => {
+    const [old] = await tx.select().from(webSubscription).where(eq(webSubscription.id, fresh.replacesId!)).limit(1).for('update')
+    if (!old || old.replacedById === fresh.id) return null
+    if (old.replacedById !== null) return { duplicate: true as const }
+    const [replaced] = await tx
+      .update(webSubscription)
+      .set({ replacedById: fresh.id, cancelledAt: old.cancelledAt ?? new Date(), nextProductId: null, updatedAt: new Date() })
+      .where(eq(webSubscription.id, old.id))
+      .returning()
+    return { duplicate: false as const, replaced: replaced! }
+  })
+  if (!outcome) return
+
+  if (outcome.duplicate) {
+    if (fresh.cancelledAt) return
+    const paid = await db.select().from(webPayment).where(and(eq(webPayment.subscriptionId, fresh.id), eq(webPayment.status, 'paid')))
+    for (const p of paid) await refundPayment(p.id)
+    const [undone] = await db
+      .update(webSubscription)
+      .set({ cancelledAt: new Date(), nextProductId: null, refundedAt: paid.length ? new Date() : null, updatedAt: new Date() })
+      .where(eq(webSubscription.id, fresh.id))
+      .returning()
+    if (paid.length) await db.update(webPayment).set({ status: 'refunding' }).where(and(eq(webPayment.subscriptionId, fresh.id), eq(webPayment.status, 'paid')))
+    await writeRight(db, undone!)
+    await stopRenewal(db, undone!).catch(() => undefined)
+    return
+  }
+
+  const { replaced } = outcome
+  await writeRight(db, replaced)
+  // Asaas fora do ar: o laço insiste em encerrar, e cobrança que escapar volta (`escaped`).
+  await stopRenewal(db, replaced).catch(() => undefined)
+  const open = await db
+    .select({ id: webPayment.id })
+    .from(webPayment)
+    .where(and(eq(webPayment.subscriptionId, replaced.id), inArray(webPayment.status, ['pending', 'overdue'])))
+  for (const p of open) await deletePayment(p.id).catch(() => undefined)
+  // Confere a antiga já encerrada: a renovação atrasada paga no meio da troca é devolvida aqui.
+  await syncSubscription(db, replaced.id).catch(() => undefined)
+
+  const plan = (await listPlans(db)).find((p) => p.productId === (fresh.nextProductId ?? fresh.productId))
+  await sendNotice(
+    db,
+    fresh,
+    'card_changed',
+    cardChangedMail({ cardLastDigits: fresh.cardLastDigits, nextChargeOn: fresh.paidUntil!, period: plan?.period ?? null, amountCents: plan?.priceCents ?? null }),
+  )
+}
+
+/** A contratação e as que ela substituiu por troca de cartão, da mais nova à mais antiga. */
+async function lineage(db: Database, sub: WebSubscription): Promise<WebSubscription[]> {
+  const chain = [sub]
+  for (let at = sub; at.replacesId && chain.length < 50; ) {
+    const [previous] = await db.select().from(webSubscription).where(eq(webSubscription.id, at.replacesId)).limit(1)
+    if (!previous || previous.accountId !== sub.accountId) break
+    chain.push(previous)
+    at = previous
+  }
+  return chain
+}
+
+const paymentsOf = async (db: Database, subs: WebSubscription[]) =>
+  db.select().from(webPayment).where(inArray(webPayment.subscriptionId, subs.map((s) => s.id)))
+
 function refundableUntil(sub: WebSubscription, payments: WebPayment[]): Date | null {
   const paid = payments.filter((p) => p.paidAt && p.status !== 'pending').sort((a, b) => a.paidAt!.getTime() - b.paidAt!.getTime())
   const first = paid[0]
@@ -500,7 +669,9 @@ function refundableUntil(sub: WebSubscription, payments: WebPayment[]): Date | n
 /** Desistência em até 7 dias da contratação: devolve tudo e encerra na hora. */
 export async function refund(db: Database, accountId: string): Promise<void> {
   const sub = await ownCurrent(db, accountId)
-  const payments = await db.select().from(webPayment).where(eq(webPayment.subscriptionId, sub.id))
+  // Trocar o cartão não encurta o prazo: conta o primeiro pagamento da assinatura, em qualquer cartão.
+  const chain = await lineage(db, sub)
+  const payments = await paymentsOf(db, chain)
   if (!refundableUntil(sub, payments)) {
     throw errors.conflict('REFUND_WINDOW_CLOSED', 'Passou do prazo de arrependimento', {
       userMessage: 'O prazo de 7 dias já passou. Você pode cancelar e usar até o fim do período pago.',
@@ -516,14 +687,18 @@ export async function refund(db: Database, accountId: string): Promise<void> {
       cause,
     })
   }
-  await db.update(webPayment).set({ status: 'refunding' }).where(and(eq(webPayment.subscriptionId, sub.id), eq(webPayment.status, 'paid')))
-  const [marked] = await db
+  const ids = chain.map((s) => s.id)
+  await db.update(webPayment).set({ status: 'refunding' }).where(and(inArray(webPayment.subscriptionId, ids), eq(webPayment.status, 'paid')))
+  const rows = await db
     .update(webSubscription)
-    .set({ refundedAt: new Date(), cancelledAt: sub.cancelledAt ?? new Date(), nextProductId: null, updatedAt: new Date() })
-    .where(eq(webSubscription.id, sub.id))
+    .set({ refundedAt: new Date(), cancelledAt: sql`coalesce(${webSubscription.cancelledAt}, now())`, nextProductId: null, updatedAt: new Date() })
+    .where(inArray(webSubscription.id, ids))
     .returning()
-  await writeRight(db, marked!)
-  await stopRenewal(db, marked!).catch(() => undefined)
+  for (const row of rows) {
+    await writeRight(db, row)
+    await stopRenewal(db, row).catch(() => undefined)
+  }
+  const marked = rows.find((row) => row.id === sub.id)
   const refundedCents = payments.filter((p) => p.status === 'paid').reduce((sum, p) => sum + p.amountCents, 0)
   await sendNotice(db, marked!, 'refunded', refundedMail(refundedCents || null, marked!.method))
 }
@@ -571,6 +746,9 @@ export async function billingSummary(db: Database, accountId: string) {
   if (!sub || !sub.paidUntil) return { open, plans, state: 'none' as BillingState, subscription: null, payments: history }
 
   const mine = payments.filter((p) => p.subscriptionId === sub.id)
+  // Depois de trocar o cartão, a assinatura é a mesma: começo e prazo de devolução vêm de toda a cadeia.
+  const chainIds = new Set((await lineage(db, sub)).map((s) => s.id))
+  const whole = payments.filter((p) => chainIds.has(p.subscriptionId))
   const overdue = mine.find((p) => p.status === 'overdue')
   const now = Date.now()
   const renews = autoRenews(sub)
@@ -592,13 +770,13 @@ export async function billingSummary(db: Database, accountId: string) {
       nextProductId: sub.nextProductId,
       method: sub.method,
       cardLastDigits: sub.cardLastDigits,
-      startedAt: mine.map((p) => p.paidAt).filter(Boolean).sort((a, b) => a!.getTime() - b!.getTime())[0]?.toISOString() ?? null,
+      startedAt: whole.map((p) => p.paidAt).filter(Boolean).sort((a, b) => a!.getTime() - b!.getTime())[0]?.toISOString() ?? null,
       paidUntil: sub.paidUntil.toISOString(),
       renews,
       /** Fim da tolerância, quando a renovação falhou. */
       graceUntil: state === 'past_due' ? new Date(sub.paidUntil.getTime() + GRACE_DAYS * DAY).toISOString() : null,
       payUrl: state === 'past_due' ? (overdue?.payUrl ?? null) : null,
-      refundableUntil: refundableUntil(sub, mine)?.toISOString() ?? null,
+      refundableUntil: refundableUntil(sub, whole)?.toISOString() ?? null,
       cloudReadableUntil: new Date(sub.paidUntil.getTime() + env.CLOUD_GRACE_DAYS * DAY).toISOString(),
     },
     payments: history,
@@ -655,7 +833,8 @@ async function sendNotice(db: Database, sub: WebSubscription, kind: string, mail
 
 async function notify(db: Database, sub: WebSubscription, covered: boolean): Promise<void> {
   if (!covered || !sub.paidUntil || sub.refundedAt) return
-  await sendNotice(db, sub, 'activated', await welcomeFor(db, sub))
+  // Quem só trocou o cartão já recebeu as boas-vindas: o aviso dela é `card_changed`.
+  if (!sub.replacesId) await sendNotice(db, sub, 'activated', await welcomeFor(db, sub))
   const [overdue] = await db
     .select()
     .from(webPayment)

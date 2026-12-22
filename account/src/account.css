@@ -31,6 +31,7 @@ button.button--line { border: 1.5px solid currentColor }
 .showcase .plan-card h2 { margin-top: 10px; font-size: 32px }
 .plan-card p { margin-top: 8px }
 .plan-card .button { flex: none }
+.plan-card__actions { display: flex; flex: none; flex-direction: column; align-items: center; gap: 4px }
 .plan-card--live { background: #223D31; color: #F6EEE3 }
 .plan-card--attention { background: #FBE1D0; color: #161513 }
 .plan-card--attention .button { background: #161513; color: #F6EEE3 }
@@ -161,6 +162,7 @@ button.button--line { border: 1.5px solid currentColor }
   .pix-fields__row { grid-template-columns: minmax(0, 1fr) }
   .plan-card { flex-direction: column; align-items: stretch; gap: 20px; padding: 24px }
   .showcase .plan-card h2 { font-size: 26px }
+  .plan-card__actions { align-items: stretch }
   .card { padding: 20px }
   .aside { flex-direction: column; align-items: stretch; gap: 12px }
   .aside > .link { text-align: left }

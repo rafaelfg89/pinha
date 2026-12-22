@@ -101,6 +101,12 @@ async function openSession(path: string, body: Record<string, string>): Promise<
   return r.account
 }
 
+/**
+ * O `nonce` que o botão do Google põe dentro do `id_token`. A API sorteia, guarda
+ * e o prende a este navegador num cookie que a página não lê. Vale uma entrada só:
+ * depois de cada tentativa, peça outro.
+ */
+export const signInNonce = () => request<{ nonce: string }>('POST', '/v1/web/sign-in/nonce', undefined, true).then((r) => r.nonce)
 export const signInWithGoogle = (idToken: string) => openSession('/v1/web/sign-in', { idToken })
 /** Só na máquina de quem desenvolve: a API responde 404 sem `WEB_DEV_LOGIN`. */
 export const signInForDevelopment = (email: string) => openSession('/v1/web/sign-in/dev', { email })
@@ -125,7 +131,7 @@ export async function currentAccount(): Promise<Account | null> {
 export type Device = { id: string; platform: string | null; appVersion: string | null; lastUsedAt: string; current: boolean }
 
 export const listDevices = () => call<Device[]>('GET', '/v1/me/devices')
-export const removeDevice = (id: string) => call<void>('DELETE', `/v1/me/devices/${id}`)
+export const removeDevice = (id: string) => call<void>('DELETE', `/v1/me/devices/${encodeURIComponent(id)}`)
 
 export async function signOutEverywhere(): Promise<void> {
   await call('POST', '/v1/auth/logout-all', {})

@@ -97,11 +97,14 @@ export type CheckoutInput = {
   period: Period
   /** `AAAA-MM-DD`: a primeira cobrança do cartão. */
   firstDueOn: string
+  /** Troca de cartão: a volta mostra outra tela. */
+  purpose?: 'subscribe' | 'card_change'
 }
 
 /** Abre a página de pagamento do cartão, que renova sozinho. */
 export async function createCheckout(input: CheckoutInput): Promise<{ id: string; url: string }> {
-  const back = (result: string) => `${env.ACCOUNT_URL}/payment?subscription=${input.reference}&result=${result}`
+  const purpose = input.purpose === 'card_change' ? '&purpose=card' : ''
+  const back = (result: string) => `${env.ACCOUNT_URL}/payment?subscription=${input.reference}&result=${result}${purpose}`
   const response = await call('POST', '/v3/checkouts', {
     billingTypes: ['CREDIT_CARD'],
     chargeTypes: ['RECURRENT'],
@@ -130,8 +133,12 @@ export async function createCheckout(input: CheckoutInput): Promise<{ id: string
 export type PixInput = {
   /** O nosso id, que volta em `externalReference`. */
   reference: string
-  /** Pseudônimo da conta, para achar o cliente no painel do Asaas. */
-  accountId: string
+  /**
+   * O pseudônimo da conta (`account.pseudonym`, o mesmo que o backoffice mostra),
+   * para achar o cliente no painel do Asaas. Nunca o id interno: ele não sai daqui.
+   * Nada lê este campo de volta; quem liga a cobrança à conta é `reference`.
+   */
+  customerReference: string
   name: string
   /** Só dígitos, já conferido. Vai para o Asaas e é esquecido aqui. */
   cpf: string
@@ -150,7 +157,7 @@ export async function createPixCharge(input: PixInput): Promise<{ id: string }> 
         name: input.name,
         cpfCnpj: input.cpf,
         ...(input.email ? { email: input.email } : {}),
-        externalReference: input.accountId,
+        externalReference: input.customerReference,
         // Os avisos são nossos (`billing/mail.ts`): o Asaas não escreve para a pessoa.
         notificationDisabled: true,
       }),

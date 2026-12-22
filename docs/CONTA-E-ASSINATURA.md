@@ -98,7 +98,7 @@ As lojas obrigam o uso da cobrança delas para assinaturas digitais no celular. 
 - **Tetos da conta gratuita** (`rejected`, uma mudança por vez): 16 KB por registro, medido depois da fusão; 50 mil registros; 20 MB de dados de leitura por conta. Apagar e encolher passam sempre. Na palavra, a contagem de consultas guarda até 20 aparelhos, os que mais consultaram.
 - **Livros:** identificados pelo MD5 que o app calcula (o Windows passa a calcular o MD5 também). Na mesma conta, o mesmo arquivo nunca sobe duas vezes. Entre contas, cada uma envia o arquivo inteiro — saber o hash não dá o livro a ninguém — e o servidor guarda uma cópia só, pelo SHA-256 que ele mesmo calcula.
 - **Envio pelo celular:** em partes de até 8 MB, retomável de onde parou. O servidor confere o MD5, o formato pelos bytes e recusa DRM (Adobe, LCP, FairPlay, Kindle/Mobipocket). O que sobe pelo celular aparece no Windows e na web pelo próprio sync.
-- **Cota:** 2 GB por assinante, contada pelo tamanho de cada livro (decisão do Rafael; o disco da Hostinger tem uns 50 GB). Se o disco do servidor estiver quase cheio (menos de 5 GB livres depois do envio), o envio novo é recusado com uma mensagem acolhedora e o app tenta de novo mais tarde; o livro continua no aparelho.
+- **Cota:** 2 GB por assinante, contada pelo tamanho de cada livro (decisão do Rafael; o disco da Hostinger tem uns 50 GB). Se o disco do servidor estiver quase cheio (menos de 5 GB livres depois do envio), o envio novo é recusado com uma mensagem acolhedora e o app tenta de novo mais tarde; o livro continua no aparelho. `CLOUD_QUOTA_BYTES` na API.
 - **Arquivos privados:** nada é público; o download é por link assinado que vale 5 minutos, para um arquivo e uma conta.
 - **Offline:** tudo continua local. O sync alcança quando a internet volta.
 
@@ -138,7 +138,7 @@ A nuvem é um **armário pessoal**: arquivos privados, sem compartilhamento nem 
 ## 9. Decisões pendentes
 
 - Onde o servidor roda: VPS própria ou Postgres gerenciado (a API é a mesma; os livros precisam de disco persistente com backup).
-- Preço mensal e anual (o seed usa R$ 9,90 / R$ 89,90 só de exemplo). ~~Cota de armazenamento~~ → **decidido: 2 GB por assinante** (22/12/2026).
+- ~~Preço mensal e anual, e cota de armazenamento~~ → **decidido:** R$ 7,90 por mês ou R$ 59,90 por ano, e 2 GB por assinante (22/12/2026).
 - Domínio da API (HTTPS obrigatório para o retorno da Apple).
 - ~~Login: só e-mail, ou também Apple e Google~~ → **decidido: só Google e Apple** (20/12/2026).
 - Contas de desenvolvedor:

@@ -1,6 +1,7 @@
 /**
  * A sessão do site (área da conta).
  *
+ *   POST /v1/web/sign-in/nonce                     → { nonce }, para o botão do Google (e um cookie com ele)
  *   POST /v1/web/sign-in   { idToken, deviceId }  entra com Google e grava o cookie
  *   POST /v1/web/session                          cookie → access token de 15 minutos
  *   POST /v1/web/sign-out                         encerra e apaga o cookie
@@ -19,19 +20,22 @@ import { errors, ok } from '../lib/http.ts'
 import { signIn, type SignInResult } from '../modules/account.ts'
 import { verifyGoogle } from './providers.ts'
 import { endSession, resumeWebSession } from './session.ts'
+import { issueWebNonce, NONCE_TTL_SECONDS, spendWebNonce } from './webNonce.ts'
 
 const SECURE = env.PUBLIC_API_URL.startsWith('https://')
 /** `__Host-` obriga HTTPS, sem Domain e em `/`: nenhum subdomínio vizinho consegue plantar um igual. */
 export const SESSION_COOKIE = SECURE ? '__Host-pinha_session' : 'pinha_session'
+/** O `nonce` da entrada com Google: prende o `id_token` ao navegador que pediu (`webNonce.ts`). */
+export const NONCE_COOKIE = SECURE ? '__Host-pinha_nonce' : 'pinha_nonce'
 
-function writeCookie(reply: FastifyReply, value: string, maxAge: number) {
-  reply.header('set-cookie', `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${SECURE ? '; Secure' : ''}`)
+function writeCookie(reply: FastifyReply, value: string, maxAge: number, name = SESSION_COOKIE) {
+  reply.header('set-cookie', `${name}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${SECURE ? '; Secure' : ''}`)
 }
 
-function readCookie(req: FastifyRequest): string | null {
+function readCookie(req: FastifyRequest, wanted = SESSION_COOKIE): string | null {
   for (const part of (req.headers.cookie ?? '').split(';')) {
     const [name, value] = part.trim().split('=')
-    if (name === SESSION_COOKIE && value && /^[A-Za-z0-9_-]{20,200}$/.test(value)) return value
+    if (name === wanted && value && /^[A-Za-z0-9_-]{20,200}$/.test(value)) return value
   }
   return null
 }
@@ -48,16 +52,29 @@ function requireOwnOrigin(req: FastifyRequest) {
 const deviceId = z.string().regex(/^[A-Za-z0-9._:-]{8,100}$/)
 
 function open(reply: FastifyReply, session: SignInResult) {
-  writeCookie(reply, session.refreshToken, env.REFRESH_TOKEN_TTL_DAYS * 86_400)
+  // Dois `set-cookie`: o da sessão e o que apaga o nonce já gasto.
+  reply.header('set-cookie', [
+    `${SESSION_COOKIE}=${session.refreshToken}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${env.REFRESH_TOKEN_TTL_DAYS * 86_400}${SECURE ? '; Secure' : ''}`,
+    `${NONCE_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${SECURE ? '; Secure' : ''}`,
+  ])
   // O refresh token não vai no corpo: a página não precisa dele e não deve tê-lo.
   return ok({ accessToken: session.accessToken, expiresIn: session.expiresIn, account: session.account, newAccount: session.newAccount })
 }
 
 export async function webAuthRoutes(app: FastifyInstance) {
+  app.post('/v1/web/sign-in/nonce', async (req, reply) => {
+    requireOwnOrigin(req)
+    const nonce = await issueWebNonce(db)
+    writeCookie(reply, nonce, NONCE_TTL_SECONDS, NONCE_COOKIE)
+    return ok({ nonce })
+  })
+
   app.post('/v1/web/sign-in', async (req, reply) => {
     requireOwnOrigin(req)
     const body = z.object({ idToken: z.string().min(20).max(4096), deviceId }).parse(req.body)
-    const profile = await verifyGoogle(body.idToken)
+    // Gasto antes de olhar o token: tentativa errada também consome, e o mesmo token não volta.
+    const nonce = await spendWebNonce(db, readCookie(req, NONCE_COOKIE))
+    const profile = await verifyGoogle(body.idToken, { nonce })
     return open(reply, await signIn(db, profile, { device: { deviceId: body.deviceId, platform: 'web' } }))
   })
 

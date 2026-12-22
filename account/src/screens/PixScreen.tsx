@@ -10,6 +10,7 @@ import { Loading } from '../components/Pieces.tsx'
 import { Hills, SiteHeader } from '../components/Site.tsx'
 import { ApiError } from '../lib/api.ts'
 import { checkoutStatus, pixToPay } from '../lib/billing.ts'
+import { isUuid } from '../lib/ids.ts'
 import { money, pixDeadline } from '../lib/format.ts'
 import { PLAN_NAME } from '../lib/planName.ts'
 import { useLoad } from '../lib/useLoad.ts'
@@ -23,7 +24,8 @@ export function PixScreen() {
   const navigate = useNavigate()
   // Pix tirado do ar é uma coisa; não conseguir mostrar o código agora é outra.
   const { data, error, reload } = useLoad(
-    () => pixToPay(id).catch((e: unknown) => (e instanceof ApiError && e.code === 'PIX_NOT_FOUND' ? { status: 'gone' as const } : Promise.reject(e))),
+    // Id fora do formato (link montado por alguém) é um Pix que não existe: nem pergunta à API.
+    () => (isUuid(id) ? pixToPay(id) : Promise.reject(new ApiError(404, 'PIX_NOT_FOUND', ''))).catch((e: unknown) => (e instanceof ApiError && e.code === 'PIX_NOT_FOUND' ? { status: 'gone' as const } : Promise.reject(e))),
     ['pix', id],
   )
   const [copied, setCopied] = useState(false)

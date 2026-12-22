@@ -249,12 +249,30 @@ com `meta.receivedBytes`), `UPLOAD_CHECKSUM_MISMATCH`, `BOOK_DRM_PROTECTED`,
 | `GET /v1/billing/pix/:id` | o QR Code (PNG em base64) e o código copia e cola, pedidos ao Asaas na hora; ou `{ status: paid }` |
 | `GET /v1/billing/checkout/:id` | `{ status: paid \| waiting }`, perguntado ao Asaas na hora |
 | `POST /v1/billing/change-plan` | `{ productId }`, vale na próxima cobrança |
+| `POST /v1/billing/card-change` | → `{ subscriptionId, url }`: o cartão novo, numa página do Asaas. Clicar de novo devolve a mesma página enquanto ela vale |
 | `POST /v1/billing/cancel` · `refund` | para de renovar · devolve em até 7 dias |
 | `POST /v1/webhooks/asaas` | avisos do Asaas, com o segredo em `asaas-access-token` |
 
 **O número do cartão nunca passa por aqui.** Nome e CPF do Pix passam, sem ficar. E um aviso nunca libera nada
 sozinho: ele só diz onde olhar, e `syncSubscription` pergunta ao Asaas e
 recalcula tudo. É o mesmo caminho da volta do pagamento e do laço de hora em hora.
+
+**Trocar o cartão.** O Asaas só troca o cartão de uma recorrência recebendo o
+número, ou um token feito com ele, pelo nosso servidor. Então a troca é uma
+contratação nova (`web_subscription.replaces_id`), na página do Asaas, do mesmo
+plano, cuja primeira cobrança é o fim do período pago (`starts_after`). Com a
+renovação já recusada, a primeira cobrança é hoje e o período emenda no
+anterior. Quando o Asaas confirma a nova, `finishCardChange` encerra a
+recorrência antiga, tira do ar a cobrança atrasada dela e marca `replaced_by_id`,
+numa transação com a linha travada: uma recorrência por vez. Se uma segunda troca
+for confirmada depois, ela é desfeita e o que cobrou volta. A renovação antiga paga
+com atraso depois da troca também volta (`escaped`). O prazo de 7 dias para desistir
+conta do primeiro pagamento da assinatura, em qualquer cartão.
+
+No Asaas, o cliente do Pix leva em `externalReference` o pseudônimo da conta
+(`L-XXXXXX`, o mesmo do backoffice), nunca o id interno. Nada lê esse campo de
+volta: a cobrança acha a conta pelo `externalReference` da própria cobrança, que é
+o id da contratação.
 
 A sessão do site é um cookie `HttpOnly` lido só em `/v1/web/*` (`src/auth/web.ts`).
 
@@ -274,6 +292,14 @@ ele falhar; o laço de hora em hora manda de novo. Sem `RESEND_API_KEY`, nada sa
 O `t` é o id da conta com uma assinatura dele (`purposeMac`), sem e-mail.
 Só tira das ofertas: os avisos de serviço continuam.
 As outras rotas seguem com `Authorization`.
+
+**Entrar no site exige `nonce`** (`src/auth/webNonce.ts`). A página pede
+`POST /v1/web/sign-in/nonce` → `{ nonce }`, que também vai num cookie `HttpOnly`
+(`__Host-pinha_nonce`, 10 minutos), e o entrega ao botão do Google, que o põe
+dentro do `id_token`. Em `POST /v1/web/sign-in`, o `nonce` do cookie precisa
+existir em `web_sign_in_nonce` (só o hash), dentro do prazo, e é gasto ali mesmo,
+deu certo ou não; o `id_token` precisa trazer o mesmo valor. Um `id_token` vazado
+não abre sessão de novo, nem com um cookie inventado.
 
 **Testar sem conta no Asaas:** `npm run fake:asaas` abre um provedor de mentira
 com página de pagamento (instruções no próprio script). O Pix gerado na nossa tela
