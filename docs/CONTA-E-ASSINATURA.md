@@ -113,7 +113,11 @@ As lojas obrigam o uso da cobrança delas para assinaturas digitais no celular. 
 - **Recusas.** Livro com proteção contra cópia, grande demais ou que não confere fica fora da nuvem e não é tentado de novo; o de proteção avisa uma vez. Nuvem cheia para a fila e avisa uma vez, até abrir espaço.
 - **Assinatura encerrada:** nada sobe; os livros ficam para baixar até o fim dos 90 dias, com a data em Ajustes.
 - **Sem assinatura:** Ajustes › Pinha Cloud explica em uma frase. No Android diz só que dá para assinar no site, sem link nem preço; no Windows, o botão abre os planos no navegador.
-- **Só com o app aberto.** Envio e download em segundo plano ficam para depois.
+- **Segundo plano no celular.** Com a assinatura, o sistema chama de vez em quando uma tarefa (`mobile/src/data/cloudBackground.ts`, pedida a cada hora no mínimo) que faz a mesma volta de envio, com as mesmas regras: conta, termos aceitos, assinatura com envio e Wi-Fi, a menos que "Usar dados móveis" esteja ligado. Ela para entre uma parte e outra quando o tempo do sistema acaba, e a próxima continua de onde parou. Sem assinatura, a tarefa sai.
+  - **Android:** WorkManager, só com internet; até 8 minutos por vez (o sistema corta em 10). Roda também com o app fechado, quando o sistema quiser (economia de bateria pode adiar por horas).
+  - **iPhone:** BGTaskScheduler (`UIBackgroundModes: processing`); o sistema escolhe a hora, muitas vezes de madrugada, e avisa antes de cortar (até 3 minutos por vez). Só envia com o aparelho desbloqueado: a sessão fica no cofre com `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, e o token de renovação é de uso único.
+  - **Downloads** continuam pedidos pela pessoa (ao abrir o livro ou em "Baixar todos os livros"). O que está baixando segue se ela sair do app: no Android enquanto o sistema mantiver o app vivo; no iPhone o sistema termina o arquivo sozinho (sessão de segundo plano). Em "Baixar todos", o livro seguinte começa quando o app volta a rodar.
+  - O Windows continua só com o app aberto.
 
 ## 6. Ciclo de vida
 

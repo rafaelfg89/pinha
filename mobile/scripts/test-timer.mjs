@@ -12,6 +12,10 @@ const dir = mkdtempSync(join(tmpdir(), 'pinha-timer-'))
 const out = join(dir, 'timer.mjs')
 await build({ entryPoints: ['src/reading/timer.ts'], outfile: out, format: 'esm', logLevel: 'error' })
 const T = await import(pathToFileURL(out).href)
+// Os links da notificação da sessão (modules/reading-live), puros como o motor.
+const linksOut = join(dir, 'links.mjs')
+await build({ entryPoints: ['modules/reading-live/src/surfaceModel.ts'], outfile: linksOut, format: 'esm', logLevel: 'error' })
+const L = await import(pathToFileURL(linksOut).href)
 rmSync(dir, { recursive: true, force: true })
 
 const plan = { mode: 'pomodoro', readMinutes: 25, restMinutes: 5, blocks: 4 }
@@ -65,5 +69,28 @@ s = T.snapshot(T.FREE_PLAN, running, at(72))
 assert.equal(Math.round(s.readSeconds), 72 * 60)
 assert.equal(T.clock(s.readSeconds), '1:12:00')
 assert.equal(T.clock(18 * 60 + 42), '18:42')
+
+// Links de ação da sessão (achado B10): só a notificação do app, que conhece a chave, age sozinha.
+const active = { id: 'sessao-1234', bookId: 'livro-5678', endedAt: null }
+const fromNotice = L.sessionUrl(active.bookId, 'stop', active.id)
+assert.equal(fromNotice, 'pinhabook://session/livro-5678?action=stop&k=sessao-1234')
+assert.deepEqual(L.parseSessionActionUrl(fromNotice), { id: 'livro-5678', action: 'stop', key: 'sessao-1234' })
+assert.deepEqual(L.parseSessionActionUrl('pinhabook://session/livro-5678?action=pause'), { id: 'livro-5678', action: 'pause', key: null })
+assert.equal(L.parseSessionActionUrl('pinhabook://session/livro-5678?action=explode'), null)
+assert.equal(L.sessionUrl('livro-5678'), 'pinhabook://session/livro-5678')
+
+assert.deepEqual(L.decideSessionLink({ bookId: 'livro-5678', action: 'stop', key: 'sessao-1234' }, active), { kind: 'apply', action: 'stop' })
+assert.deepEqual(L.decideSessionLink({ bookId: 'livro-5678', action: 'pause', key: 'sessao-1234' }, active), { kind: 'apply', action: 'pause' })
+// De um site: sem chave ou com chave errada, encerrar pergunta antes; pausar e retomar não fazem nada.
+assert.deepEqual(L.decideSessionLink({ bookId: 'livro-5678', action: 'stop' }, active), { kind: 'confirm_stop' })
+assert.deepEqual(L.decideSessionLink({ bookId: 'livro-5678', action: 'stop', key: 'chute' }, active), { kind: 'confirm_stop' })
+assert.equal(L.decideSessionLink({ bookId: 'livro-5678', action: 'pause' }, active), null)
+assert.equal(L.decideSessionLink({ bookId: 'livro-5678', action: 'resume', key: '' }, active), null)
+// Outro livro, ação desconhecida, sessão encerrada ou nenhuma sessão: nada.
+assert.equal(L.decideSessionLink({ bookId: 'outro', action: 'stop', key: 'sessao-1234' }, active), null)
+assert.equal(L.decideSessionLink({ bookId: 'livro-5678', action: 'explode', key: 'sessao-1234' }, active), null)
+assert.equal(L.decideSessionLink({ bookId: 'livro-5678', action: 'stop', key: 'sessao-1234' }, { ...active, endedAt: 1 }), null)
+assert.equal(L.decideSessionLink({ bookId: 'livro-5678', action: 'stop', key: 'sessao-1234' }, null), null)
+assert.equal(L.decideSessionLink({ bookId: 'livro-5678', action: ['stop'], key: ['sessao-1234'] }, active), null)
 
 console.log('timer: todos os testes passaram')

@@ -75,10 +75,11 @@ function actionsFor(state: LiveSurfaceState): AndroidNotificationAction[] {
   if (state.phase === 'done') return []
   const first: AndroidNotificationAction =
     state.phase === 'reading'
-      ? { action: 'pause', label: state.labels.pause, url: sessionUrl(linkId(state), 'pause') }
+      ? { action: 'pause', label: state.labels.pause, url: sessionUrl(linkId(state), 'pause', state.sessionId) }
       : // No descanso, "retomar" volta a ler agora; na pausa, continua de onde parou.
-        { action: 'resume', label: state.labels.resume, url: sessionUrl(linkId(state), 'resume') }
-  return [first, { action: 'stop', label: state.labels.stop, url: sessionUrl(linkId(state), 'stop') }]
+        { action: 'resume', label: state.labels.resume, url: sessionUrl(linkId(state), 'resume', state.sessionId) }
+  // A chave da sessão vai junto: a tela só obedece sem perguntar a quem a conhece (B10).
+  return [first, { action: 'stop', label: state.labels.stop, url: sessionUrl(linkId(state), 'stop', state.sessionId) }]
 }
 
 export function buildAndroidPayload(state: LiveSurfaceState): AndroidNotificationPayload {
@@ -191,7 +192,7 @@ let initialUrlChecked = false
 function listenToActionLinks(listener: (event: LiveActionEvent) => void): LiveSubscription {
   const handle = (url: string | null | undefined) => {
     const parsed = url ? parseSessionActionUrl(url) : null
-    if (parsed) listener({ action: parsed.action, id: parsed.id })
+    if (parsed) listener({ action: parsed.action, id: parsed.id, key: parsed.key })
   }
   const subscription = Linking.addEventListener('url', ({ url }) => handle(url))
   // App aberto do zero por um botão da notificação: o link chega como URL inicial.

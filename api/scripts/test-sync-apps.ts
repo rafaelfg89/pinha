@@ -537,4 +537,83 @@ describe('Windows e celular na mesma conta', () => {
       evil?.database.closeDb()
     }
   })
+
+  it('o celular não confia na forma do que chega: registro malformado não trava nem estraga o banco (B14)', async () => {
+    const cautious = await openPhone('cautious')
+    const stub = (globalThis as any).__cautious
+    const real = stub.fetch
+    const ids = { book: randomUUID(), noMd5: randomUUID(), paper: randomUUID(), day: randomUUID(), badDay: randomUUID(), word: randomUUID(), session: randomUUID() }
+    const strange = md5(Buffer.from('livro estranho'))
+    let rev = 0
+    let updatedAt = 0
+    const change = (collection: string, id: unknown, data: unknown, extra: object = {}) => ({ collection, id, rev, updatedAt, deletedAt: null, data, ...extra })
+    /** O que um servidor com defeito mandaria junto com a primeira página de verdade. */
+    const hostile = () => [
+      change('constructor', randomUUID(), {}),
+      change('toString', randomUUID(), {}),
+      change('__proto__', randomUUID(), {}),
+      change('book', 42, { md5: strange }),
+      change('book', randomUUID(), [1, 2]),
+      change('book', randomUUID(), { md5: strange }, { updatedAt: 'ontem' }),
+      change('book', ids.noMd5, { title: 'Sem identidade' }),
+      change('book', ids.book, { md5: strange, title: 'T'.repeat(10_000), author: { nome: 'x' }, format: '../../evil', sizeBytes: -5, pageCount: 'abc', addedAt: 1e20 }),
+      change('word', ids.word, { term: 42, status: 'hack' }),
+      change('paper_book', ids.paper, { title: null, pageCount: -3, currentPage: 1e12, coverColor: 'neon', rating: 99, status: 'x', genre: 'g'.repeat(500), addedAt: -1 }),
+      change('reading_day', ids.badDay, { day: 'ontem', bookId: ids.paper, seconds: 10, pages: 1 }),
+      change('reading_day', ids.day, { day: '2026-12-20', bookId: ids.paper, seconds: 1e9, pages: -4 }),
+      change('reading_session', ids.session, { bookId: 'nao-existe', mode: 'pomodoro', startedAt: 1, endedAt: 2 }),
+      change('position', randomUUID(), { bookId: ids.book, page: 1e12, progress: 7, locator: 'L'.repeat(5000) }),
+    ]
+    let tampered = false
+    stub.fetch = async (url: string, init: object) => {
+      const res = await real(url, init)
+      if (!String(url).includes('/v1/sync/pull') || tampered) return res
+      tampered = true
+      const json = (await res.json()) as any
+      rev = json.data.rev
+      updatedAt = Date.now()
+      json.data.changes.push(...hostile())
+      return new Response(JSON.stringify(json), { status: res.status, headers: { 'content-type': 'application/json' } })
+    }
+    const all = <T,>(sql: string, ...p: any[]) => cautious.db.prepare(sql).all(...p) as T[]
+    const cursor = () => all<{ cursor: number }>('SELECT cursor FROM sync_state')[0]!.cursor
+
+    await cautious.sync.syncNow()
+    assert.ok(tampered)
+    assert.equal(cursor(), rev, 'a sincronização terminou e guardou onde parou')
+    assert.equal(cautious.vocab.listWords().length, 1, 'o que era de verdade chegou')
+    assert.equal(cautious.vocab.listWords()[0].bookTitle, 'Iracema')
+
+    const book = all<any>('SELECT * FROM books WHERE id = ?', ids.book)[0]
+    assert.equal(book.title.length, 500)
+    assert.equal(book.author, null)
+    assert.equal(book.format, 'pdf')
+    assert.equal(book.size, 0)
+    assert.equal(book.page_count, null)
+    assert.equal(book.added_at, updatedAt, 'data impossível vira a do registro')
+    assert.equal(all('SELECT 1 FROM books WHERE id = ?', ids.noMd5).length, 0, 'livro sem MD5 não entra')
+    assert.equal(all('SELECT 1 FROM vocabulary WHERE id = ?', ids.word).length, 0, 'palavra sem termo não entra')
+
+    const paper = all<any>('SELECT * FROM paper_books WHERE id = ?', ids.paper)[0]
+    assert.deepEqual(
+      [paper.title, paper.page_count, paper.current_page, paper.cover_color, paper.rating, paper.status, paper.genre.length, paper.added_at],
+      ['Sem título', 0, 1_000_000, 'sage', 5, 'reading', 40, updatedAt],
+    )
+    assert.deepEqual(all<object>('SELECT day, seconds, pages FROM remote_reading_days WHERE id IN (?, ?)', ids.day, ids.badDay).map((r) => ({ ...r })), [{ day: '2026-12-20', seconds: 86_400, pages: 0 }])
+    assert.equal(all('SELECT 1 FROM reading_sessions WHERE id = ?', ids.session).length, 0)
+    const position = all<any>('SELECT * FROM positions WHERE book_id = ?', ids.book)[0]
+    assert.deepEqual([position.page, position.progress, position.locator.length], [1_000_000, 1, 2000])
+
+    // Uma página sem a forma de uma página, ou que não anda: o ciclo falha quieto e nada muda.
+    const before = cursor()
+    for (const page of [{ changes: 'x', rev: before + 1, hasMore: false }, { changes: [], rev: before, hasMore: true }, { changes: [], rev: before - 1, hasMore: false }, null]) {
+      stub.fetch = async (url: string, init: object) =>
+        String(url).includes('/v1/sync/pull') ? new Response(JSON.stringify({ data: page }), { status: 200, headers: { 'content-type': 'application/json' } }) : real(url, init)
+      await cautious.sync.syncNow()
+      assert.equal(cursor(), before, JSON.stringify(page))
+    }
+    stub.fetch = real
+    await cautious.sync.syncNow()
+    assert.equal(cautious.vocab.listWords().length, 1)
+  })
 })
