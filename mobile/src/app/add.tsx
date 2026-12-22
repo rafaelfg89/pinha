@@ -6,6 +6,7 @@ import { PaperIcon } from '@/components/brand'
 import { useDialog } from '@/components/Dialog'
 import { IconButton } from '@/components/IconButton'
 import { ListRow, RowGroup } from '@/components/ui'
+import { cloudBookAdded } from '@/data/cloud'
 import { importFromPicker } from '@/data/library'
 import { useI18n } from '@/i18n'
 import { type } from '@/theme/tokens'
@@ -23,6 +24,7 @@ export default function AddBooksScreen() {
     try {
       const r = await importFromPicker()
       if (!r) return
+      if (r.added) cloudBookAdded()
       const parts = [
         r.added ? t('library.imported', { count: r.added }) : null,
         r.duplicates ? t('library.duplicates', { count: r.duplicates }) : null,

@@ -9,6 +9,7 @@ import { initAccount } from './services/account'
 import { disposeTelemetry, initTelemetry, resetTelemetry } from './services/telemetry'
 import { importPaths } from './services/library'
 import { finishSync, initSync } from './services/sync'
+import { cloudAccountChanged, initCloud, stopCloud } from './services/cloud'
 import { getRaw, getSettings, setRaw } from './services/settings'
 
 // Em produção o renderer é servido por app://folio/ (fetch e workers do pdf.js funcionam; file:// não).
@@ -110,9 +111,11 @@ function start(): void {
   initAccount((state) => {
     if (!state.account) resetTelemetry()
     if (win && !win.isDestroyed()) win.webContents.send('account:changed', state)
+    cloudAccountChanged()
   })
   initTelemetry()
   initSync(() => win)
+  initCloud(() => win)
   nativeTheme.on('updated', applyTheme)
 
   createWindow()
@@ -201,6 +204,7 @@ app.on('window-all-closed', () => {
   closing = true
   disposeSessions()
   disposeTelemetry()
+  stopCloud()
   void finishSync().finally(() => {
     closeDb()
     app.quit()

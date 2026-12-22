@@ -7,7 +7,7 @@ O Pinha Book é um leitor de livros feito pelo Studio Araucaria. Esta política 
 ## Resumo
 
 - **Sem conta, não enviamos dados de leitura nem de uso.** Eles ficam no seu aparelho.
-- **Com conta e termos aceitos, sua leitura fica guardada na conta** e aparece nos seus outros aparelhos: progresso, palavras, marcadores, trechos, notas e tempo de leitura. Os arquivos dos livros não vão.
+- **Com conta e termos aceitos, sua leitura fica guardada na conta** e aparece nos seus outros aparelhos: progresso, palavras, marcadores, trechos, notas e tempo de leitura. Os arquivos dos livros só vão se você assinar a Pinha Cloud.
 - **Com conta e termos aceitos, o compartilhamento já vem ligado:** livros que você lê, hábitos de leitura e uso do app vão para o servidor do Pinha Book.
 - **Você desliga quando quiser:** o compartilhamento em Ajustes › Privacidade, por grupo, sem perder nenhum recurso; e a sincronização em Ajustes › Conta.
 - **Quando você consulta uma palavra,** só essa palavra ou frase vai para os serviços de dicionário e tradução listados abaixo.
@@ -17,7 +17,7 @@ O Pinha Book é um leitor de livros feito pelo Studio Araucaria. Esta política 
 
 Ficam sempre só no aparelho:
 
-- os arquivos dos livros, o caminho deles e as capas, com as fotos que você tirou;
+- os arquivos dos livros (a menos que você assine a Pinha Cloud), o caminho deles e as capas, com as fotos que você tirou;
 - o texto dos livros, indexado para a busca;
 - suas preferências, como nome, tema e idioma.
 
@@ -31,6 +31,8 @@ Com conta e termos aceitos, o app guarda no servidor do Pinha Book o que faz a s
 - a página onde você parou, marcadores, trechos e notas;
 - palavras salvas, com a tradução e a frase em que apareceram;
 - sessões e minutos de leitura por dia, e suas metas.
+
+**Pinha Cloud.** Se você assina, os arquivos dos seus livros também ficam guardados na sua conta, para você baixar nos seus outros aparelhos. Só você tem acesso a eles. Você pode tirar um livro da nuvem quando quiser. Se a assinatura termina, eles ficam 90 dias para você baixar e depois são apagados.
 
 Usamos isso só para mostrar a sua leitura a você. Não entra nas estatísticas nem nas decisões descritas abaixo, e vale para todos os livros da biblioteca, inclusive documentos pessoais que você tenha importado. Fica guardado enquanto a conta existir ou até você apagar o item no app. Você pode desligar a sincronização em Ajustes › Conta; para apagar o que já foi guardado, exclua a conta ou escreva para o contato abaixo.
 
@@ -112,7 +114,7 @@ Pinha Book is a book reader made by Studio Araucaria. This policy explains which
 ## Summary
 
 - **Without an account, we do not send reading or usage data.** It stays on your device.
-- **With an account and accepted terms, your reading is kept in your account** and shows up on your other devices: progress, words, bookmarks, passages, notes and reading time. The book files are not sent.
+- **With an account and accepted terms, your reading is kept in your account** and shows up on your other devices: progress, words, bookmarks, passages, notes and reading time. The book files are sent only if you subscribe to Pinha Cloud.
 - **With an account and accepted terms, sharing is already on:** the books you read, your reading habits and app usage go to the Pinha Book server.
 - **You can turn it off anytime:** sharing in Settings › Privacy, group by group, without losing any feature; and sync in Settings › Account.
 - **When you look up a word,** only that word or phrase goes to the dictionary and translation services listed below.
@@ -122,7 +124,7 @@ Pinha Book is a book reader made by Studio Araucaria. This policy explains which
 
 These always stay only on the device:
 
-- the book files, their location and the covers, including the photos you took;
+- the book files (unless you subscribe to Pinha Cloud), their location and the covers, including the photos you took;
 - the text of your books, indexed for search;
 - your preferences, such as name, theme and language.
 
@@ -136,6 +138,8 @@ With an account and accepted terms, the app keeps on the Pinha Book server what 
 - the page where you stopped, bookmarks, passages and notes;
 - saved words, with their translation and the sentence where they appeared;
 - reading sessions and minutes per day, and your goals.
+
+**Pinha Cloud.** If you subscribe, the files of your books are also kept in your account, so you can download them on your other devices. Only you can access them. You can remove a book from the cloud whenever you want. If the subscription ends, they stay for 90 days for you to download and are then deleted.
 
 We use this only to show your reading to you. It is not part of the statistics or the decisions described below, and it covers every book in your library, including personal documents you may have imported. It is kept while the account exists or until you delete the item in the app. You can turn sync off in Settings › Account; to erase what is already kept, delete the account or write to the contact below.
 
@@ -217,7 +221,7 @@ Pinha Book es un lector de libros hecho por Studio Araucaria. Esta política exp
 ## Resumen
 
 - **Sin cuenta, no enviamos datos de lectura ni de uso.** Se quedan en tu dispositivo.
-- **Con cuenta y términos aceptados, tu lectura se guarda en tu cuenta** y aparece en tus otros dispositivos: avance, palabras, marcadores, fragmentos, notas y tiempo de lectura. Los archivos de los libros no se envían.
+- **Con cuenta y términos aceptados, tu lectura se guarda en tu cuenta** y aparece en tus otros dispositivos: avance, palabras, marcadores, fragmentos, notas y tiempo de lectura. Los archivos de los libros solo se envían si te suscribes a Pinha Cloud.
 - **Con cuenta y términos aceptados, compartir ya viene activado:** los libros que lees, tus hábitos de lectura y el uso de la app van al servidor de Pinha Book.
 - **Puedes desactivarlo cuando quieras:** compartir en Ajustes › Privacidad, por grupo, sin perder ninguna función; y la sincronización en Ajustes › Cuenta.
 - **Cuando consultas una palabra,** solo esa palabra o frase va a los servicios de diccionario y traducción indicados abajo.
@@ -227,7 +231,7 @@ Pinha Book es un lector de libros hecho por Studio Araucaria. Esta política exp
 
 Se quedan siempre solo en el dispositivo:
 
-- los archivos de los libros, su ubicación y las portadas, con las fotos que tomaste;
+- los archivos de los libros (salvo que te suscribas a Pinha Cloud), su ubicación y las portadas, con las fotos que tomaste;
 - el texto de los libros, indexado para la búsqueda;
 - tus preferencias, como nombre, tema e idioma.
 
@@ -241,6 +245,8 @@ Con cuenta y términos aceptados, la app guarda en el servidor de Pinha Book lo 
 - la página donde te quedaste, marcadores, fragmentos y notas;
 - palabras guardadas, con su traducción y la frase en que aparecieron;
 - sesiones y minutos de lectura por día, y tus metas.
+
+**Pinha Cloud.** Si te suscribes, los archivos de tus libros también se guardan en tu cuenta, para que los descargues en tus otros dispositivos. Solo tú tienes acceso a ellos. Puedes quitar un libro de la nube cuando quieras. Si la suscripción termina, se quedan 90 días para que los descargues y después se borran.
 
 Usamos esto solo para mostrarte tu lectura. No entra en las estadísticas ni en las decisiones descritas abajo, y vale para todos los libros de la biblioteca, incluso documentos personales que hayas importado. Se guarda mientras exista la cuenta o hasta que borres el elemento en la app. Puedes desactivar la sincronización en Ajustes › Cuenta; para borrar lo ya guardado, elimina la cuenta o escribe al contacto de abajo.
 

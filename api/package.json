@@ -24,6 +24,9 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import ./src/test/setup.ts --env-file-if-exists=.env --experimental-strip-types --test-concurrency=1 --test-timeout=30000 --test \"src/**/*.test.ts\"",
     "test:sync-apps": "node --import ./src/test/setup.ts --env-file-if-exists=.env --experimental-strip-types --test-timeout=60000 --test scripts/test-sync-apps.ts",
+    "test:cloud-pc": "node --import ./src/test/setup.ts --env-file-if-exists=.env --experimental-strip-types --test-timeout=120000 --test scripts/test-cloud-pc.ts",
+    "test:cloud-engine": "node --import ./src/test/setup.ts --env-file-if-exists=.env --experimental-strip-types --test-timeout=60000 --test scripts/test-cloud-engine.ts",
+    "test:cloud-phone": "node --import ./src/test/setup.ts --env-file-if-exists=.env --experimental-strip-types --test-timeout=60000 --test scripts/test-cloud-phone.ts",
     "smoke": "node --import ./src/test/setup.ts --env-file-if-exists=.env --experimental-strip-types scripts/smoke-test.ts"
   },
   "dependencies": {

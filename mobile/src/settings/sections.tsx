@@ -1,6 +1,7 @@
+import { router } from 'expo-router'
 import * as FS from 'expo-file-system/legacy'
 import * as Sharing from 'expo-sharing'
-import { BookA, Download, ExternalLink, Goal, Info, LogOut, Palette, ShieldCheck, Trash2, UserRound, type LucideIcon } from 'lucide-react-native'
+import { BookA, Cloud, Download, ExternalLink, Goal, Info, LogOut, Palette, ShieldCheck, Trash2, UserRound, type LucideIcon } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
 import { Linking, StyleSheet, TextInput } from 'react-native'
 import { PaperIcon } from '@/components/brand'
@@ -21,6 +22,7 @@ import { SHARING_GROUPS, type SharingGroup } from '@/data/telemetryEvents'
 import { useI18n } from '@/i18n'
 import { radius, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/useTheme'
+import { CloudSection } from './CloudSection'
 import { ActionRow, Group, Stepper, SwitchRow } from './parts'
 
 // Ajustes separados por categoria, como no desktop (Settings.tsx). Assunto de
@@ -35,10 +37,11 @@ const CREDITS = [
   { id: 'books', name: 'Open Library', url: 'https://openlibrary.org' },
 ]
 
-export type SectionId = 'account' | 'appearance' | 'goals' | 'dictionary' | 'privacy' | 'about'
+export type SectionId = 'account' | 'cloud' | 'appearance' | 'goals' | 'dictionary' | 'privacy' | 'about'
 
 export const SECTIONS: { id: SectionId; icon: LucideIcon; Content: () => ReactNode }[] = [
   { id: 'account', icon: UserRound, Content: AccountSection },
+  { id: 'cloud', icon: Cloud, Content: CloudSection },
   { id: 'appearance', icon: Palette, Content: AppearanceSection },
   { id: 'goals', icon: Goal, Content: GoalsSection },
   { id: 'dictionary', icon: BookA, Content: DictionarySection },
@@ -127,7 +130,11 @@ function AccountSection() {
               title={account.email ?? t('account.hiddenEmail')}
               subtitle={account.providers.map(p => t(`account.provider.${p}`)).join(' + ')}
             />
-            <ListRow title={t('account.plan')} value={t(`account.plan.${account.plan}`)} />
+            <ListRow
+              title={t('account.plan')}
+              value={t(`account.plan.${account.plan}`)}
+              onPress={() => router.push({ pathname: '/settings/[section]', params: { section: 'cloud' } })}
+            />
           </RowGroup>
           <RowGroup>
             <SwitchRow title={t('account.sync')} desc={t('account.sync.desc')} value={syncReading} onChange={setSyncReading} />

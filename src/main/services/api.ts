@@ -16,13 +16,19 @@ const API_URL = (override('PINHA_API_URL') ?? import.meta.env.MAIN_VITE_API_URL 
 export const apiAvailable = (): boolean => (app.isPackaged ? API_URL.startsWith('https://') : !!API_URL)
 export const apiUrl = (path: string): string => `${API_URL}${path}`
 
+/** A página de planos do site, aberta no navegador (no Windows pode haver link para a assinatura). */
+export const PLANS_URL = override('PINHA_PLANS_URL') ?? import.meta.env.MAIN_VITE_PLANS_URL ?? 'https://pinha.studioaraucaria.com/planos/'
+
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
-  constructor(status: number, code: string) {
+  /** O que o servidor manda junto do erro (por exemplo, quantos bytes do envio já chegaram). */
+  readonly meta?: Record<string, unknown>
+  constructor(status: number, code: string, meta?: Record<string, unknown>) {
     super(code)
     this.status = status
     this.code = code
+    this.meta = meta
   }
 }
 
@@ -47,8 +53,29 @@ export async function request<T>(
   } catch {
     throw new ApiError(0, 'NETWORK')
   }
+  return unwrap<T>(res)
+}
+
+async function unwrap<T>(res: Response): Promise<T> {
   if (res.status === 204) return undefined as T
-  const json = (await res.json().catch(() => null)) as { data?: T; error?: { code?: string } } | null
-  if (!res.ok) throw new ApiError(res.status, json?.error?.code ?? 'UNKNOWN')
+  const json = (await res.json().catch(() => null)) as { data?: T; error?: { code?: string }; meta?: Record<string, unknown> } | null
+  if (!res.ok) throw new ApiError(res.status, json?.error?.code ?? 'UNKNOWN', json?.meta)
   return json?.data as T
+}
+
+/** Manda bytes crus (uma parte do envio de um livro). */
+export async function putBytes<T>(path: string, bytes: Uint8Array, token: string, timeout = 120_000): Promise<T> {
+  if (!apiAvailable()) throw new ApiError(0, 'API_NOT_CONFIGURED')
+  let res: Response
+  try {
+    res = await fetch(apiUrl(path), {
+      method: 'PUT',
+      headers: { 'content-type': 'application/octet-stream', authorization: `Bearer ${token}` },
+      body: bytes,
+      signal: AbortSignal.timeout(timeout)
+    })
+  } catch {
+    throw new ApiError(0, 'NETWORK')
+  }
+  return unwrap<T>(res)
 }

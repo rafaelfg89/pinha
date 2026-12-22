@@ -9,6 +9,7 @@ import * as session from './services/session'
 import * as account from './services/account'
 import * as telemetry from './services/telemetry'
 import * as sync from './services/sync'
+import * as cloud from './services/cloud'
 import * as lookup from './services/bookLookup'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
@@ -49,6 +50,12 @@ function progressBucket(p: number): string {
 }
 
 export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () => void): void {
+  // Livro novo na estante: com a Pinha Cloud, ele já começa a subir.
+  const afterImport = <T>(docs: T): T => {
+    void cloud.cloudNow()
+    return docs
+  }
+
   // Biblioteca
   handle('library:list', () => lib.listDocuments())
   handle('library:get', (id) => lib.getDocument(str(id, 'id')))
@@ -64,7 +71,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
       if (r.canceled) return []
       list = r.filePaths
     }
-    return lib.importPaths(list)
+    return afterImport(await lib.importPaths(list))
   })
   handle('library:importFolder', async () => {
     const r = await dialog.showOpenDialog(getWindow()!, {
@@ -72,7 +79,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
       properties: ['openDirectory']
     })
     if (r.canceled || !r.filePaths[0]) return []
-    return lib.importPaths(await lib.findPdfs(r.filePaths[0]))
+    return afterImport(await lib.importPaths(await lib.findPdfs(r.filePaths[0])))
   })
   handle('library:updateMeta', (id, meta: DocMetaUpdate) => lib.updateMeta(str(id), meta ?? {}))
   handle('library:markOpened', (id) => {
@@ -274,6 +281,13 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
     await writeFile(r.filePath, data, 'utf8')
     return true
   })
+  // Pinha Cloud
+  handle('cloud:get', () => cloud.cloudState())
+  handle('cloud:download', (id) => cloud.downloadBook(str(id, 'id')))
+  handle('cloud:downloadAll', () => cloud.downloadAll())
+  handle('cloud:remove', (id) => cloud.removeFromCloud(str(id, 'id')))
+  handle('cloud:keep', (id) => cloud.keepInCloud(str(id, 'id')))
+  handle('cloud:openPlans', () => cloud.openPlans())
   handle('sharing:screenViewed', (screen) => telemetry.track('screen_viewed', { screen }))
   handle('sharing:forget', () => telemetry.forgetSentData())
   handle('app:version', () => app.getVersion())

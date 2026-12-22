@@ -64,6 +64,9 @@ export const settings = {
   /** Dados de leitura iguais em todos os aparelhos da conta (Ajustes › Conta). */
   syncReading: () => get('sync_reading') !== '0',
   setSyncReading: (on: boolean) => set('sync_reading', on ? '1' : '0'),
+  /** Pinha Cloud: enviar e baixar livros também pelos dados móveis. Vem desligado (só Wi-Fi). */
+  cloudCellular: () => get('cloud_cellular') === '1',
+  setCloudCellular: (on: boolean) => set('cloud_cellular', on ? '1' : '0'),
 }
 
 /** As metas acompanham a conta (sync.ts); os outros ajustes são de cada aparelho. */

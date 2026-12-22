@@ -10,6 +10,10 @@ import { removeText } from './textIndex'
 
 export interface Book {
   id: string
+  /** O MD5 do arquivo (a chave do livro na nuvem e nos outros aparelhos). */
+  fingerprint: string
+  /** A pessoa tirou da nuvem: não sobe sozinho (cloud.ts). */
+  keepOffCloud: boolean
   title: string
   author: string | null
   format: BookFormat
@@ -26,6 +30,8 @@ export interface Book {
 
 interface Row {
   id: string
+  fingerprint: string
+  keep_off_cloud: number
   title: string
   author: string | null
   format: BookFormat
@@ -41,6 +47,8 @@ interface Row {
 
 const toBook = (r: Row): Book => ({
   id: r.id,
+  fingerprint: r.fingerprint,
+  keepOffCloud: !!r.keep_off_cloud,
   title: r.title,
   author: r.author,
   format: r.format,
@@ -62,6 +70,28 @@ export function listBooks(): Book[] {
     // Sem arquivo, o livro só existe em outro aparelho (sync.ts).
     .getAllSync<Row>(`${SELECT} WHERE b.deleted_at IS NULL AND b.file_uri <> '' ORDER BY COALESCE(b.last_opened_at, 0) DESC, b.added_at DESC`)
     .map(toBook)
+}
+
+/**
+ * Livros que chegaram de outro aparelho pela conta e ainda não têm arquivo aqui. Com a Pinha
+ * Cloud, os que estão na nuvem aparecem na estante e baixam ao abrir (cloud.ts).
+ */
+export function listBooksElsewhere(): Book[] {
+  return getDb()
+    .getAllSync<Row>(`${SELECT} WHERE b.deleted_at IS NULL AND b.file_uri = '' ORDER BY COALESCE(b.last_opened_at, 0) DESC, b.added_at DESC`)
+    .map(toBook)
+}
+
+/** O arquivo baixado da nuvem entra no livro que veio de outro aparelho, com a leitura que ele já tinha. */
+export function attachFile(id: string, fileUri: string, format: BookFormat, size: number): void {
+  getDb().runSync('UPDATE books SET file_uri = ?, format = ?, size = ? WHERE id = ?', fileUri, format, size, id)
+  notify('books', 'stats')
+}
+
+/** Tira da nuvem ou devolve a ela (vale para todos os aparelhos, pela sincronização). */
+export function setKeepOffCloud(md5: string, off: boolean): void {
+  getDb().runSync('UPDATE books SET keep_off_cloud = ? WHERE fingerprint = ?', off ? 1 : 0, md5)
+  notify('books')
 }
 
 export function getBook(id: string): Book | null {
@@ -150,7 +180,7 @@ export interface ImportResult {
   unsupported: string[]
 }
 
-async function booksDir(): Promise<string> {
+export async function booksDir(): Promise<string> {
   const dir = `${FS.documentDirectory}livros/`
   const info = await FS.getInfoAsync(dir)
   if (!info.exists) await FS.makeDirectoryAsync(dir, { intermediates: true })

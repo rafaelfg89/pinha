@@ -9,7 +9,9 @@ import { useDialog } from '@/components/Dialog'
 import { IconButton } from '@/components/IconButton'
 import { StateView } from '@/components/StateView'
 import { useToast } from '@/components/Toast'
+import { useCloudDownload } from '@/components/useCloudDownload'
 import { ProgressBar } from '@/components/ui'
+import { useCloud } from '@/data/cloud'
 import { fileExists, fillAuthor, getBook, getPosition, markOpened, removeBook, savePosition } from '@/data/library'
 import { onSync } from '@/data/sync'
 import { track } from '@/data/telemetry'
@@ -47,6 +49,8 @@ export default function ReaderScreen() {
   const { c, scheme } = useTheme()
   const toast = useToast()
   const book = useMemo(() => (id ? getBook(id) : null), [id])
+  const cloudFiles = useCloud().files
+  const download = useCloudDownload()
   const startPos = useMemo(() => (id ? getPosition(id) : null), [id])
   const appearance = useAppearance()
   const settings = useMemo(() => webSettings(appearance, scheme), [appearance, scheme])
@@ -220,6 +224,8 @@ export default function ReaderScreen() {
 
   // ---------- Livro sumiu do aparelho (M24), ou só existe em outro ----------
   const elsewhere = book?.fileUri === ''
+  // Com a Pinha Cloud, o livro de outro aparelho baixa daqui mesmo.
+  const inCloud = !!book && !!cloudFiles[book.fingerprint]
   if (!book || exists === false) {
     return (
       <SafeAreaView style={[styles.root, { backgroundColor: c.paper }]}>
@@ -230,6 +236,16 @@ export default function ReaderScreen() {
             title={t(elsewhere ? 'finished.elsewhere' : 'reader.notFound.title')}
             text={t(elsewhere ? 'reader.elsewhere.add' : 'reader.notFound.text', { title: book?.title ?? '' })}
           >
+            {book && elsewhere && inCloud ? (
+              <Button
+                label={t('library.downloadOpen')}
+                onPress={() =>
+                  void download(book).then(ok => {
+                    if (ok) router.replace({ pathname: '/reader/[id]', params: { id: book.id } })
+                  })
+                }
+              />
+            ) : null}
             {book && !elsewhere ? (
               <Button
                 label={t('reader.notFound.remove')}

@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { TERMS_VERSION } from '@shared/telemetry'
-import type { AccountInfo, AccountState, SignInProvider, SignInResult } from '@shared/types'
+import type { AccountInfo, AccountState, CloudMode, SignInProvider, SignInResult } from '@shared/types'
 import { t } from '../i18n'
 import { APPLE_SIGN_IN, ApiError, apiAvailable, apiUrl, GOOGLE_AUTH_URL, GOOGLE_CLIENT_ID, request } from './api'
 import { deviceId, getRaw, setRaw } from './settings'
@@ -26,7 +26,8 @@ interface ServerAccount {
   createdAt: string
   /** Versão dos termos que a conta já aceitou, em qualquer aparelho. */
   termsVersion?: string | null
-  cloud?: { mode: 'full' | 'read_only' | 'none' }
+  cloud?: { mode: CloudMode; readOnlyUntil?: string | null }
+  usage?: { usedBytes: number; files: number; quotaBytes: number }
 }
 interface TokenPair {
   accessToken: string
@@ -94,13 +95,26 @@ async function sendTerms(token: string): Promise<void> {
 }
 
 function toInfo(a: ServerAccount): AccountInfo {
+  const mode = a.cloud?.mode ?? 'none'
   return {
     id: a.id,
     email: a.email,
     providers: a.providers,
     createdAt: Date.parse(a.createdAt) || Date.now(),
-    plan: a.cloud?.mode === 'full' ? 'cloud' : 'free'
+    plan: mode === 'full' ? 'cloud' : 'free',
+    cloud: {
+      mode,
+      readOnlyUntil: a.cloud?.readOnlyUntil ? Date.parse(a.cloud.readOnlyUntil) || null : null,
+      // A entrada não traz o uso; ele chega no próximo /v1/me.
+      usage: a.usage ?? account?.cloud?.usage ?? null
+    }
   }
+}
+
+/** Conta guardada por uma versão sem a Pinha Cloud: o plano antigo vira o modo. */
+function fromStore(raw: string): AccountInfo {
+  const stored = JSON.parse(raw) as AccountInfo
+  return { ...stored, cloud: stored.cloud ?? { mode: stored.plan === 'cloud' ? 'full' : 'none', readOnlyUntil: null, usage: null } }
 }
 
 function storeTokens(pair: TokenPair): void {
@@ -121,13 +135,17 @@ function clearLocal(): void {
 
 export function initAccount(onChange: (state: AccountState) => void): void {
   notify = onChange
+  // A assinatura muda no site: ao voltar para o app, confere o plano (no máximo a cada poucos minutos).
+  app.on('browser-window-focus', () => {
+    if (account && Date.now() - lastRefresh > REFRESH_EVERY) void refreshAccount()
+  })
   const stored = getRaw(ACCOUNT_KEY)
   const secret = getRaw(REFRESH_KEY)
   if (!stored) return
   try {
     if (!secret) throw new Error('sem sessão guardada')
     refreshToken = safeStorage.decryptString(Buffer.from(secret, 'base64'))
-    account = JSON.parse(stored) as AccountInfo
+    account = fromStore(stored)
   } catch {
     // Perfil copiado de outro computador: o cofre não abre, e é só entrar de novo.
     clearLocal()
@@ -137,8 +155,12 @@ export function initAccount(onChange: (state: AccountState) => void): void {
   void refreshAccount()
 }
 
-/** Atualiza plano e e-mail em segundo plano. Sem internet, fica o que já se sabia. */
-async function refreshAccount(): Promise<void> {
+const REFRESH_EVERY = 3 * 60_000
+let lastRefresh = 0
+
+/** Atualiza plano, uso da nuvem e e-mail em segundo plano. Sem internet, fica o que já se sabia. */
+export async function refreshAccount(): Promise<void> {
+  lastRefresh = Date.now()
   const token = await accessToken()
   if (!token) return
   try {

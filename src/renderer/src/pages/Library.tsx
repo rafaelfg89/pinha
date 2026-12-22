@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, BookOpen, Ellipsis, FolderOpen, FolderPlus, LoaderCircle, MapPin, Plus, Search } from 'lucide-react'
+import { ArrowRight, BookOpen, CloudOff, CloudUpload, Download, Ellipsis, FolderOpen, FolderPlus, LoaderCircle, MapPin, Plus, Search, Trash2 } from 'lucide-react'
 import type { Doc, PaperBook } from '@shared/types'
 import { useApp } from '../app-context'
 import { BookCover, Progress } from '../components/BookCover'
 import { useDialog } from '../components/Dialog'
 import { PaperBookForm } from '../components/PaperBookForm'
 import { ActiveSessionCard, PaperCover, PaperTag } from '../components/paper'
+import { useCloud } from '../lib/cloud'
 import { invalidate, useQuery } from '../lib/store'
 import { useImport } from '../lib/useImport'
 import { docState, ipcErrorMessage, plural, progressOf, relativeTime } from '../lib/format'
@@ -18,16 +19,18 @@ type Kind = 'all' | 'digital' | 'paper'
 type Sort = 'recent' | 'title' | 'added'
 type State = 'reading' | 'new' | 'done'
 
-/** Livro na estante: digital (PDF) ou de papel. */
-type Item = { kind: 'digital'; doc: Doc } | { kind: 'paper'; book: PaperBook }
+/** Livro na estante: digital (PDF), de papel, ou digital que está só na Pinha Cloud (baixa ao abrir). */
+type Item = { kind: 'digital'; doc: Doc } | { kind: 'cloud'; doc: Doc } | { kind: 'paper'; book: PaperBook }
 
-const titleOf = (i: Item): string => (i.kind === 'digital' ? i.doc.title : i.book.title)
-const authorOf = (i: Item): string | null => (i.kind === 'digital' ? i.doc.author : i.book.author)
-const idOf = (i: Item): string => (i.kind === 'digital' ? i.doc.id : i.book.id)
+const titleOf = (i: Item): string => (i.kind === 'paper' ? i.book.title : i.doc.title)
+const authorOf = (i: Item): string | null => (i.kind === 'paper' ? i.book.author : i.doc.author)
+const idOf = (i: Item): string => (i.kind === 'paper' ? i.book.id : i.doc.id)
 const stateOf = (i: Item): State =>
-  i.kind === 'digital' ? docState(i.doc) : i.book.status === 'done' ? 'done' : i.book.status === 'want' ? 'new' : 'reading'
-const recentOf = (i: Item): number => (i.kind === 'digital' ? (i.doc.lastOpenedAt ?? i.doc.addedAt) : i.book.updatedAt)
-const addedOf = (i: Item): number => (i.kind === 'digital' ? i.doc.addedAt : i.book.addedAt)
+  i.kind !== 'paper' ? docState(i.doc) : i.book.status === 'done' ? 'done' : i.book.status === 'want' ? 'new' : 'reading'
+const recentOf = (i: Item): number => (i.kind !== 'paper' ? (i.doc.lastOpenedAt ?? i.doc.addedAt) : i.book.updatedAt)
+const addedOf = (i: Item): number => (i.kind !== 'paper' ? i.doc.addedAt : i.book.addedAt)
+/** Para os filtros, o livro da nuvem é digital como os outros. */
+const kindOf = (i: Item): 'digital' | 'paper' => (i.kind === 'paper' ? 'paper' : 'digital')
 
 export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
   const { openBook, processing, toast, go } = useApp()
@@ -36,6 +39,11 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
   const dialog = useDialog()
   const { data: vocab } = useQuery('vocab', () => window.folio.vocab.list())
   const { data: paperBooks } = useQuery('paper', () => window.folio.paper.list())
+  const cloud = useCloud()
+  const inCloud = useMemo(() => new Set(cloud.storedDocIds), [cloud.storedDocIds])
+  const keptOff = useMemo(() => new Set(cloud.mode === 'full' ? cloud.keptOffDocIds : []), [cloud.mode, cloud.keptOffDocIds])
+  /** Livro com escolhas de nuvem: está nela, ou foi tirado e pode voltar. Sem isso, o menu é só "tirar da biblioteca". */
+  const hasCloudChoice = (i: Item): boolean => i.kind === 'cloud' || (i.kind === 'digital' && (inCloud.has(i.doc.id) || keptOff.has(i.doc.id)))
   const [filterChoice, setFilter] = useState<Filter>('all')
   const [kindChoice, setKindChoice] = useState<Kind>('all')
   const [sort, setSort] = useState<Sort>('recent')
@@ -49,10 +57,14 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
   }, [vocab])
 
   const all: Item[] = useMemo(
-    () => [...(docs ?? []).map((doc): Item => ({ kind: 'digital', doc })), ...(paperBooks ?? []).map((book): Item => ({ kind: 'paper', book }))],
-    [docs, paperBooks]
+    () => [
+      ...(docs ?? []).map((doc): Item => ({ kind: 'digital', doc })),
+      ...cloud.remote.map((doc): Item => ({ kind: 'cloud', doc })),
+      ...(paperBooks ?? []).map((book): Item => ({ kind: 'paper', book }))
+    ],
+    [docs, cloud.remote, paperBooks]
   )
-  const kindCounts = { digital: (docs ?? []).length, paper: (paperBooks ?? []).length }
+  const kindCounts = { digital: (docs ?? []).length + cloud.remote.length, paper: (paperBooks ?? []).length }
   // Digitais / Papel só aparecem quando há dos dois; sem os chips, nenhum filtro escondido fica valendo.
   const mixed = kindCounts.digital > 0 && kindCounts.paper > 0
   const kind: Kind = mixed ? kindChoice : 'all'
@@ -62,7 +74,7 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
     reading: all.filter((i) => stateOf(i) === 'reading').length,
     done: all.filter((i) => stateOf(i) === 'done').length
   }
-  const ofKind = all.filter((i) => kind === 'all' || i.kind === kind)
+  const ofKind = all.filter((i) => kind === 'all' || kindOf(i) === kind)
   const counts = {
     all: ofKind.length,
     reading: ofKind.filter((i) => stateOf(i) === 'reading').length,
@@ -82,7 +94,63 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
     )
   const readingNow = ofKind.filter((i) => stateOf(i) === 'reading').sort((a, b) => recentOf(b) - recentOf(a)).slice(0, 3)
 
+  /** Livro da nuvem: baixa e abre. O andamento aparece na própria capa. */
+  const openFromCloud = async (d: Doc): Promise<void> => {
+    try {
+      const id = await window.folio.cloud.download(d.id)
+      invalidate('docs')
+      openBook(id)
+    } catch (e) {
+      await dialog.info({ title: t('cloud.error.title'), message: ipcErrorMessage(e) })
+    }
+  }
+
+  const removeFromCloud = async (d: Doc): Promise<void> => {
+    const ok = await dialog.confirm({
+      kind: 'destructive',
+      title: t('cloud.removeDialog.title', { title: d.title }),
+      message: t('cloud.removeDialog.body'),
+      confirm: t('cloud.removeDialog.confirm'),
+      cancel: t('cloud.removeDialog.cancel')
+    })
+    if (!ok) return
+    try {
+      await window.folio.cloud.remove(d.id)
+      toast({ message: t('cloud.removed', { title: d.title }) })
+    } catch (e) {
+      await dialog.info({ title: t('cloud.error.title'), message: ipcErrorMessage(e) })
+    }
+  }
+
+  /** As opções de cada livro digital. Sem nuvem, a única é tirar da biblioteca, e vai direto à confirmação. */
+  const options = async (i: Item): Promise<void> => {
+    if (i.kind === 'paper') return
+    const d = i.doc
+    if (!hasCloudChoice(i)) return remove(d)
+    const choice = await dialog.options({
+      title: d.title,
+      subtitle: d.author ?? undefined,
+      options:
+        i.kind === 'cloud'
+          ? [
+              { id: 'download', label: t('cloud.menu.download'), icon: Download },
+              { id: 'cloud', label: t('cloud.menu.remove'), icon: CloudOff, destructive: true }
+            ]
+          : [
+              keptOff.has(d.id)
+                ? { id: 'keep', label: t('cloud.menu.keep'), icon: CloudUpload }
+                : { id: 'cloud', label: t('cloud.menu.remove'), icon: CloudOff },
+              { id: 'library', label: t('cloud.menu.removeFromLibrary'), icon: Trash2, destructive: true }
+            ]
+    })
+    if (choice === 'download') await openFromCloud(d)
+    else if (choice === 'cloud') await removeFromCloud(d)
+    else if (choice === 'library') await remove(d)
+    else if (choice === 'keep') await window.folio.cloud.keep(d.id)
+  }
+
   const open = async (d: Doc): Promise<void> => {
+    if (cloud.remote.some((r) => r.id === d.id)) return openFromCloud(d)
     if (!d.missing) return openBook(d.id)
     try {
       const doc = await window.folio.library.relocate(d.id)
@@ -119,6 +187,10 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
 
   const month = (ts: number | null): string => (ts ? new Date(ts).toLocaleDateString(getIntlLocale(), { month: 'short' }).replace('.', '') : '')
   const statusOf = (i: Item): string => {
+    if (i.kind === 'cloud') {
+      const p = cloud.downloads[i.doc.id]
+      return p === undefined ? t('cloud.onCloud') : t('cloud.downloading', { percent: Math.round(p * 100) })
+    }
     if (i.kind === 'paper') {
       const b = i.book
       if (b.status === 'done') return `${t('paper.status.done')} · ${month(b.finishedAt)}`
@@ -215,9 +287,9 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
               <h2 className="t-h2">{t('library.readingNow')}</h2>
               <div className="reading-now">
                 {readingNow.map((i) =>
-                  i.kind === 'digital' ? (
+                  i.kind !== 'paper' ? (
                     <button key={i.doc.id} className="reading-card" onClick={() => void open(i.doc)}>
-                      <BookCover doc={i.doc} width={84} height={121} />
+                      <BookCover doc={i.doc} width={84} height={121} cloud={i.kind === 'cloud'} downloading={cloud.downloads[i.doc.id]} />
                       <span className="col" style={{ flex: 1, minWidth: 0, gap: 6 }}>
                         <span className="t-h3 ellipsis">{i.doc.title}</span>
                         <span className="t-caption c-secondary ellipsis">
@@ -268,17 +340,24 @@ export function LibraryPage({ docs }: { docs: Doc[] | undefined }): React.ReactN
             <div className="lib-grid">
               {shown.map((i) => (
                 <div key={`${i.kind}-${idOf(i)}`} className={`lib-item ${i.kind === 'paper' ? 'paper' : ''}`}>
-                  {i.kind === 'digital' ? (
-                    <BookCover doc={i.doc} width={124} height={178} onClick={() => void open(i.doc)} />
+                  {i.kind !== 'paper' ? (
+                    <BookCover
+                      doc={i.doc}
+                      width={124}
+                      height={178}
+                      cloud={i.kind === 'cloud'}
+                      downloading={cloud.downloads[i.doc.id]}
+                      onClick={() => void open(i.doc)}
+                    />
                   ) : (
                     <PaperCover book={i.book} width={124} height={178} onClick={() => go({ name: 'paper', id: i.book.id })} />
                   )}
-                  {i.kind === 'digital' && (
+                  {i.kind !== 'paper' && (
                     <button
                       className="icon-btn sm menu"
                       aria-label={t('library.options', { title: i.doc.title })}
-                      title={t('library.remove')}
-                      onClick={() => void remove(i.doc)}
+                      title={hasCloudChoice(i) ? t('library.options', { title: i.doc.title }) : t('library.remove')}
+                      onClick={() => void options(i)}
                     >
                       <Ellipsis />
                     </button>

@@ -19,6 +19,8 @@ interface DocRow {
   added_at: number
   last_opened_at: number | null
   indexed_at: number | null
+  md5: string | null
+  size: number | null
   p_page: number | null
   p_top: number | null
   p_left: number | null
@@ -67,6 +69,43 @@ export function listDocuments(): Doc[] {
     .prepare(`${SELECT} AND d.file_path <> '' ORDER BY COALESCE(d.last_opened_at, 0) DESC, d.added_at DESC`)
     .all() as unknown as DocRow[]
   return rows.map(toDoc)
+}
+
+/**
+ * Livros que chegaram de outro aparelho sem o arquivo (services/sync.ts), com MD5 e tamanho: os que
+ * estiverem na Pinha Cloud aparecem na estante e baixam quando a pessoa abre.
+ */
+export function listFileless(): Array<{ doc: Doc; md5: string; size: number | null }> {
+  const rows = getDb()
+    .prepare(`${SELECT} AND d.file_path = '' AND d.md5 IS NOT NULL ORDER BY COALESCE(d.last_opened_at, 0) DESC, d.added_at DESC`)
+    .all() as unknown as DocRow[]
+  return rows.map((r) => ({ doc: { ...toDoc(r), missing: false }, md5: r.md5!, size: r.size }))
+}
+
+/** Os livros deste computador que podem subir para a nuvem: com arquivo e MD5. */
+export function listUploadable(): Array<{ id: string; title: string; filePath: string; md5: string; size: number }> {
+  return getDb()
+    .prepare(
+      "SELECT id, title, file_path AS filePath, md5, size FROM documents WHERE deleted_at IS NULL AND file_path <> '' AND md5 IS NOT NULL AND size > 0 AND keep_off_cloud = 0"
+    )
+    .all() as unknown as Array<{ id: string; title: string; filePath: string; md5: string; size: number }>
+}
+
+/** Livros deste computador que a pessoa tirou da nuvem (em qualquer aparelho). */
+export function keptOffCloud(): string[] {
+  const rows = getDb().prepare("SELECT id FROM documents WHERE deleted_at IS NULL AND file_path <> '' AND keep_off_cloud = 1").all() as unknown as Array<{ id: string }>
+  return rows.map((r) => r.id)
+}
+
+/** Tira ou devolve a marca de "fora da nuvem" de um livro (e de outra cópia dele com o mesmo MD5). */
+export function setKeepOffCloud(md5: string, off: boolean): void {
+  getDb().prepare('UPDATE documents SET keep_off_cloud = ? WHERE md5 = ? AND keep_off_cloud <> ?').run(off ? 1 : 0, md5, off ? 1 : 0)
+}
+
+/** O MD5 de cada livro, com ou sem arquivo aqui. */
+export function md5ById(): Map<string, string> {
+  const rows = getDb().prepare("SELECT id, md5 FROM documents WHERE deleted_at IS NULL AND md5 IS NOT NULL").all() as unknown as Array<{ id: string; md5: string }>
+  return new Map(rows.map((r) => [r.id, r.md5]))
 }
 
 export function getDocument(id: string): Doc | null {

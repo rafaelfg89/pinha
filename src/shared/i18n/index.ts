@@ -1,5 +1,6 @@
 import { createTranslator, type Locale, type Messages, type Vars } from './core'
 import { account } from './messages/account'
+import { cloud } from './messages/cloud'
 import { common } from './messages/common'
 import { lookup } from './messages/lookup'
 import { main } from './messages/main'
@@ -10,7 +11,7 @@ import { shell } from './messages/shell'
 
 export * from './core'
 
-const namespaces = [common, main, shell, reader, saved, paper, account, lookup]
+const namespaces = [common, main, shell, reader, saved, paper, account, cloud, lookup]
 
 function merge(locale: Locale): Messages {
   const out: Messages = {}

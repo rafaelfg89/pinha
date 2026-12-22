@@ -21,6 +21,7 @@ import { FinishedPage } from './pages/Finished'
 import { SignInPage } from './pages/SignIn'
 import { TermsPage } from './pages/Terms'
 import { startAccountMirror, useAccount } from './lib/account'
+import { startCloudMirror } from './lib/cloud'
 import type { ScreenName } from '@shared/telemetry'
 import { invalidate } from './lib/store'
 import { playChime, startSessionMirror } from './lib/session'
@@ -58,6 +59,27 @@ function Shell(): React.ReactNode {
   useEffect(() => {
     if (!needsTerms) void window.folio.sharing.screenViewed(SCREEN_NAMES[route.name])
   }, [route.name, needsTerms])
+
+  // Pinha Cloud: espelho do estado e os avisos que aparecem uma vez (livro protegido, nuvem cheia).
+  useEffect(() => startCloudMirror(), [])
+  useEffect(
+    () =>
+      window.folio.onCloudNotice((n) => {
+        if (n.kind === 'protected') {
+          void dialog.info({ title: t('cloud.notice.protected.title'), message: t('cloud.notice.protected.body', { title: n.title }) })
+          return
+        }
+        void dialog
+          .confirm({
+            title: t('cloud.notice.full.title'),
+            message: t('cloud.notice.full.body'),
+            confirm: t('cloud.notice.full.action'),
+            cancel: t('cloud.notice.full.later')
+          })
+          .then((yes) => yes && go({ name: 'settings', section: 'cloud' }))
+      }),
+    [dialog, t, go]
+  )
 
   // Chegou leitura de outro aparelho: as telas abertas leem de novo.
   useEffect(() => window.folio.onSync(() => invalidate('docs', 'paper', 'vocab', 'highlights', 'bookmarks', 'stats', 'settings')), [])

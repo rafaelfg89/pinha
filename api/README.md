@@ -34,6 +34,8 @@ npm run dev              # http://localhost:3340
 npm run typecheck
 npm test                 # testes contra o Postgres real, em série
 npm run test:sync-apps   # os apps do Windows e do celular sincronizando por esta API
+npm run test:cloud-engine # o motor da Pinha Cloud dos apps (src/shared/cloudEngine.ts) contra esta API
+npm run test:cloud-phone # a Pinha Cloud do celular de ponta a ponta: envio, Wi-Fi, download, tirar da nuvem
 npm run smoke            # 37 passos por HTTP de verdade (ver "Testes")
 ```
 
@@ -164,7 +166,7 @@ Coleções e campos (`updatedAt`/`deletedAt` em milissegundos):
 
 | `collection` | `data` | chave natural | conflito |
 |---|---|---|---|
-| `book` | `md5, title, author?, format, sizeBytes, pageCount?, addedAt, lastOpenedAt?` | md5 | último vence; apagar tira o arquivo da nuvem |
+| `book` | `md5, title, author?, format, sizeBytes, pageCount?, addedAt, lastOpenedAt?, keepOffCloud?` | md5 | último vence; apagar tira o arquivo da nuvem; `keepOffCloud`: a pessoa tirou da nuvem, nenhum aparelho manda de novo |
 | `position` | `bookId, page?, locator?, progress (0–1), platform?` | livro | a mais recente vence |
 | `bookmark` | `bookId, page?, locator?, label?` | livro + página/local | último vence |
 | `highlight` | `bookId, page?, locator?, text, note?, color?` | — | último vence |
@@ -203,8 +205,9 @@ arquivo (`/v1/uploads`) e o registro `book` com o mesmo `md5` (`/v1/sync/push`).
 Os outros aparelhos recebem o `book` no `pull`, veem pelo `GET /v1/files` que o
 `md5` está na nuvem e baixam pela URL assinada quando a pessoa abrir.
 
-**O Windows precisa calcular o MD5** além do SHA-256 que já usa: é a chave da
-nuvem nos dois apps.
+O Windows calcula o MD5 além do SHA-256 que já usa: é a chave da nuvem nos
+dois apps. As regras de envio (um livro por vez, retomar, o que fazer com cada
+recusa) estão em `src/shared/cloudEngine.ts`, o mesmo arquivo nos dois apps.
 
 Erros que o app trata: `CLOUD_REQUIRED` / `CLOUD_READ_ONLY` (402),
 `CLOUD_QUOTA_EXCEEDED` / `BOOK_TOO_LARGE` (413), `UPLOAD_OFFSET_MISMATCH` (409,

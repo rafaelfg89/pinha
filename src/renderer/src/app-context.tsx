@@ -4,7 +4,7 @@ import { useI18n } from './i18n'
 
 export type SavedTab = 'words' | 'pages' | 'quotes'
 
-export type SettingsSection = 'account' | 'appearance' | 'goals' | 'dictionary' | 'library' | 'privacy' | 'about'
+export type SettingsSection = 'account' | 'cloud' | 'appearance' | 'goals' | 'dictionary' | 'library' | 'privacy' | 'about'
 
 export type Route =
   | { name: 'home' }
