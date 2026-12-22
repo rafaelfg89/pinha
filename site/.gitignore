@@ -2,3 +2,8 @@ dist/
 .pack/
 # O alvo do deploy: tem o usuario da hospedagem.
 .hostinger/site.json
+.env
+.env.*
+!.env.example
+*credentials*.json
+*service-account*.json
