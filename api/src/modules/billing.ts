@@ -114,6 +114,13 @@ async function emailOf(db: Database, accountId: string): Promise<string | null> 
   }
 }
 
+/** O que o Asaas guarda para achar a pessoa no painel dele: o mesmo pseudônimo do backoffice. */
+async function pseudonymOf(db: Database, accountId: string): Promise<string> {
+  const [row] = await db.select({ pseudonym: account.pseudonym }).from(account).where(eq(account.id, accountId)).limit(1)
+  if (!row) throw errors.notFound('Conta', 'ACCOUNT_NOT_FOUND')
+  return row.pseudonym
+}
+
 const autoRenews = (s: WebSubscription) => s.method === 'card' && !s.cancelledAt && !s.refundedAt
 
 /** A contratação que conta para a pessoa: a paga até mais tarde. */
@@ -200,7 +207,7 @@ export async function startPix(
     .returning()
   const charge = await createPixCharge({
     reference: row!.id,
-    accountId,
+    customerReference: await pseudonymOf(db, accountId),
     name,
     cpf,
     email: await emailOf(db, accountId),

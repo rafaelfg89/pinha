@@ -130,8 +130,12 @@ export async function createCheckout(input: CheckoutInput): Promise<{ id: string
 export type PixInput = {
   /** O nosso id, que volta em `externalReference`. */
   reference: string
-  /** Pseudônimo da conta, para achar o cliente no painel do Asaas. */
-  accountId: string
+  /**
+   * O pseudônimo da conta (`account.pseudonym`, o mesmo que o backoffice mostra),
+   * para achar o cliente no painel do Asaas. Nunca o id interno: ele não sai daqui.
+   * Nada lê este campo de volta; quem liga a cobrança à conta é `reference`.
+   */
+  customerReference: string
   name: string
   /** Só dígitos, já conferido. Vai para o Asaas e é esquecido aqui. */
   cpf: string
@@ -150,7 +154,7 @@ export async function createPixCharge(input: PixInput): Promise<{ id: string }> 
         name: input.name,
         cpfCnpj: input.cpf,
         ...(input.email ? { email: input.email } : {}),
-        externalReference: input.accountId,
+        externalReference: input.customerReference,
         // Os avisos são nossos (`billing/mail.ts`): o Asaas não escreve para a pessoa.
         notificationDisabled: true,
       }),

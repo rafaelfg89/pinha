@@ -366,7 +366,10 @@ describe('Pix na nossa tela', () => {
     await assert.rejects(pixToPay(db, await buyer(), order.id), code('PIX_NOT_FOUND'))
 
     const [customer] = [...asaas.customers.values()]
-    assert.deepEqual(customer, { name: 'Ana Souza', cpfCnpj: testCpf(), email: 'ana@exemplo.test', notificationDisabled: true })
+    const [owner] = await db.select({ pseudonym: account.pseudonym }).from(account).where(eq(account.id, accountId))
+    // O Asaas guarda o pseudônimo, que o backoffice também mostra; o id interno não sai daqui.
+    assert.deepEqual(customer, { name: 'Ana Souza', cpfCnpj: testCpf(), email: 'ana@exemplo.test', notificationDisabled: true, externalReference: owner!.pseudonym })
+    assert.ok(!JSON.stringify([...asaas.customers.values()]).includes(accountId), 'o id interno da conta não vai para o Asaas')
     assert.equal(asaas.payments.get(order.paymentRef)!.externalReference, order.id)
     const [row] = await db.select().from(webSubscription).where(eq(webSubscription.id, order.id))
     assert.ok(!JSON.stringify(row).includes(testCpf()), 'o CPF não pode ficar no banco')

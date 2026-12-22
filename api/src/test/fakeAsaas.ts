@@ -32,7 +32,7 @@ export class FakeAsaas {
   checkouts = new Map<string, FakeCheckout>()
   payments = new Map<string, FakePayment>()
   subscriptions = new Map<string, FakeSubscription>()
-  customers = new Map<string, { name: string; cpfCnpj: string; email: string | null; notificationDisabled: boolean }>()
+  customers = new Map<string, { name: string; cpfCnpj: string; email: string | null; notificationDisabled: boolean; externalReference: string | null }>()
   calls: string[] = []
   /** Liga para simular o provedor fora do ar. */
   down = false
@@ -70,7 +70,7 @@ export class FakeAsaas {
     if (method === 'POST' && url.pathname === '/v3/customers') {
       if (!body!.name || !body!.cpfCnpj) return { status: 400, json: { errors: [{ code: 'invalid_object', description: 'O campo cpfCnpj deve ser informado.' }] } }
       const id = `cus_${randomUUID().slice(0, 12)}`
-      this.customers.set(id, { name: body!.name, cpfCnpj: body!.cpfCnpj, email: body!.email ?? null, notificationDisabled: body!.notificationDisabled === true })
+      this.customers.set(id, { name: body!.name, cpfCnpj: body!.cpfCnpj, email: body!.email ?? null, notificationDisabled: body!.notificationDisabled === true, externalReference: body!.externalReference ?? null })
       return { status: 200, json: { object: 'customer', id } }
     }
     if (method === 'POST' && url.pathname === '/v3/payments') {
