@@ -7,13 +7,16 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Hills, SiteHeader } from '../components/Site.tsx'
 import type { Account } from '../lib/api.ts'
 import { checkoutStatus } from '../lib/billing.ts'
+import { isUuid } from '../lib/ids.ts'
 
 /** Espera cada vez mais: Pix cai em segundos, análise de cartão pode levar minutos. */
 const WAITS = [0, 2000, 3000, 4000, 5000, 8000, 10000, 15000, 20000, 30000, 30000]
 
 export function PaymentReturnScreen({ account }: { account: Account }) {
   const [params] = useSearchParams()
-  const id = params.get('subscription') ?? ''
+  // O endereço é de qualquer um: id fora do formato não vira pedido à API.
+  const raw = params.get('subscription')
+  const id = isUuid(raw) ? raw : ''
   const result = params.get('result')
   // Troca de cartão: a mesma conferência, com outras palavras.
   const card = params.get('purpose') === 'card'
@@ -92,7 +95,7 @@ export function PaymentReturnScreen({ account }: { account: Account }) {
       </Notice>
     )
   }
-  if (state === 'slow') {
+  if (state === 'slow' || !id) {
     return (
       <Notice
         art="art-reading"
