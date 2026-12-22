@@ -44,7 +44,13 @@ Bardofolk. `NODE_ENV` é uma delas e não tem padrão: no servidor é
 **`NODE_ENV=production`**, e é ela que liga as travas de produção. Em produção,
 o `env.ts` exige ainda CORS fechado, HTTPS, Google e as quatro chaves diferentes
 entre si, e, com o Asaas ligado, o Asaas de produção (`ASAAS_ENVIRONMENT=production`
-e chave `$aact_prod_`): o Sandbox se testa só na própria máquina.
+e chave `$aact_prod_`): o Sandbox se testa só na própria máquina. O banco não
+pode ser o do exemplo: `DATABASE_URL` em localhost, sem senha, com a senha
+igual ao usuário ou de fábrica (`pinha`, `postgres`…) ou sem `sslmode=require`
+não sobe. `APPLE_ROOT_FINGERPRINTS` fica vazia: em produção só vale a raiz da
+Apple, e as chaves de teste de `src/stores/fixtures/` não assinam nada.
+`NODE_ENV=test`, que abre as portas dos testes, só sobe com `PUBLIC_API_URL` e
+banco locais.
 
 O IP de cada pedido, que os tetos usam, vem do proxy da hospedagem: a API confia
 nos `TRUST_PROXY_HOPS` saltos mais próximos (padrão 1, o proxy da Hostinger), e
