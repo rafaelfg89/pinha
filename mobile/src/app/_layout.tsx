@@ -8,13 +8,15 @@ import { ShantellSans_500Medium } from '@expo-google-fonts/shantell-sans/500Medi
 import { ShantellSans_700Bold } from '@expo-google-fonts/shantell-sans/700Bold'
 import { useFonts } from 'expo-font'
 import * as Notifications from 'expo-notifications'
-import { router, Stack, useSegments } from 'expo-router'
+import { router, Stack, useSegments, type Href } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
+import { ClubNoticesBridge } from '@/components/ClubNoticesBridge'
 import { CloudNotices } from '@/components/CloudNotices'
 import { DialogProvider } from '@/components/Dialog'
 import { ToastProvider } from '@/components/Toast'
 import { initAccount, useAccount } from '@/data/account'
+import { clubRouteFor } from '@/data/clubNotices'
 import { initCloud } from '@/data/cloud'
 import { initCloudBackground } from '@/data/cloudBackground'
 import { purgeRemoved } from '@/data/library'
@@ -47,7 +49,7 @@ const SCREEN_NAMES: Record<string, ScreenName> = {
   '(tabs)': 'home',
   '(tabs)/library': 'library',
   '(tabs)/saved': 'saved_words',
-  '(tabs)/stats': 'stats',
+  stats: 'stats',
   '(tabs)/settings': 'settings',
   'reader/[id]': 'reader',
   'sign-in': 'login',
@@ -98,13 +100,18 @@ export default function RootLayout() {
     }
   }, [])
   // Toque no aviso de troca de fase (ou na notificação da sessão): abre o cronômetro.
+  // Aviso dos clubes (lembrete de encontro, sala aberta, resposta): abre o clube.
   const response = Notifications.useLastNotificationResponse()
   useEffect(() => {
-    const url = response?.notification.request.content.data?.url
+    const data = response?.notification.request.content.data
+    const url = data?.url
     if (typeof url === 'string' && url.startsWith('pinhabook://session/')) {
       const bookId = url.slice('pinhabook://session/'.length).split('?')[0]
       if (bookId) router.push({ pathname: '/session/[bookId]', params: { bookId } })
+      return
     }
+    const club = clubRouteFor(data)
+    if (club) router.push(club as Href)
   }, [response])
   if (!loaded) return null
 
@@ -114,6 +121,7 @@ export default function RootLayout() {
         <DialogProvider>
           <LiveActionBridge />
           <CloudNotices />
+          <ClubNoticesBridge />
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         <Stack
           screenOptions={{
@@ -149,6 +157,17 @@ export default function RootLayout() {
             <Stack.Screen name="session/[bookId]" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
             <Stack.Screen name="finished" />
             <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="stats" />
+            <Stack.Screen name="clubs/[id]/index" />
+            <Stack.Screen name="clubs/[id]/stage/[stageId]" />
+            <Stack.Screen name="clubs/[id]/meeting/[meetingId]" />
+            <Stack.Screen name="clubs/[id]/meeting/new" />
+            <Stack.Screen name="clubs/[id]/members" />
+            <Stack.Screen name="clubs/[id]/report/[postId]" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="clubs/new" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="clubs/profile" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="clubs/join" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="clubs/invite/[code]" options={{ presentation: 'modal' }} />
           </Stack.Protected>
           {/* Conta sem aceite: só os termos (e os documentos) existem na pilha. */}
           <Stack.Protected guard={needsTerms}>

@@ -44,7 +44,7 @@ export default function StatsScreen() {
   const nothingYet = s.weekSeconds === 0 && s.lastWeekSeconds === 0 && !s.reading.length && s.vocab.new + s.vocab.learning + s.vocab.known === 0
   if (nothingYet) {
     return (
-      <Screen title={t('stats.title')}>
+      <Screen title={t('stats.title')} onBack={() => router.back()}>
         <StateView pose="sleeping" title={t('stats.empty.title')} text={t('stats.empty.text')} size={230} />
       </Screen>
     )
@@ -155,7 +155,7 @@ export default function StatsScreen() {
   )
 
   return (
-    <Screen title={t('stats.title')} subtitle={range}>
+    <Screen title={t('stats.title')} subtitle={range} onBack={() => router.back()}>
       {kpis}
       {twoPane ? (
         <View style={styles.columns}>

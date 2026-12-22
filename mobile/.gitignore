@@ -37,7 +37,7 @@ yarn-error.*
 .env.*
 !.env.example
 
-# Credenciais: o app não usa Firebase; se um dia usar, o arquivo vem do painel, não do Git.
+# Credenciais: o google-services.json (Firebase) vem do painel, não do Git; veja app.config.js.
 google-services.json
 GoogleService-Info.plist
 *credentials*.json

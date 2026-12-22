@@ -1,6 +1,6 @@
 import { BlurView } from 'expo-blur'
 import type { BottomTabBarProps } from 'expo-router/js-tabs'
-import { Bookmark, ChartColumn, House, LibraryBig, Settings, type LucideIcon } from 'lucide-react-native'
+import { Bookmark, House, LibraryBig, Settings, Users, type LucideIcon } from 'lucide-react-native'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useWindowLayout } from '@/theme/layout'
@@ -11,8 +11,8 @@ import { useTheme } from '@/theme/useTheme'
 export const TAB_ICONS: Record<string, LucideIcon> = {
   index: House,
   library: LibraryBig,
+  clubs: Users,
   saved: Bookmark,
-  stats: ChartColumn,
   settings: Settings,
 }
 
