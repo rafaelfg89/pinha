@@ -50,3 +50,9 @@ uma conta, exportar e excluir deixam rastro em `admin_audit`, visível em B06.
 Site estático (`npm run build` → `dist/`). `.hostinger/site.example.json` vira
 `site.json` com o domínio real — decisão do dono do produto. O domínio entra em
 `CORS_ORIGINS` da API.
+
+O build gera `dist/.htaccess` (`vite.config.ts`) com a volta ao `index.html` e
+os cabeçalhos de segurança, e a mesma CSP numa `<meta>`. A CSP vem do
+`VITE_API_URL` do build e libera só os próprios arquivos, a API e o botão do
+Google (`accounts.google.com/gsi/`): a segunda barreira para o token no
+`sessionStorage`.

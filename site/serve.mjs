@@ -1,5 +1,5 @@
 // Mostra site/dist (e a área da conta, se já foi gerada) só nesta máquina: node site/serve.mjs
-import { createReadStream, existsSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -21,9 +21,18 @@ function resolve(url) {
   return root === ACCOUNT && !extname(rest) && existsSync(join(ACCOUNT, 'index.html')) ? join(ACCOUNT, 'index.html') : null
 }
 
+/** Os mesmos cabeçalhos que a Hostinger manda: lidos do `.htaccess` gerado, para a CSP ser conferida aqui antes de publicar. */
+function headersOf(root) {
+  const file = join(root, '.htaccess')
+  if (!existsSync(file)) return {}
+  const lines = readFileSync(file, 'utf8').matchAll(/^\s*Header always set ([\w-]+) "([^"]*)"/gm)
+  return Object.fromEntries([...lines].map(([, name, value]) => [name, value]))
+}
+
 createServer((req, res) => {
   const file = resolve(req.url)
-  if (!file) return res.writeHead(404, { 'content-type': 'text/plain' }).end('404')
-  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' })
+  const security = headersOf(file?.startsWith(ACCOUNT) ? ACCOUNT : SITE)
+  if (!file) return res.writeHead(404, { 'content-type': 'text/plain', ...security }).end('404')
+  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store', ...security })
   createReadStream(file).pipe(res)
 }).listen(PORT, '127.0.0.1', () => console.log(`http://127.0.0.1:${PORT}`))

@@ -34,6 +34,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
 
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow()
@@ -66,6 +67,8 @@ export const account = pgTable(
     storeAccountToken: uuid().notNull().defaultRandom(),
     /** Access token emitido antes disto não vale: "sair de todos os aparelhos". */
     sessionsValidAfter: timestamp({ withTimezone: true }),
+    /** Pediu para não receber mais ofertas por e-mail. Os avisos de serviço continuam. */
+    offersOptedOutAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
@@ -178,6 +181,22 @@ export const appleRevocation = pgTable('apple_revocation', {
   nextAttemptAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
 })
+
+/**
+ * O `nonce` da entrada com Google no site. A API sorteia, a página entrega ao
+ * Google, e o `id_token` volta com ele dentro. Vale uma vez e por 10 minutos:
+ * um `id_token` vazado não abre sessão de novo. Só o hash fica aqui; o valor
+ * vai também num cookie `HttpOnly`, que prende a entrada ao navegador que pediu.
+ */
+export const webSignInNonce = pgTable(
+  'web_sign_in_nonce',
+  {
+    nonceHash: text().primaryKey(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('web_sign_in_nonce_expires').on(t.expiresAt)],
+)
 
 // ===================================================================== lojas
 
@@ -299,11 +318,19 @@ export const webSubscription = pgTable(
     cancelledAt: timestamp({ withTimezone: true }),
     providerCancelledAt: timestamp({ withTimezone: true }),
     refundedAt: timestamp({ withTimezone: true }),
+    /**
+     * Troca de cartão: a contratação que esta substitui. O cartão é digitado numa
+     * página nova do Asaas, e a recorrência nova só cobra quando o período pago acabar.
+     */
+    replacesId: uuid().references((): AnyPgColumn => webSubscription.id, { onDelete: 'set null' }),
+    /** Na antiga: quem a substituiu. Só uma vence; outra que chegue depois é desfeita. */
+    replacedById: uuid().references((): AnyPgColumn => webSubscription.id, { onDelete: 'set null' }),
     lastSyncedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index('web_subscription_replaces').on(t.replacesId),
     uniqueIndex('web_subscription_checkout').on(t.checkoutRef),
     uniqueIndex('web_subscription_provider').on(t.providerRef),
     uniqueIndex('web_subscription_payment').on(t.paymentRef),
@@ -345,6 +372,20 @@ export const billingNotice = pgTable(
     sentAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.subscriptionId, t.kind] })],
+)
+
+/** E-mails da conta já enviados (boas-vindas, livros saindo da nuvem): o laço roda toda hora e não pode repetir. */
+export const accountNotice = pgTable(
+  'account_notice',
+  {
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    /** `welcome`, `cloud_leaving:2028-03-21`… */
+    kind: text().notNull(),
+    sentAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.kind] })],
 )
 
 // ============================================================ sincronização

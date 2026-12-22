@@ -53,7 +53,7 @@ export const TEXT = {
       description: 'Leia de graça para sempre, com a mesma página em todos os aparelhos. Ou assine a Pinha Cloud para guardar os seus livros na nuvem.',
       hand: 'os dois começam na mesma página.',
       free: { name: 'Conta gratuita', hand: 'para ler do seu jeito.', price: 'R$ 0', note: 'Para sempre.', items: ['Leia quantos livros quiser', 'Dicionário com pronúncia e tradução', 'A mesma página, notas e palavras em todo aparelho'], clubItem: 'Participe de clubes de leitura', button: 'Baixar grátis' },
-      cloud: { name: 'Pinha Cloud', hand: 'para ler em todo lugar.', per: 'por ano', note: '{month} por mês. Ou {monthly} no plano mensal.', items: ['Tudo da conta gratuita', 'Seus livros guardados na nuvem, até 10 GB', 'Baixe seus livros em qualquer aparelho'], clubItem: 'Crie clubes de leitura', button: 'Assinar', soon: 'Abre em breve' },
+      cloud: { name: 'Pinha Cloud', hand: 'para ler em todo lugar.', per: 'por ano', note: '{month} por mês. Ou {monthly} no plano mensal.', items: ['Tudo da conta gratuita', 'Seus livros guardados na nuvem, até 2 GB', 'Baixe seus livros em qualquer aparelho'], clubItem: 'Crie clubes de leitura', button: 'Assinar', soon: 'Abre em breve' },
       perks: [['Cartão ou Pix', 'Pix no plano anual.'], ['7 dias para pensar', 'Não gostou? Devolvemos tudo.'], ['Cancele quando quiser', 'Aqui mesmo, em dois passos.']],
       faqTitle: 'Sobre pagamento',
       faq: [
@@ -150,7 +150,7 @@ export const TEXT = {
       description: 'Read for free forever, with the same page on every device. Or subscribe to Pinha Cloud to keep your books in the cloud.',
       hand: 'both start on the same page.',
       free: { name: 'Free account', hand: 'to read your way.', price: 'R$ 0', note: 'Forever.', items: ['Read as many books as you like', 'Dictionary with pronunciation and translation', 'The same page, notes and words on every device'], clubItem: 'Join book clubs', button: 'Download free' },
-      cloud: { name: 'Pinha Cloud', hand: 'to read everywhere.', per: 'per year', note: '{month} a month. Or {monthly} on the monthly plan. In Brazil for now.', items: ['Everything in the free account', 'Your books kept in the cloud, up to 10 GB', 'Download your books on any device'], clubItem: 'Create book clubs', button: 'Subscribe', soon: 'Coming soon' },
+      cloud: { name: 'Pinha Cloud', hand: 'to read everywhere.', per: 'per year', note: '{month} a month. Or {monthly} on the monthly plan. In Brazil for now.', items: ['Everything in the free account', 'Your books kept in the cloud, up to 2 GB', 'Download your books on any device'], clubItem: 'Create book clubs', button: 'Subscribe', soon: 'Coming soon' },
       perks: [['Card or Pix', 'Pix on the yearly plan.'], ['7 days to think', 'Not for you? Full refund.'], ['Cancel anytime', 'Right here, in two steps.']],
       faqTitle: 'About payment',
       faq: [
@@ -247,7 +247,7 @@ export const TEXT = {
       description: 'Lee gratis para siempre, con la misma página en todos los dispositivos. O suscríbete a Pinha Cloud para guardar tus libros en la nube.',
       hand: 'los dos empiezan en la misma página.',
       free: { name: 'Cuenta gratuita', hand: 'para leer a tu manera.', price: 'R$ 0', note: 'Para siempre.', items: ['Lee todos los libros que quieras', 'Diccionario con pronunciación y traducción', 'La misma página, notas y palabras en cada dispositivo'], clubItem: 'Participa en clubes de lectura', button: 'Descargar gratis' },
-      cloud: { name: 'Pinha Cloud', hand: 'para leer en todas partes.', per: 'al año', note: '{month} al mes. O {monthly} en el plan mensual. Por ahora, en Brasil.', items: ['Todo lo de la cuenta gratuita', 'Tus libros guardados en la nube, hasta 10 GB', 'Descarga tus libros en cualquier dispositivo'], clubItem: 'Crea clubes de lectura', button: 'Suscribirme', soon: 'Abre pronto' },
+      cloud: { name: 'Pinha Cloud', hand: 'para leer en todas partes.', per: 'al año', note: '{month} al mes. O {monthly} en el plan mensual. Por ahora, en Brasil.', items: ['Todo lo de la cuenta gratuita', 'Tus libros guardados en la nube, hasta 2 GB', 'Descarga tus libros en cualquier dispositivo'], clubItem: 'Crea clubes de lectura', button: 'Suscribirme', soon: 'Abre pronto' },
       perks: [['Tarjeta o Pix', 'Pix en el plan anual.'], ['7 días para pensarlo', '¿No te gustó? Devolvemos todo.'], ['Cancela cuando quieras', 'Aquí mismo, en dos pasos.']],
       faqTitle: 'Sobre el pago',
       faq: [

@@ -48,6 +48,8 @@ Usamos isso só para mostrar a sua leitura a você. Não entra nas estatísticas
 
 **Assinatura.** Se você assina a Pinha Cloud no site, o pagamento é feito pelo Asaas, que recebe nome, CPF e e-mail. No cartão, você digita os dados na página do Asaas, e eles não passam por nós. No Pix, você digita nome e CPF no nosso site: eles passam pelo nosso servidor direto para o Asaas e não ficam guardados. Nós recebemos só a confirmação, o plano, as datas e os últimos números do cartão.
 
+**E-mails.** Usamos o seu e-mail para uma mensagem de boas-vindas quando a conta fica pronta e para avisos sobre a conta e a assinatura: recibo, renovação, pagamento, cancelamento e livros prestes a sair da nuvem. Quando um e-mail traz uma oferta da Pinha Cloud, ele traz também um link para descadastrar. Depois dele, não mandamos mais ofertas, mas os avisos sobre a conta e a assinatura continuam. Os e-mails são enviados pelo Resend, que recebe o endereço e a mensagem.
+
 Nesses dados nunca vão o texto dos livros, trechos, notas ou as palavras que você consulta ou salva.
 
 ## Para que usamos
@@ -155,6 +157,8 @@ We use this only to show your reading to you. It is not part of the statistics o
 
 **Subscription.** If you subscribe to Pinha Cloud on the website, payment is handled by Asaas, which receives your name, CPF (Brazilian tax ID) and email. With a card, you enter the details on the Asaas page, and they never pass through us. With Pix, you enter your name and CPF on our website: they go through our server straight to Asaas and are not stored. We only receive the confirmation, the plan, the dates and the last digits of the card.
 
+**Emails.** We use your email for a welcome message when your account is ready and for notices about your account and subscription: receipt, renewal, payment, cancellation and books about to leave the cloud. When an email includes a Pinha Cloud offer, it also includes an unsubscribe link. After you use it, we stop sending offers, but notices about your account and subscription keep coming. Emails are sent through Resend, which receives the address and the message.
+
 This data never includes book text, passages, notes or the words you look up or save.
 
 ## What we use it for
@@ -261,6 +265,8 @@ Usamos esto solo para mostrarte tu lectura. No entra en las estadísticas ni en 
 **Uso de la app.** Pantallas abiertas, funciones usadas (como abrir un libro, consultar o guardar una palabra, sin decir cuál) y el tema elegido, con un identificador aleatorio de la instalación, la plataforma y la versión de la app.
 
 **Suscripción.** Si te suscribes a Pinha Cloud en el sitio, el pago lo hace Asaas, que recibe tu nombre, CPF (número fiscal de Brasil) y correo. Con tarjeta, escribes los datos en la página de Asaas, y no pasan por nosotros. Con Pix, escribes nombre y CPF en nuestro sitio: pasan por nuestro servidor directo a Asaas y no se guardan. Nosotros recibimos solo la confirmación, el plan, las fechas y los últimos números de la tarjeta.
+
+**Correos.** Usamos tu correo para un mensaje de bienvenida cuando tu cuenta está lista y para avisos sobre la cuenta y la suscripción: recibo, renovación, pago, cancelación y libros a punto de salir de la nube. Cuando un correo trae una oferta de Pinha Cloud, trae también un enlace para darte de baja. Después de usarlo, no enviamos más ofertas, pero los avisos sobre la cuenta y la suscripción siguen llegando. Los correos se envían a través de Resend, que recibe la dirección y el mensaje.
 
 Estos datos nunca incluyen el texto de los libros, fragmentos, notas ni las palabras que consultas o guardas.
 

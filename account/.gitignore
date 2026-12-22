@@ -4,3 +4,9 @@ dist
 *.log
 .DS_Store
 .env
+.env.*
+!.env.example
+# Só valores públicos (vão no JavaScript do site): fica no Git.
+!.env.production
+*credentials*.json
+*service-account*.json

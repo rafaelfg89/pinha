@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { after, describe, it } from 'node:test'
 import { and, eq, sql } from 'drizzle-orm'
 import { closeConnection, db } from '../db/client.ts'
-import { analyticsRejection, dailyMetrics, events, identities } from '../db/schema.ts'
+import { analyticsConsent, analyticsRejection, dailyMetrics, events, identities } from '../db/schema.ts'
 import { cleanupAccounts, makeAccount } from '../test/helpers.ts'
 import { emitServerEvent, forgetInstallation, ingest, recordConsent, type Batch } from './ingest.ts'
 
@@ -103,6 +103,21 @@ describe('ingestão de eventos', () => {
     assert.equal(await emitServerEvent(db, input), true)
     await recordConsent(db, accountId, false)
     assert.equal(await emitServerEvent(db, input), false)
+  })
+
+  it('repetir a mesma escolha de consentimento não grava outra linha', async () => {
+    const accountId = await makeAccount()
+    await Promise.all(Array.from({ length: 5 }, () => recordConsent(db, accountId, true)))
+    await recordConsent(db, accountId, true)
+    await recordConsent(db, accountId, false)
+    await recordConsent(db, accountId, false)
+    await recordConsent(db, accountId, true)
+    const rows = await db
+      .select({ granted: analyticsConsent.granted })
+      .from(analyticsConsent)
+      .where(eq(analyticsConsent.accountId, accountId))
+      .orderBy(analyticsConsent.id)
+    assert.deepEqual(rows.map((r) => r.granted), [true, false, true], 'só as mudanças ficam no histórico')
   })
 
   it('"apagar meus dados de uso" leva os eventos da instalação', async () => {

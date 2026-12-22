@@ -11,11 +11,14 @@ import { after, before, describe, it } from 'node:test'
 import { eq, sql } from 'drizzle-orm'
 import { closeConnection, db } from '../db/client.ts'
 import { blob, cloudFile, uploadSession } from '../db/schema.ts'
+import { env } from '../env.ts'
 import { DomainError } from '../lib/http.ts'
+import { storageFreeBytes } from '../storage/blobStore.ts'
 import { signDownloadUrl } from '../storage/signedUrl.ts'
 import { cleanupAccounts, grantCloud, makeAccount, md5, pdf, sha256 } from '../test/helpers.ts'
 import {
   appendPart,
+  cancelUpload,
   collectBlobs,
   completeUpload,
   downloadUrl,
@@ -133,6 +136,38 @@ describe('livros na nuvem', () => {
     await assert.rejects(startUpload(db, alice, { md5: 'e'.repeat(32), sizeBytes: 199_000, format: 'pdf' }), code('CLOUD_QUOTA_EXCEEDED'))
   })
 
+  it('disco do servidor quase cheio: o envio novo é recusado com 507, antes de gravar', async () => {
+    const floor = env.STORAGE_MIN_FREE_BYTES
+    const first = { md5: 'f'.repeat(32), sizeBytes: 20_000, format: 'pdf' as const }
+    const isFull = (e: unknown) => {
+      assert.ok(e instanceof DomainError, String(e))
+      assert.deepEqual([e.status, e.code], [507, 'CLOUD_STORAGE_FULL'])
+      assert.ok(e.userMessage)
+      return true
+    }
+
+    // O leitor de verdade funciona no disco de quem roda.
+    assert.ok((await storageFreeBytes()) > 0)
+
+    // Sobraria um byte a menos que o piso.
+    await assert.rejects(startUpload(db, bob, first, { freeBytes: async () => floor + first.sizeBytes - 1 }), isFull)
+    const opened = await db.select().from(uploadSession).where(sql`${uploadSession.accountId} = ${bob} and ${uploadSession.md5} = ${first.md5}`)
+    assert.equal(opened.length, 0, 'nenhum envio aberto')
+
+    // Com folga, abre; e o que esse envio ainda vai gravar conta como ocupado
+    // para o próximo, mesmo que o disco ainda não tenha mudado.
+    const roomy = async () => 10 * 1024 ** 4
+    const started = await startUpload(db, bob, first, { freeBytes: roomy })
+    assert.equal(started.status, 'upload')
+    try {
+      const second = { md5: '0'.repeat(32), sizeBytes: 20_000, format: 'pdf' as const }
+      const diskBeforeBoth = floor + first.sizeBytes + second.sizeBytes - 1
+      await assert.rejects(startUpload(db, bob, second, { freeBytes: async () => diskBeforeBoth }), isFull)
+    } finally {
+      if (started.status === 'upload') await cancelUpload(db, bob, started.upload.id)
+    }
+  })
+
   it('a URL assinada abre o livro da conta, e só dela', async () => {
     const book = pdf('download')
     const file = await upload(bob, book)
@@ -144,8 +179,13 @@ describe('livros na nuvem', () => {
     // Um link forjado com o id do arquivo do Bob em nome da Alice não abre nada.
     const forged = new URL((await signDownloadUrl(alice, file.id)).url).searchParams.get('t')!
     await assert.rejects(resolveDownload(db, forged), code('CLOUD_FILE_NOT_FOUND'))
-    // E um link adulterado não passa da assinatura.
-    await assert.rejects(resolveDownload(db, token.slice(0, -2) + 'xx'), code('DOWNLOAD_LINK_INVALID'))
+    // E um link adulterado não passa da assinatura. Troca um caractere do meio
+    // dela: o último carrega bits que o base64url descarta, e trocá-lo às
+    // vezes não mudava nada (o teste falhava de vez em quando).
+    const [head, body, signature] = token.split('.') as [string, string, string]
+    const i = Math.floor(signature.length / 2)
+    const tampered = `${head}.${body}.${signature.slice(0, i)}${signature[i] === 'A' ? 'B' : 'A'}${signature.slice(i + 1)}`
+    await assert.rejects(resolveDownload(db, tampered), code('DOWNLOAD_LINK_INVALID'))
   })
 
   it('a coleta apaga o conteúdo que ninguém usa mais, e só ele', async () => {

@@ -61,7 +61,7 @@ _Conta com cartão, nota fiscal de R$ 0,49, 6% de imposto e R$ 6 de armazenament
 |---|---|---|
 | Ler, dicionário, metas, livros de papel | Sim | Sim |
 | Participar de clubes | Sim | Sim |
-| Guardar livros na nuvem e sincronizar aparelhos | | Sim |
+| Guardar livros na nuvem e sincronizar aparelhos | | Sim, até 2 GB |
 | Criar clubes | | Sim |
 | Preço | R$ 0 | **R$ 59,90 por ano** ou R$ 7,90 por mês |
 
@@ -135,13 +135,23 @@ Telas W09 a W11 e C07 a C09 no Figma.
 
 Sem telefone, sem pergunta obrigatória e sem oferta no meio. A regra brasileira já pede o cancelamento pelo mesmo canal da contratação.
 
+### 7.1 Trocar o cartão
+
+Em Assinatura, na linha "Pagamento", para quem renova no cartão (em dia ou com a renovação recusada). **O número do cartão continua sem passar pelo servidor.**
+
+- **Por que uma contratação nova.** O Asaas troca o cartão de uma recorrência só recebendo o número, ou um token feito com ele, pela nossa API ([referência](https://docs.asaas.com/reference/atualizar-cartao-de-credito-assinatura)), e a tokenização deles é só pelo servidor ([PCI](https://docs.asaas.com/docs/pci-dss-1)). Isso nos colocaria na certificação SAQ D. Então a troca abre outra página de pagamento recorrente do Asaas, do mesmo plano, que **só cobra quando o período pago acabar**. Se a renovação já falhou, cobra hoje, e o período emenda no anterior sem perder dias.
+- **Uma recorrência por vez.** A antiga continua valendo até o Asaas confirmar a nova. Na confirmação, a antiga para de renovar e a cobrança atrasada dela sai do ar. Clicar de novo devolve a mesma página enquanto ela vale (uma hora). Se, mesmo assim, duas trocas forem confirmadas, a segunda é desfeita e o que ela cobrou volta.
+- **Nada cobrado duas vezes.** Se a pessoa pagar a fatura atrasada do cartão antigo depois de o novo ter pago o mesmo período, esse valor volta sozinho.
+- **O resto não muda:** a troca de plano marcada segue, os 7 dias para desistir contam do primeiro pagamento, e o recibo de cada cobrança aparece em Pagamentos.
+
 ## 8. A vida da assinatura
 
 | Situação | O que acontece |
 |---|---|
 | **Assinou no cartão** | Libera em segundos, com e-mail de boas-vindas |
 | **Assinou no Pix** | Libera quando o pagamento é confirmado |
-| **Cartão recusado na renovação** | 7 dias com tudo funcionando, novas tentativas e aviso com link para trocar o cartão |
+| **Cartão recusado na renovação** | 7 dias com tudo funcionando, novas tentativas e aviso. Na conta, **Trocar o cartão**: o novo paga a renovação na hora, e o período emenda no anterior |
+| **Trocou o cartão** | Nada é cobrado na hora. A próxima cobrança vai para o cartão novo, e o antigo deixa de ser cobrado quando o novo é confirmado. E-mail "Cartão trocado" |
 | **Cancelou** | Para de cobrar na hora. Usa até o fim do período pago |
 | **Desistiu em até 7 dias** | Devolução integral, pedida na própria tela |
 | **Venceu** | Nuvem só para baixar por 90 dias, como já está definido. Clubes: 30 dias de aviso, depois só leitura |
@@ -169,18 +179,18 @@ O maior risco é a pessoa **assinar com uma conta do Google e usar o app com out
 
 | E-mail | Tipo | Situação |
 |---|---|---|
-| Boas-vindas à conta, com o que é gratuito e o que a assinatura traz | Oferta: precisa de descadastro | A fazer |
+| Boas-vindas à conta, com o que é gratuito e o que a assinatura traz | Oferta, com descadastro | Pronto. Sai no primeiro aceite dos termos (a conta pronta no app). A parte da Pinha Cloud só vai se houver plano anual à venda e a pessoa não tiver saído das ofertas |
 | Assinatura ativa, com recibo | Serviço | Pronto. A nota fiscal fica para quando o contador responder |
 | Renovação em 30 e em 7 dias | Serviço | Pronto |
 | Pagamento recusado | Serviço | Pronto |
 | Cancelamento e devolução confirmados | Serviço | Pronto |
-| Nuvem perto de ser apagada | Serviço | A fazer |
+| Livros perto de sair da nuvem | Serviço | Pronto. Sai uma vez, nos últimos 7 dias dos 90 de leitura. Não tem botão de baixar: os livros se baixam pelo app, e o botão leva de volta à assinatura |
 
 Nenhum e-mail real tinha saído até 22/12. O primeiro confirma a chave: ela passa a mostrar a data em "Last used", na lista de chaves do Resend.
 
 **Visual (22/12/2026):** o desenho está no Figma, na [seção E-mails](https://www.figma.com/design/cOzOxkseCgwcLbmbeE0fJm?node-id=136-3927) da página "Site e assinatura", com os componentes `v2/E-mail/*`. Cada e-mail é um cartão sobre papel colorido: sálvia quando está tudo certo, manteiga para lembrete e rosa para atenção. Tem selo de situação, resumo em linhas e colinas no rodapé. O HTML é feito de tabelas com estilo em linha. Fraunces e Shantell Sans vêm do site, e onde não carregam (no Gmail) ficam Georgia e Arial. **O logo e as colinas são imagens em `site/assets/email/`, publicadas junto com o site.** Se o site sair do ar ou mudar de endereço, os e-mails ficam sem elas.
 
-Ao desligar as ofertas, os e-mails de serviço continuam. A política de privacidade precisa dizer isso.
+**Descadastro (22/12/2026):** todo e-mail com oferta leva o link no rodapé e o cabeçalho `List-Unsubscribe` de um clique, que o Gmail mostra como botão. O link leva o id da conta com uma assinatura, sem e-mail. Abrir o link só mostra a página com o botão, porque antivírus e prévias abrem links sozinhos; quem descadastra é o botão. Ao sair das ofertas, os e-mails de serviço continuam, e a política de privacidade diz isso.
 
 ## 11. Como construir
 
@@ -190,7 +200,7 @@ Ao desligar as ofertas, os e-mails de serviço continuam. A política de privaci
 |---|---|
 | **Landing e páginas públicas** | O gerador atual em `site/`: páginas prontas, rápidas e boas para busca |
 | **Área da conta e painel do criador** | App web novo, com React e Vite, como o backoffice |
-| **Login no site** | O mesmo do app. Precisa autorizar o endereço no Google Cloud |
+| **Login no site** | O mesmo do app. Precisa autorizar o endereço no Google Cloud. Cada entrada leva um `nonce` sorteado pela API, que vale uma vez só |
 | **Sessão no site** | Cookie que o código da página não consegue ler. Site e API dividem o domínio, então funciona |
 | **Pagamento** | Página hospedada pelo provedor. **O número do cartão nunca passa pelo servidor** |
 | **Provedor** | Um só para assinatura e clubes. **Asaas, decidido em 21/12**: cobra cartão recorrente, emite nota automática e aceita cancelar pela API |
@@ -198,7 +208,7 @@ Ao desligar as ofertas, os e-mails de serviço continuam. A política de privaci
 **No servidor:**
 - `store` ganhou o valor `web`; o pagamento confirmado entra pela mesma função `applyPurchase`.
 - Tabelas novas: `web_subscription`, `web_payment`, `billing_notice`.
-- Rotas novas em `/v1/billing`: planos, criar pagamento, trocar cartão, cancelar, devolver, recibos e avisos do provedor.
+- Rotas novas em `/v1/billing`: planos, criar pagamento, trocar cartão (`card-change`), cancelar, devolver, recibos e avisos do provedor.
 - **O retorno da página de pagamento não libera nada.** Quem libera é a resposta do Asaas, perguntada pelo servidor na volta, a cada aviso e uma vez por dia.
 - O CPF pedido no pagamento fica no provedor. Aqui, só o código do cliente.
 - `account.ts`: excluir a conta passa a cancelar a cobrança.
@@ -257,7 +267,7 @@ As etapas 3 e 4 podem andar enquanto você resolve o provedor e o contador.
 
 **Atenção:** com os preços gravados, a API já responde que a venda está aberta. Quem entra em `/conta/` vê a opção de assinar e consegue pagar, mesmo antes dos itens 3 e 5. O site só não divulga. Para fechar de novo, desligue os planos no banco.
 
-**Ficou para depois do Sandbox:** trocar o cartão pela área da conta. Hoje, se a renovação falha, a pessoa paga por outra página do Asaas ("Resolver agora").
+**Trocar o cartão pela área da conta: feito em 22/12/2026, falta testar no Sandbox.** Ver a seção 7.1. A renovação recusada mostra "Trocar o cartão" e, como segunda opção, "Tentar no mesmo cartão" (a fatura do Asaas).
 
 ## 13. Decisões para você
 

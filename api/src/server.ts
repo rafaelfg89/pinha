@@ -14,6 +14,7 @@ import { fileRoutes } from './routes/files.ts'
 import { meRoutes } from './routes/me.ts'
 import { storeRoutes } from './routes/store.ts'
 import { syncRoutes } from './routes/sync.ts'
+import { mailRoutes } from './routes/mail.ts'
 import { webAuthRoutes } from './auth/web.ts'
 import { ensureStorage } from './storage/blobStore.ts'
 
@@ -126,6 +127,7 @@ export async function createServer() {
   await app.register(syncRoutes)
   await app.register(storeRoutes)
   await app.register(billingRoutes)
+  await app.register(mailRoutes)
   await app.register(adminRoutes)
 
   // Ingestão aceita sem sessão: teto próprio por IP.

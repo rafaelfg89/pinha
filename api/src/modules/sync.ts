@@ -45,9 +45,22 @@ import { DomainError, errors } from '../lib/http.ts'
 const MAX_FUTURE_SKEW_MS = 5 * 60_000
 /** Lápides ficam seis meses. Quem ficou mais que isso sem sincronizar recomeça. */
 export const TOMBSTONE_TTL_DAYS = 180
-const MAX_RECORD_BYTES = 16 * 1024
+/** Teto de um registro, medido **depois** da fusão: é o que fica guardado. */
+export const MAX_RECORD_BYTES = 16 * 1024
 /** Teto de registros por conta: sobra para décadas de leitura e impede usar a conta como depósito. */
 export const MAX_ITEMS = 50_000
+/**
+ * Teto em bytes dos dados de leitura de uma conta. Só o teto de registros
+ * deixava 50.000 × 16 KB, uns 800 MB por conta gratuita. Uma leitora intensa
+ * passa de 3 MB em décadas; 20 MB sobra e fecha a porta do depósito.
+ */
+export const MAX_ACCOUNT_DATA_BYTES = 20 * 1024 * 1024
+/**
+ * Aparelhos com contagem própria numa palavra. O `deviceId` vem do app, e sem
+ * teto cada envio com um id novo crescia o registro. Ficam os que mais
+ * consultaram; quem sai volta a contar no próximo envio dele.
+ */
+export const MAX_WORD_DEVICES = 20
 export const MAX_PUSH = 500
 export const MAX_PULL = 1000
 
@@ -189,6 +202,12 @@ export type PushResult = {
   rejected: Array<{ collection: string; id: string; code: string }>
 }
 
+/** Os tetos da conta. Os testes passam tetos menores para não gerar megabytes. */
+export type SyncLimits = { maxItems: number; maxAccountBytes: number }
+export const SYNC_LIMITS: SyncLimits = { maxItems: MAX_ITEMS, maxAccountBytes: MAX_ACCOUNT_DATA_BYTES }
+
+const recordBytes = (data: unknown) => Buffer.byteLength(JSON.stringify(data ?? {}))
+
 // ===================================================================== push
 
 /** As contagens por aparelho da palavra: idempotente, reenviar não soma duas vezes. */
@@ -197,7 +216,15 @@ function mergeWord(existing: Data | null, incoming: Data, deviceId: string, inco
   counts[deviceId] = Math.max(counts[deviceId] ?? 0, Number(incoming.lookupCount ?? 0))
   const { lookupCount: _ignored, ...fields } = incoming
   const base = incomingWins || !existing ? fields : existing
-  return { ...base, lookupCounts: counts }
+  return { ...base, lookupCounts: capDevices(counts) }
+}
+
+/** Fica com os `MAX_WORD_DEVICES` que mais consultaram; o empate sai pelo id, sempre igual. */
+function capDevices(counts: Record<string, number>): Record<string, number> {
+  const entries = Object.entries(counts)
+  if (entries.length <= MAX_WORD_DEVICES) return counts
+  entries.sort(([a, x], [b, y]) => y - x || (a < b ? -1 : a > b ? 1 : 0))
+  return Object.fromEntries(entries.slice(0, MAX_WORD_DEVICES))
 }
 
 type Item = typeof syncItem.$inferSelect
@@ -213,6 +240,8 @@ const PARENTS: readonly Collection[] = ['book', 'word']
 class Batch {
   private byId = new Map<string, Item>()
   private byKey = new Map<string, Item>()
+  /** A chave que cada registro tinha no banco, para soltar as que mudaram antes de gravar. */
+  private storedKey = new Map<Item, string | null>()
   readonly touched = new Set<Item>()
 
   static id = (collection: string, id: string) => `${collection}|${id}`
@@ -231,7 +260,11 @@ class Batch {
     }
     if (filters.length === 0) return
     const rows = await tx.select().from(syncItem).where(and(eq(syncItem.accountId, accountId), or(...filters)))
-    for (const row of rows) if (!this.byId.has(Batch.id(row.collection, row.id))) this.index(row)
+    for (const row of rows) {
+      if (this.byId.has(Batch.id(row.collection, row.id))) continue
+      this.storedKey.set(row, row.naturalKey)
+      this.index(row)
+    }
   }
 
   find(collection: Collection, id: string): Item | undefined {
@@ -242,9 +275,26 @@ class Batch {
     return this.byKey.get(Batch.id(collection, key))
   }
 
-  save(item: Item) {
+  /** Grava em memória. `previousKey` é a chave antes desta mudança: ela fica livre. */
+  save(item: Item, previousKey: string | null) {
+    if (previousKey && previousKey !== item.naturalKey) {
+      const slot = Batch.id(item.collection, previousKey)
+      if (this.byKey.get(slot) === item) this.byKey.delete(slot)
+    }
     this.index(item)
     this.touched.add(item)
+  }
+
+  /**
+   * Os registros já gravados cuja chave muda neste lote. O índice único confere
+   * linha a linha durante o upsert: se A vai para a chave que B está soltando,
+   * a ordem das linhas derrubaria o lote. Soltando antes, a ordem não importa.
+   */
+  movedKeys(): Item[] {
+    return [...this.touched].filter((item) => {
+      const stored = this.storedKey.get(item)
+      return stored != null && stored !== item.naturalKey
+    })
   }
 
   private index(item: Item) {
@@ -258,6 +308,7 @@ export async function push(
   accountId: string,
   deviceId: string,
   changes: IncomingChange[],
+  limits: SyncLimits = SYNC_LIMITS,
 ): Promise<PushResult> {
   if (changes.length > MAX_PUSH) {
     throw errors.invalid('SYNC_BATCH_TOO_LARGE', `No máximo ${MAX_PUSH} mudanças por envio`)
@@ -277,6 +328,8 @@ export async function push(
     const remap: Record<'book' | 'word', Map<string, string>> = { book: new Map(), word: new Map() }
     const droppedFiles: string[] = []
     let room: number | null = null
+    /** Bytes guardados pela conta, lidos uma vez e só quando algo cresce. */
+    let usedBytes: number | null = null
 
     for (const parents of [true, false]) {
       const parsed: Array<{ change: IncomingChange; deleting: boolean; data: Data; key: string | null }> = []
@@ -294,7 +347,7 @@ export async function push(
           // O mesmo lote pode trazer o pai e o filho, e o pai acabou de trocar de id.
           if (typeof data.bookId === 'string') data.bookId = remap.book.get(data.bookId) ?? data.bookId
           if (typeof data.wordId === 'string') data.wordId = remap.word.get(data.wordId) ?? data.wordId
-          if (Buffer.byteLength(JSON.stringify(data)) > MAX_RECORD_BYTES) {
+          if (recordBytes(data) > MAX_RECORD_BYTES) {
             result.rejected.push({ collection: change.collection, id: change.id, code: 'RECORD_TOO_LARGE' })
             continue
           }
@@ -321,16 +374,33 @@ export async function push(
         // Apagar o que o servidor nunca viu: nada a fazer, e não é erro.
         if (deleting && !existing) continue
 
+        // O registro achado pelo id vai para uma chave que já é de outro (o
+        // marcador movido para uma página que já tem marcador, a palavra
+        // corrigida para um termo que já existe). Gravar assim batia no índice
+        // único e derrubava o lote inteiro, para sempre. A lápide não guarda
+        // nada: só solta a chave. Um registro vivo fica com a chave, e esta
+        // mudança volta recusada; o resto do lote segue.
+        let freed: Item | null = null
+        if (existing && key && key !== existing.naturalKey) {
+          const owner = batch.findByKey(collection, key)
+          if (owner && owner !== existing) {
+            if (!owner.deletedAt) {
+              result.rejected.push({ collection, id: change.id, code: 'NATURAL_KEY_TAKEN' })
+              continue
+            }
+            freed = owner
+          }
+        }
+
         if (!existing) {
           if (room === null) {
             const [row] = await tx.select({ n: count() }).from(syncItem).where(eq(syncItem.accountId, accountId))
-            room = MAX_ITEMS - row!.n
+            room = limits.maxItems - row!.n
           }
           if (room <= 0) {
             result.rejected.push({ collection, id: change.id, code: 'TOO_MANY_RECORDS' })
             continue
           }
-          room--
         }
 
         const incomingWins = !existing || updatedAt.getTime() > existing.clientUpdatedAt.getTime()
@@ -363,6 +433,36 @@ export async function push(
           nextData = data
         }
 
+        // O teto vale para o que fica guardado, depois da fusão, e para a soma
+        // da conta. Encolher e apagar passam sempre: é como a pessoa sai do teto.
+        const before = existing ? recordBytes(existing.data) : 0
+        const after = recordBytes(nextData)
+        if (after > before) {
+          if (after > MAX_RECORD_BYTES) {
+            result.rejected.push({ collection, id: change.id, code: 'RECORD_TOO_LARGE' })
+            continue
+          }
+          if (usedBytes === null) {
+            const [row] = await tx
+              .select({ n: sql<string>`coalesce(sum(octet_length(${syncItem.data}::text)), 0)` })
+              .from(syncItem)
+              .where(eq(syncItem.accountId, accountId))
+            usedBytes = Number(row!.n)
+          }
+          if (usedBytes + after - before > limits.maxAccountBytes) {
+            result.rejected.push({ collection, id: change.id, code: 'TOO_MUCH_DATA' })
+            continue
+          }
+        }
+        if (usedBytes !== null) usedBytes += after - before
+
+        if (!existing) room!--
+        if (freed) {
+          const tombKey = freed.naturalKey
+          freed.naturalKey = null
+          batch.save(freed, tombKey)
+        }
+
         // Tirar o livro da biblioteca sincronizada tira o arquivo da nuvem e
         // devolve a cota. A coleta apaga os bytes depois.
         const md5 = deleting && collection === 'book' ? (existing!.data as Data).md5 : null
@@ -370,6 +470,7 @@ export async function push(
 
         rev++
         const item: Item = existing ?? ({ accountId, collection, id: change.id } as Item)
+        const previousKey = existing?.naturalKey ?? null
         Object.assign(item, {
           rev,
           data: nextData,
@@ -379,7 +480,7 @@ export async function push(
           deviceId,
           serverUpdatedAt: new Date(),
         } satisfies Partial<Item>)
-        batch.save(item)
+        batch.save(item, previousKey)
         result.applied.push({ collection, id: item.id, rev })
       }
     }
@@ -388,6 +489,14 @@ export async function push(
       await tx.delete(cloudFile).where(and(eq(cloudFile.accountId, accountId), inArray(cloudFile.md5, droppedFiles)))
     }
     if (batch.touched.size) {
+      const moved = batch.movedKeys()
+      for (const collection of new Set(moved.map((item) => item.collection))) {
+        const ids = moved.filter((item) => item.collection === collection).map((item) => item.id)
+        await tx
+          .update(syncItem)
+          .set({ naturalKey: null })
+          .where(and(eq(syncItem.accountId, accountId), eq(syncItem.collection, collection), inArray(syncItem.id, ids)))
+      }
       await tx
         .insert(syncItem)
         .values([...batch.touched])

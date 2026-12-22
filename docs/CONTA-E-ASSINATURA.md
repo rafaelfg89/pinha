@@ -94,9 +94,11 @@ As lojas obrigam o uso da cobrança delas para assinaturas digitais no celular. 
   - palavras: únicas por (usuário, palavra), e as ocorrências somam;
   - estatísticas: um registro por aparelho, e os totais somam.
 - **Coleções:** livros, posições, marcadores, destaques, palavras, ocorrências, estatísticas por dia, metas, livros de papel, sessões e notas. A palavra é única por idioma e termo; dois aparelhos que salvam a mesma palavra offline são juntados pelo servidor.
+- **Chave já ocupada:** mover um marcador para uma página que já tem marcador, ou corrigir uma palavra para um termo que já existe, não derruba a sincronização. Só aquela mudança é recusada (`NATURAL_KEY_TAKEN`) e o resto segue; o registro do servidor fica como estava. Se o outro registro já foi apagado, a mudança entra.
+- **Tetos da conta gratuita** (`rejected`, uma mudança por vez): 16 KB por registro, medido depois da fusão; 50 mil registros; 20 MB de dados de leitura por conta. Apagar e encolher passam sempre. Na palavra, a contagem de consultas guarda até 20 aparelhos, os que mais consultaram.
 - **Livros:** identificados pelo MD5 que o app calcula (o Windows passa a calcular o MD5 também). Na mesma conta, o mesmo arquivo nunca sobe duas vezes. Entre contas, cada uma envia o arquivo inteiro — saber o hash não dá o livro a ninguém — e o servidor guarda uma cópia só, pelo SHA-256 que ele mesmo calcula.
 - **Envio pelo celular:** em partes de até 8 MB, retomável de onde parou. O servidor confere o MD5, o formato pelos bytes e recusa DRM (Adobe, LCP, FairPlay, Kindle/Mobipocket). O que sobe pelo celular aparece no Windows e na web pelo próprio sync.
-- **Cota:** por conta (10 GB de exemplo), contada pelo tamanho de cada livro.
+- **Cota:** 2 GB por assinante, contada pelo tamanho de cada livro (decisão do Rafael; o disco da Hostinger tem uns 50 GB). Se o disco do servidor estiver quase cheio (menos de 5 GB livres depois do envio), o envio novo é recusado com uma mensagem acolhedora e o app tenta de novo mais tarde; o livro continua no aparelho. `CLOUD_QUOTA_BYTES` na API.
 - **Arquivos privados:** nada é público; o download é por link assinado que vale 5 minutos, para um arquivo e uma conta.
 - **Offline:** tudo continua local. O sync alcança quando a internet volta.
 
@@ -111,7 +113,11 @@ As lojas obrigam o uso da cobrança delas para assinaturas digitais no celular. 
 - **Recusas.** Livro com proteção contra cópia, grande demais ou que não confere fica fora da nuvem e não é tentado de novo; o de proteção avisa uma vez. Nuvem cheia para a fila e avisa uma vez, até abrir espaço.
 - **Assinatura encerrada:** nada sobe; os livros ficam para baixar até o fim dos 90 dias, com a data em Ajustes.
 - **Sem assinatura:** Ajustes › Pinha Cloud explica em uma frase. No Android diz só que dá para assinar no site, sem link nem preço; no Windows, o botão abre os planos no navegador.
-- **Só com o app aberto.** Envio e download em segundo plano ficam para depois.
+- **Segundo plano no celular.** Com a assinatura, o sistema chama de vez em quando uma tarefa (`mobile/src/data/cloudBackground.ts`, pedida a cada hora no mínimo) que faz a mesma volta de envio, com as mesmas regras: conta, termos aceitos, assinatura com envio e Wi-Fi, a menos que "Usar dados móveis" esteja ligado. Ela para entre uma parte e outra quando o tempo do sistema acaba, e a próxima continua de onde parou. Sem assinatura, a tarefa sai.
+  - **Android:** WorkManager, só com internet; até 8 minutos por vez (o sistema corta em 10). Roda também com o app fechado, quando o sistema quiser (economia de bateria pode adiar por horas).
+  - **iPhone:** BGTaskScheduler (`UIBackgroundModes: processing`); o sistema escolhe a hora, muitas vezes de madrugada, e avisa antes de cortar (até 3 minutos por vez). Só envia com o aparelho desbloqueado: a sessão fica no cofre com `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, e o token de renovação é de uso único.
+  - **Downloads** continuam pedidos pela pessoa (ao abrir o livro ou em "Baixar todos os livros"). O que está baixando segue se ela sair do app: no Android enquanto o sistema mantiver o app vivo; no iPhone o sistema termina o arquivo sozinho (sessão de segundo plano). Em "Baixar todos", o livro seguinte começa quando o app volta a rodar.
+  - O Windows continua só com o app aberto.
 
 ## 6. Ciclo de vida
 
@@ -136,7 +142,7 @@ A nuvem é um **armário pessoal**: arquivos privados, sem compartilhamento nem 
 ## 9. Decisões pendentes
 
 - Onde o servidor roda: VPS própria ou Postgres gerenciado (a API é a mesma; os livros precisam de disco persistente com backup).
-- Preço mensal e anual, e cota de armazenamento (o seed usa R$ 9,90 / R$ 89,90 e 10 GB só de exemplo).
+- ~~Preço mensal e anual, e cota de armazenamento~~ → **decidido:** R$ 7,90 por mês ou R$ 59,90 por ano, e 2 GB por assinante (22/12/2026).
 - Domínio da API (HTTPS obrigatório para o retorno da Apple).
 - ~~Login: só e-mail, ou também Apple e Google~~ → **decidido: só Google e Apple** (20/12/2026).
 - Contas de desenvolvedor:

@@ -11,7 +11,7 @@
  *   GET    /v1/admin/health?days           B04 · Saúde do app
  *   GET    /v1/admin/subscriptions         B05 · Assinaturas
  *   GET    /v1/admin/privacy               B06 · Privacidade e dados
- *   GET    /v1/admin/audit                 B06 · registro de auditoria
+ *   GET    /v1/admin/audit                 B06 · registro de auditoria (IP, e-mail e detail só para admin)
  *   GET    /v1/admin/reading?days          B07 · Leitura (só somas, mínimo de 5 contas)
  *   GET    /v1/admin/admins                quem entra no backoffice  (admin)
  *   POST   /v1/admin/admins                convidar                  (admin, rastro)
@@ -123,7 +123,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
   app.get('/v1/admin/audit', analyst, async (req) => {
     const q = z.object({ action: z.string().max(40).optional() }).parse(req.query)
-    return ok(await readAuditTrail(db, q))
+    return ok(await readAuditTrail(db, q, currentAdmin(req)))
   })
 
   // --------------------------------------------------------------- equipe

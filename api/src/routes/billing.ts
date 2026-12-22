@@ -8,6 +8,7 @@
  *   GET  /v1/billing/pix/:id                    → o código Pix para pagar, ou { status: paid }
  *   GET  /v1/billing/checkout/:id               → { status: paid | waiting }
  *   POST /v1/billing/change-plan { productId }  vale na próxima cobrança
+ *   POST /v1/billing/card-change                → { subscriptionId, url }, a página do Asaas para o cartão novo
  *   POST /v1/billing/cancel                     para de renovar
  *   POST /v1/billing/refund                     desiste em até 7 dias
  *
@@ -31,6 +32,7 @@ import {
   listPlans,
   pixToPay,
   refund,
+  startCardChange,
   startCheckout,
   startPix,
   syncByReference,
@@ -91,6 +93,8 @@ export async function billingRoutes(app: FastifyInstance) {
         await changePlan(db, id, z.object({ productId }).parse(req.body).productId)
         return ok(await billingSummary(db, id))
       })
+      // O cartão novo é digitado na página do Asaas: o corpo daqui não leva nada.
+      paying.post('/v1/billing/card-change', async (req) => ok(await startCardChange(db, currentAccount(req).id)))
       paying.post('/v1/billing/cancel', async (req) => {
         const { id } = currentAccount(req)
         await cancelRenewal(db, id)

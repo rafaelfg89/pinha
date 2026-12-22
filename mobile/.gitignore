@@ -13,8 +13,10 @@ expo-env.d.ts
 .kotlin/
 *.orig.*
 *.jks
+*.keystore
 *.p8
 *.p12
+*.pfx
 *.key
 *.mobileprovision
 
@@ -31,7 +33,17 @@ yarn-error.*
 *.pem
 
 # local env files
-.env*.local
+.env
+.env.*
+!.env.example
+
+# Credenciais: o app não usa Firebase; se um dia usar, o arquivo vem do painel, não do Git.
+google-services.json
+GoogleService-Info.plist
+*credentials*.json
+*service-account*.json
+client_secret*.json
+pc-api-*.json
 
 # typescript
 *.tsbuildinfo
