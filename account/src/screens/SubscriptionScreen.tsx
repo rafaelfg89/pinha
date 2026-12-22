@@ -171,7 +171,7 @@ export function SubscriptionScreen({ account }: { account: Account }) {
           <div className="dialog__actions">
             <button className="button button--line" onClick={close} disabled={busy} autoFocus>Agora não</button>
             <button className="button button--ink" onClick={openCardPage} disabled={busy}>
-              {busy ? 'Abrindo o pagamento…' : 'Continuar para o cartão novo'}
+              {busy ? 'Abrindo o pagamento…' : 'Trocar o cartão'}
             </button>
           </div>
         </Dialog>
