@@ -17,7 +17,7 @@
 
 import { createHash } from 'node:crypto'
 import { createReadStream, type ReadStream } from 'node:fs'
-import { mkdir, open, readdir, rename, rm, stat, truncate } from 'node:fs/promises'
+import { mkdir, open, readdir, rename, rm, stat, statfs, truncate } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { env } from '../env.ts'
 
@@ -41,6 +41,13 @@ function blobPath(storageKey: string): string {
 export async function ensureStorage(): Promise<void> {
   await mkdir(uploadsDir, { recursive: true })
   await mkdir(blobsDir, { recursive: true })
+}
+
+/** Bytes livres para este processo no disco que guarda STORAGE_DIR. */
+export async function storageFreeBytes(): Promise<number> {
+  await mkdir(root, { recursive: true })
+  const fs = await statfs(root)
+  return fs.bavail * fs.bsize
 }
 
 /**

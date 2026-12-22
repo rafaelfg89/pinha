@@ -233,7 +233,8 @@ dois apps. As regras de envio (um livro por vez, retomar, o que fazer com cada
 recusa) estão em `src/shared/cloudEngine.ts`, o mesmo arquivo nos dois apps.
 
 Erros que o app trata: `CLOUD_REQUIRED` / `CLOUD_READ_ONLY` (402),
-`CLOUD_QUOTA_EXCEEDED` / `BOOK_TOO_LARGE` (413), `UPLOAD_OFFSET_MISMATCH` (409,
+`CLOUD_QUOTA_EXCEEDED` / `BOOK_TOO_LARGE` (413), `CLOUD_STORAGE_FULL` (507: o
+disco do servidor está quase cheio; tente de novo depois), `UPLOAD_OFFSET_MISMATCH` (409,
 com `meta.receivedBytes`), `UPLOAD_CHECKSUM_MISMATCH`, `BOOK_DRM_PROTECTED`,
 `BOOK_FORMAT_MISMATCH` (422).
 
@@ -356,6 +357,14 @@ quem só sabe o hash (e MD5 tem colisão fabricável). Cada conta envia os bytes
 o servidor calcula o SHA-256 do que recebeu e só então guarda uma cópia. A cota
 conta o tamanho de cada livro da conta, mesmo compartilhado em disco.
 
+**Cota de 2 GB por assinante, e um piso no disco do servidor.** A cota
+(`CLOUD_QUOTA_BYTES`, padrão 2 GiB) é decisão do dono do produto: o disco da
+Hostinger tem uns 50 GB, para todos. Como a soma das cotas pode passar do disco,
+um envio novo só abre se, depois dele e do que os envios abertos de todas as
+contas ainda vão gravar, sobrarem `STORAGE_MIN_FREE_BYTES` (padrão 5 GiB) livres
+no disco de `STORAGE_DIR`. Senão a resposta é `507 CLOUD_STORAGE_FULL`, com
+`Retry-After` de uma hora, e nada é gravado. É o sinal para aumentar o disco.
+
 **Arquivos no disco do servidor, privados.** Sem bucket, sem mais um terceiro
 com os livros. O caminho é só hash e UUID (sem nome de usuário, sem travessia),
 fora de pasta pública. O download é por URL assinada de 5 minutos com chave
@@ -409,7 +418,7 @@ dono do produto:
 | Assinaturas na App Store + URL das notificações v2 (`/v1/webhooks/apple`) | App Store Connect | `APPLE_APP_ID` |
 | Google Play Console (US$ 25), assinatura, conta de serviço com acesso à API, tópico Pub/Sub com push autenticado para `/v1/webhooks/google` | Play Console + Google Cloud | `GOOGLE_PLAY_*`, `GOOGLE_PUBSUB_*` |
 | Add-on de assinatura na Microsoft Store + app no Entra ID ligado ao Partner Center | Partner Center + Azure | `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` |
-| Preço e cota do plano | `npm run plans:set` (R$ 59,90 por ano, R$ 7,90 por mês) | `store_product`, `CLOUD_QUOTA_BYTES` |
+| Preço e cota do plano | `npm run plans:set` (R$ 59,90 por ano, R$ 7,90 por mês); cota de 2 GB por assinante | `store_product`, `CLOUD_QUOTA_BYTES` (padrão 2 GiB), `STORAGE_MIN_FREE_BYTES` (padrão 5 GiB) |
 | Cobrança do site | conta no Asaas (Sandbox na máquina local; no servidor, só a de produção) e chave | `ASAAS_API_KEY`, `ASAAS_ENVIRONMENT=production`, `ASAAS_WEBHOOK_TOKEN`, `ACCOUNT_URL` |
 | E-mails da assinatura | chave só de envio no Resend | `RESEND_API_KEY` |
 | Deploy | `.hostinger/site.example.json` → `site.json` com o domínio real | — |

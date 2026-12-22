@@ -11,11 +11,14 @@ import { after, before, describe, it } from 'node:test'
 import { eq, sql } from 'drizzle-orm'
 import { closeConnection, db } from '../db/client.ts'
 import { blob, cloudFile, uploadSession } from '../db/schema.ts'
+import { env } from '../env.ts'
 import { DomainError } from '../lib/http.ts'
+import { storageFreeBytes } from '../storage/blobStore.ts'
 import { signDownloadUrl } from '../storage/signedUrl.ts'
 import { cleanupAccounts, grantCloud, makeAccount, md5, pdf, sha256 } from '../test/helpers.ts'
 import {
   appendPart,
+  cancelUpload,
   collectBlobs,
   completeUpload,
   downloadUrl,
@@ -131,6 +134,38 @@ describe('livros na nuvem', () => {
   it('a cota conta o que está guardado e o que está a caminho', async () => {
     // Cota de teste: 200 000 bytes. A Alice já usou parte dela.
     await assert.rejects(startUpload(db, alice, { md5: 'e'.repeat(32), sizeBytes: 199_000, format: 'pdf' }), code('CLOUD_QUOTA_EXCEEDED'))
+  })
+
+  it('disco do servidor quase cheio: o envio novo é recusado com 507, antes de gravar', async () => {
+    const floor = env.STORAGE_MIN_FREE_BYTES
+    const first = { md5: 'f'.repeat(32), sizeBytes: 20_000, format: 'pdf' as const }
+    const isFull = (e: unknown) => {
+      assert.ok(e instanceof DomainError, String(e))
+      assert.deepEqual([e.status, e.code], [507, 'CLOUD_STORAGE_FULL'])
+      assert.ok(e.userMessage)
+      return true
+    }
+
+    // O leitor de verdade funciona no disco de quem roda.
+    assert.ok((await storageFreeBytes()) > 0)
+
+    // Sobraria um byte a menos que o piso.
+    await assert.rejects(startUpload(db, bob, first, { freeBytes: async () => floor + first.sizeBytes - 1 }), isFull)
+    const opened = await db.select().from(uploadSession).where(sql`${uploadSession.accountId} = ${bob} and ${uploadSession.md5} = ${first.md5}`)
+    assert.equal(opened.length, 0, 'nenhum envio aberto')
+
+    // Com folga, abre; e o que esse envio ainda vai gravar conta como ocupado
+    // para o próximo, mesmo que o disco ainda não tenha mudado.
+    const roomy = async () => 10 * 1024 ** 4
+    const started = await startUpload(db, bob, first, { freeBytes: roomy })
+    assert.equal(started.status, 'upload')
+    try {
+      const second = { md5: '0'.repeat(32), sizeBytes: 20_000, format: 'pdf' as const }
+      const diskBeforeBoth = floor + first.sizeBytes + second.sizeBytes - 1
+      await assert.rejects(startUpload(db, bob, second, { freeBytes: async () => diskBeforeBoth }), isFull)
+    } finally {
+      if (started.status === 'upload') await cancelUpload(db, bob, started.upload.id)
+    }
   })
 
   it('a URL assinada abre o livro da conta, e só dela', async () => {
