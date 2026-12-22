@@ -182,7 +182,7 @@ Nenhuma exige formulário próprio depois do ajuste no `app.json` (microfone, á
 
 | Permissão | Para quê |
 |---|---|
-| Internet | dicionário, tradução, busca de livros e conta |
+| Internet | dicionário, tradução, busca de livros, conta e Pinha Cloud |
 | Notificações | andamento da sessão de leitura |
 | Câmera | ler o código de barras do livro de papel e fotografar a capa. A imagem não sai do aparelho |
 | Vibração, reinício do aparelho | avisos da sessão |
@@ -201,13 +201,14 @@ O formulário descreve a versão enviada. **As respostas mudam quando o login ab
 
 | Tipo | O que é no Pinha | Opcional | Finalidade |
 |---|---|---|---|
-| Endereço de e-mail | conta | Sim (conta opcional) | Gerenciamento da conta |
+| Endereço de e-mail | conta, avisos da conta e da assinatura e a boas-vindas (com oferta e descadastro) | Sim (conta opcional) | Gerenciamento da conta, comunicações do desenvolvedor |
 | IDs do usuário | identificador da conta | Sim | Gerenciamento da conta, funcionalidade |
 | Outro conteúdo gerado pelo usuário | título, autor e andamento dos livros | Sim (Ajustes › Privacidade) | Análise, personalização, publicidade ou marketing |
 | Outro conteúdo gerado pelo usuário (sincronização) | palavras salvas com a frase, notas, livros de papel, página onde parou | Sim (Ajustes › Conta) | Funcionalidade do app |
 | Outras ações | minutos, dias lidos, metas | Sim | Análise, personalização, publicidade ou marketing |
 | Interações com o app | telas e recursos usados | Sim | Análise |
 | IDs do dispositivo ou outros | identificador aleatório da instalação | Sim | Análise, funcionalidade |
+| Arquivos e documentos | os arquivos dos livros, com a Pinha Cloud (envio automático, tirar da nuvem quando quiser) | Sim (só com a assinatura) | Funcionalidade do app |
 
 O formulário tem uma linha só por tipo: em **Outro conteúdo gerado pelo usuário**, marcar as finalidades das duas linhas.
 
@@ -215,7 +216,8 @@ O formulário tem uma linha só por tipo: em **Outro conteúdo gerado pelo usuá
 
 - Dados criptografados em trânsito: **sim**.
 - A pessoa pode pedir a exclusão: **sim**, com o link de exclusão de conta.
-- Quando a Pinha Cloud abrir: acrescentar **Arquivos e documentos** e **Histórico de compras**.
+- **Pinha Cloud (22/12/2026):** os arquivos dos livros entram como **Arquivos e documentos**, só de quem assina, para funcionalidade e sem compartilhamento. **Histórico de compras** não entra: a compra é no site, e o app só recebe se a assinatura está ativa, o que já está em IDs e conta. Conferir no formulário se o Google pede o contrário.
+- Os e-mails da conta usam o endereço para **comunicações do desenvolvedor** (boas-vindas com oferta, sempre com descadastro); os avisos de serviço contam como gerenciamento da conta.
 
 O enquadramento de título de livro e hábito de leitura é nossa leitura das categorias: o Google não cita esses exemplos.
 
