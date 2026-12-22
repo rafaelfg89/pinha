@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain, shell, app } from 'electron'
+import { BrowserWindow, dialog, ipcMain, shell, app, type IpcMainInvokeEvent } from 'electron'
 import * as lib from './services/library'
 import * as reading from './services/reading'
 import * as dict from './services/dictionary'
@@ -39,8 +39,19 @@ const int = (v: unknown, name = 'número'): number => {
   return Math.floor(v)
 }
 
+/** Só a página do próprio app conversa com o processo principal (nunca um quadro de fora). */
+function fromApp(e: IpcMainInvokeEvent): boolean {
+  const url = e.senderFrame?.url ?? ''
+  if (url.startsWith('app://folio/')) return true
+  const dev = process.env['ELECTRON_RENDERER_URL']
+  return !app.isPackaged && !!dev && url.startsWith(dev)
+}
+
 function handle(channel: string, fn: (...args: any[]) => unknown): void {
-  ipcMain.handle(channel, (_e, ...args) => fn(...args))
+  ipcMain.handle(channel, (e, ...args) => {
+    if (!fromApp(e)) throw new Error('origem não permitida')
+    return fn(...args)
+  })
 }
 
 function progressBucket(p: number): string {

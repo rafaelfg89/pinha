@@ -8,7 +8,7 @@
  */
 
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -36,11 +36,15 @@ async function openPc(name: string): Promise<Pc> {
   const userData = mkdtempSync(join(dir, `${name}-`))
   const key = `__${name}`
   const sent: Array<[string, any]> = []
+  /** Troca a rede só do download do arquivo (para cortar a conexão no meio, por exemplo). */
+  const net: { onDownload: null | ((url: string, init?: RequestInit) => Promise<Response>) } = { onDownload: null }
   ;(globalThis as any)[key] = {
     // O link assinado leva o endereço público da API; aqui o servidor é outra porta.
-    fetch: (url: string, init: object) => {
+    fetch: (url: string, init?: RequestInit) => {
       const u = new URL(url)
-      return fetch(u.pathname === '/v1/files/download' ? `${api}${u.pathname}${u.search}` : url, init)
+      if (u.pathname !== '/v1/files/download') return fetch(url, init)
+      const local = `${api}${u.pathname}${u.search}`
+      return net.onDownload ? net.onDownload(local, init) : fetch(local, init)
     },
     app: { isPackaged: false, getPath: () => userData, getVersion: () => '0.1.0', getLocale: () => 'pt-BR', on() {} },
     safeStorage: { isEncryptionAvailable: () => true, encryptString: (s: string) => Buffer.from(s), decryptString: (b: Buffer) => b.toString() },
@@ -95,7 +99,53 @@ export * as settings from './src/main/services/settings'`,
   pc.account.initAccount(() => {})
   pc.account.acceptTerms()
   pc.cloud.initCloud(() => ({ isDestroyed: () => false, webContents: { send: (channel: string, payload: unknown) => sent.push([channel, payload]) } }))
-  return { ...pc, sent, userData }
+  return { ...pc, sent, userData, net }
+}
+
+type Call = { range: string | null; status: number; served: number }
+
+/** Passa o download adiante contando os bytes; com `cut`, a conexão cai depois de tantos bytes. */
+function watchDownloads(pc: Pc, calls: Call[], options: { cut?: number; dropRange?: boolean } = {}): void {
+  pc.net.onDownload = async (url: string, init?: RequestInit) => {
+    const headers = new Headers(init?.headers)
+    if (options.dropRange) headers.delete('range')
+    const res = await fetch(url, { ...init, headers })
+    const call: Call = { range: headers.get('range'), status: res.status, served: 0 }
+    calls.push(call)
+    const cut = calls.length === 1 && options.cut ? options.cut : Infinity
+    const reader = res.body!.getReader()
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        const { done, value } = await reader.read()
+        if (done) return controller.close()
+        const room = cut - call.served
+        if (value.length <= room) {
+          call.served += value.length
+          return controller.enqueue(value)
+        }
+        if (room > 0) controller.enqueue(value.subarray(0, room))
+        call.served += room
+        // Dá tempo de o que chegou ir para o disco, e a conexão cai.
+        await new Promise((r) => setTimeout(r, 100))
+        await reader.cancel()
+        controller.error(new Error('a conexão caiu'))
+      },
+    })
+    return new Response(body, { status: res.status, headers: res.headers })
+  }
+}
+
+/** A sobe um livro novo e B passa a vê-lo na nuvem, ainda sem o arquivo. */
+async function shareBook(a: Pc, b: Pc, bytes: Buffer, name: string): Promise<{ id: string; dest: string; part: string }> {
+  await importBook(a, bytes, `${name}.pdf`)
+  await a.cloud.cloudNow()
+  await a.sync.syncNow()
+  await b.sync.syncNow()
+  await b.cloud.cloudNow()
+  const remote = b.cloud.cloudState().remote.find((d: any) => d.title.toLowerCase().includes(name))
+  assert.ok(remote, `${name} aparece em B, na nuvem`)
+  const dest = join(b.userData, 'livros', `${md5(bytes)}.pdf`)
+  return { id: remote.id, dest, part: `${dest}.part` }
 }
 
 async function importBook(pc: Pc, bytes: Buffer, name: string): Promise<string> {
@@ -192,6 +242,70 @@ describe('Pinha Cloud no Windows', () => {
     await b.sync.syncNow()
     await a.sync.syncNow()
     assert.equal(a.cloud.cloudState().keptOffDocIds.includes(doc.id), false, 'e a marca saiu em A também')
+  })
+
+  it('download interrompido continua de onde parou, sem baixar de novo o que já chegou', async () => {
+    const bytes = pdf('% casmurro', 30_000)
+    const book = await shareBook(a, b, bytes, 'casmurro')
+    const calls: Call[] = []
+    watchDownloads(b, calls, { cut: 12_000 })
+    try {
+      await assert.rejects(b.cloud.downloadBook(book.id), 'a conexão caiu no meio')
+      assert.equal(existsSync(book.dest), false)
+      assert.ok(existsSync(book.part), 'o que chegou ficou guardado')
+      const kept = statSync(book.part).size
+      assert.ok(kept > 0 && kept <= 12_000, `pedaço guardado: ${kept} bytes`)
+      assert.ok(b.cloud.cloudState().remote.some((d: any) => d.id === book.id), 'continua na nuvem, para tentar de novo')
+
+      assert.equal(await b.cloud.downloadBook(book.id), book.id)
+      assert.equal(calls.length, 2)
+      assert.deepEqual(calls[1], { range: `bytes=${kept}-`, status: 206, served: bytes.length - kept }, 'só o que faltava veio')
+      assert.deepEqual(readFileSync(book.dest), bytes, 'o arquivo montado é o da nuvem')
+      assert.equal(existsSync(book.part), false)
+      assert.ok(b.library.listDocuments().some((d: any) => d.id === book.id), 'e está na estante de B')
+    } finally {
+      b.net.onDownload = null
+    }
+  })
+
+  it('pedaço guardado que não bate com a nuvem: recomeça do zero e confere o MD5', async () => {
+    const bytes = pdf('% quincas', 20_000)
+    const book = await shareBook(a, b, bytes, 'quincas')
+    mkdirSync(join(b.userData, 'livros'), { recursive: true })
+    writeFileSync(book.part, Buffer.alloc(9_000, 0x41))
+    const calls: Call[] = []
+    watchDownloads(b, calls)
+    try {
+      assert.equal(await b.cloud.downloadBook(book.id), book.id)
+      assert.deepEqual(
+        calls.map((c) => [c.range, c.status]),
+        [
+          ['bytes=9000-', 206],
+          [null, 200],
+        ],
+        'continuou, viu que o MD5 não bate e baixou inteiro',
+      )
+      assert.deepEqual(readFileSync(book.dest), bytes)
+      assert.equal(existsSync(book.part), false)
+    } finally {
+      b.net.onDownload = null
+    }
+  })
+
+  it('servidor que ignora o Range: o arquivo inteiro substitui o pedaço, sem duplicar', async () => {
+    const bytes = pdf('% helena', 15_000)
+    const book = await shareBook(a, b, bytes, 'helena')
+    mkdirSync(join(b.userData, 'livros'), { recursive: true })
+    writeFileSync(book.part, bytes.subarray(0, 6_000))
+    const calls: Call[] = []
+    watchDownloads(b, calls, { dropRange: true })
+    try {
+      assert.equal(await b.cloud.downloadBook(book.id), book.id)
+      assert.deepEqual(calls, [{ range: null, status: 200, served: bytes.length }], 'uma volta só, sem recomeçar')
+      assert.deepEqual(readFileSync(book.dest), bytes)
+    } finally {
+      b.net.onDownload = null
+    }
   })
 
   it('livro protegido fica de fora, com um aviso só', async () => {
