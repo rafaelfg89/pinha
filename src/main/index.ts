@@ -5,7 +5,8 @@ import { pathToFileURL } from 'node:url'
 import { closeDb, openDb } from './db'
 import { disposeSessions, initSessions, sessionWindowReady } from './services/session'
 import { registerIpc } from './ipc'
-import { initAccount } from './services/account'
+import { accountState, initAccount } from './services/account'
+import { clubsAccountChanged, initClubs, openTarget, queueTarget, stopClubs, targetFromUrl } from './services/clubs'
 import { disposeTelemetry, initTelemetry, resetTelemetry } from './services/telemetry'
 import { importPaths } from './services/library'
 import { finishSync, initSync } from './services/sync'
@@ -48,6 +49,7 @@ function migrateFromFolio(oldDir: string, newDir: string): void {
 const isDev = !app.isPackaged && !!process.env['ELECTRON_RENDERER_URL']
 let win: BrowserWindow | null = null
 let pendingPdf: string | null = null
+let pendingLink: string | null = null
 let closing = false
 
 // Sem a caixa de erro nativa do Electron: o erro vai para o log e o app mostra o próprio aviso.
@@ -70,8 +72,20 @@ if (!app.requestSingleInstanceLock()) {
     win.focus()
     const pdf = pdfFromArgv(argv)
     if (pdf) void openExternalPdf(pdf)
+    const link = linkFromArgv(argv)
+    if (link) openLink(link)
   })
   app.whenReady().then(start)
+}
+
+/** Convite de clube aberto pelo link pinhabook:// (o Windows passa o link como argumento). */
+function linkFromArgv(argv: string[]): string | null {
+  return argv.slice(1).find((a) => /^pinhabook:\/\//i.test(a)) ?? null
+}
+
+function openLink(url: string): void {
+  const target = targetFromUrl(url)
+  if (target) openTarget(target)
 }
 
 function pdfFromArgv(argv: string[]): string | null {
@@ -112,18 +126,25 @@ function start(): void {
 
   registerIpc(() => win, applyTheme)
   initSessions(() => win)
+  initClubs(() => win)
   initAccount((state) => {
     if (!state.account) resetTelemetry()
     if (win && !win.isDestroyed()) win.webContents.send('account:changed', state)
     cloudAccountChanged()
+    clubsAccountChanged(state.account?.id ?? null)
   })
+  clubsAccountChanged(accountState().account?.id ?? null)
   initTelemetry()
   initSync(() => win)
   initCloud(() => win)
   nativeTheme.on('updated', applyTheme)
 
+  // Links pinhabook:// (convites de clube) abrem o app. Em desenvolvimento, o registro fica de fora.
+  if (app.isPackaged) app.setAsDefaultProtocolClient('pinhabook')
+
   createWindow()
   pendingPdf = pdfFromArgv(process.argv)
+  pendingLink = linkFromArgv(process.argv)
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -181,6 +202,12 @@ function createWindow(): void {
       const p = pendingPdf
       pendingPdf = null
       void openExternalPdf(p)
+    }
+    if (pendingLink) {
+      // A tela pede o alvo assim que liga os ouvintes (clubs:takePending).
+      const target = targetFromUrl(pendingLink)
+      pendingLink = null
+      if (target) queueTarget(target)
     }
   })
 
@@ -252,6 +279,7 @@ app.on('window-all-closed', () => {
   disposeSessions()
   disposeTelemetry()
   stopCloud()
+  stopClubs()
   void finishSync().finally(() => {
     closeDb()
     app.quit()

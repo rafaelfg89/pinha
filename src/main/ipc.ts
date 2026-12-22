@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain, shell, app, type IpcMainInvokeEvent } from 'electron'
+import { BrowserWindow, clipboard, dialog, ipcMain, shell, app, type IpcMainInvokeEvent } from 'electron'
 import * as lib from './services/library'
 import * as reading from './services/reading'
 import * as dict from './services/dictionary'
@@ -11,6 +11,7 @@ import * as telemetry from './services/telemetry'
 import * as sync from './services/sync'
 import * as cloud from './services/cloud'
 import * as lookup from './services/bookLookup'
+import * as clubs from './services/clubs'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { t } from './i18n'
@@ -292,6 +293,17 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
     await writeFile(r.filePath, data, 'utf8')
     return true
   })
+  // Clubes de leitura
+  handle('clubs:call', (method, path, body) => clubs.clubCall(method, path, body))
+  handle('clubs:cover', (url) => clubs.clubCover(url))
+  handle('clubs:reminders', (id) => clubs.getReminders(id))
+  handle('clubs:setReminders', (meeting, choice) => clubs.setReminders(meeting, choice))
+  handle('clubs:takePending', () => clubs.takePendingTarget())
+  // A sala do encontro e os links de compra abrem no navegador; só endereços da web.
+  handle('clubs:openExternal', (url) => {
+    if (typeof url === 'string' && /^https:\/\//i.test(url)) return shell.openExternal(url)
+  })
+  handle('clubs:copy', (text) => clipboard.writeText(String(text ?? '').slice(0, 2000)))
   // Pinha Cloud
   handle('cloud:get', () => cloud.cloudState())
   handle('cloud:download', (id) => cloud.downloadBook(str(id, 'id')))

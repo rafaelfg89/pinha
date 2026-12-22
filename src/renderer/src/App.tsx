@@ -20,13 +20,17 @@ import { SessionPage } from './pages/Session'
 import { FinishedPage } from './pages/Finished'
 import { SignInPage } from './pages/SignIn'
 import { TermsPage } from './pages/Terms'
+import { ClubsPage } from './pages/Clubs'
+import { startClubsMirror } from './lib/clubs'
+import type { ClubTarget } from '@shared/clubs'
 import { startAccountMirror, useAccount } from './lib/account'
 import { startCloudMirror } from './lib/cloud'
 import type { ScreenName } from '@shared/telemetry'
 import { invalidate } from './lib/store'
 import { playChime, startSessionMirror } from './lib/session'
 
-const SCREEN_NAMES: Record<Route['name'], ScreenName> = {
+// Os clubes ainda não entram nos dados de uso.
+const SCREEN_NAMES: Partial<Record<Route['name'], ScreenName>> = {
   home: 'home',
   library: 'library',
   reader: 'reader',
@@ -57,7 +61,8 @@ function Shell(): React.ReactNode {
   const account = useAccount()
   const needsTerms = !!account?.account && !account.termsAccepted
   useEffect(() => {
-    if (!needsTerms) void window.folio.sharing.screenViewed(SCREEN_NAMES[route.name])
+    const screen = SCREEN_NAMES[route.name]
+    if (!needsTerms && screen) void window.folio.sharing.screenViewed(screen)
   }, [route.name, needsTerms])
 
   // Pinha Cloud: espelho do estado e os avisos que aparecem uma vez (livro protegido, nuvem cheia).
@@ -113,6 +118,21 @@ function Shell(): React.ReactNode {
     () => window.folio.onAppError(() => void dialog.info({ title: t('appError.title'), message: t('appError.body') })),
     [dialog, t]
   )
+
+  // Clubes: avisos do Windows e links de convite levam à tela certa.
+  useEffect(() => startClubsMirror(), [])
+  useEffect(() => {
+    const open = (target: ClubTarget): void => {
+      const nonce = Date.now()
+      if (target.kind === 'invite') go({ name: 'clubs', invite: target.code, nonce })
+      else if (target.kind === 'list') go({ name: 'clubs' })
+      else if (target.kind === 'club') go({ name: 'clubs', clubId: target.clubId })
+      else if (target.kind === 'stage') go({ name: 'clubs', clubId: target.clubId, stageId: target.stageId })
+      else go({ name: 'clubs', clubId: target.clubId, meetingId: target.meetingId, nonce })
+    }
+    void window.folio.clubs.takePending().then((target) => target && open(target))
+    return window.folio.onClubOpen(open)
+  }, [go])
 
   // "Abrir com…" do Windows ou segunda instância do app
   useEffect(() => window.folio.onOpenDocument((id) => openBook(id)), [openBook])
@@ -181,6 +201,7 @@ function Shell(): React.ReactNode {
             {route.name === 'reader' && <Reader key={`${route.docId}-${route.nonce ?? ''}`} docId={route.docId} page={route.page} docs={docs} />}
             {route.name === 'saved' && <Saved initialTab={route.tab} initialTerm={route.term} />}
             {route.name === 'stats' && <Stats docs={docs} />}
+            {route.name === 'clubs' && <ClubsPage route={route} />}
             {route.name === 'settings' && <SettingsPage section={route.section} />}
             {route.name === 'signIn' && <SignInPage />}
             {route.name === 'paper' && <PaperBookPage key={route.id} id={route.id} />}

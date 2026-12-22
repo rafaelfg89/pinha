@@ -34,7 +34,7 @@ export class ApiError extends Error {
 
 /** Chama a API. Sem rede ou sem resposta, o erro tem `status` 0. */
 export async function request<T>(
-  method: 'GET' | 'POST' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   options: { body?: unknown; token?: string; timeout?: number } = {}
 ): Promise<T> {

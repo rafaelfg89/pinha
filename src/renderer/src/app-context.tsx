@@ -4,7 +4,7 @@ import { useI18n } from './i18n'
 
 export type SavedTab = 'words' | 'pages' | 'quotes'
 
-export type SettingsSection = 'account' | 'cloud' | 'appearance' | 'goals' | 'dictionary' | 'library' | 'privacy' | 'about'
+export type SettingsSection = 'account' | 'cloud' | 'notices' | 'appearance' | 'goals' | 'dictionary' | 'library' | 'privacy' | 'about'
 
 export type Route =
   | { name: 'home' }
@@ -12,6 +12,7 @@ export type Route =
   | { name: 'reader'; docId?: string; page?: number; nonce?: number }
   | { name: 'saved'; tab?: SavedTab; term?: string }
   | { name: 'stats' }
+  | { name: 'clubs'; clubId?: string; stageId?: string; meetingId?: string; invite?: string; nonce?: number }
   | { name: 'paper'; id: string }
   | { name: 'paperNotes'; id: string }
   | { name: 'session'; bookId: string }

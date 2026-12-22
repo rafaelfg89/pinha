@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { SyncCollection } from '@shared/syncEngine'
+import type { ClubTarget } from '@shared/clubs'
 import type { AccountState, ActiveSession, CloudNotice, CloudState, FolioApi, SessionBoundaryEvent } from '@shared/types'
 
 const call =
@@ -78,6 +79,15 @@ const api: FolioApi = {
     discard: call('session:discard')
   },
   settings: { get: call('settings:get'), set: call('settings:set'), openDataFolder: call('settings:openDataFolder') },
+  clubs: {
+    call: call('clubs:call'),
+    cover: call('clubs:cover'),
+    reminders: call('clubs:reminders'),
+    setReminders: call('clubs:setReminders'),
+    takePending: call('clubs:takePending'),
+    openExternal: call('clubs:openExternal'),
+    copy: call('clubs:copy')
+  },
   cloud: {
     get: call('cloud:get'),
     download: call('cloud:download'),
@@ -137,6 +147,16 @@ const api: FolioApi = {
     const listener = (_e: unknown, bookId: string): void => cb(bookId)
     ipcRenderer.on('session:open', listener)
     return () => ipcRenderer.removeListener('session:open', listener)
+  },
+  onClubOpen(cb) {
+    const listener = (_e: unknown, target: ClubTarget): void => cb(target)
+    ipcRenderer.on('clubs:open', listener)
+    return () => ipcRenderer.removeListener('clubs:open', listener)
+  },
+  onClubsChanged(cb) {
+    const listener = (): void => cb()
+    ipcRenderer.on('clubs:changed', listener)
+    return () => ipcRenderer.removeListener('clubs:changed', listener)
   },
   onAppError(cb) {
     const listener = (): void => cb()
