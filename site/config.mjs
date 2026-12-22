@@ -10,7 +10,7 @@ export const STORE_LINKS = {
 }
 
 /** A área da conta (pasta `account/`) está no ar em `ACCOUNT_PATH`. */
-export const ACCOUNT_OPEN = preview
+export const ACCOUNT_OPEN = true
 export const ACCOUNT_PATH = '/conta/'
 
 /** Dá para assinar a Pinha Cloud. Só depois de o provedor de pagamento estar ligado na API. */
