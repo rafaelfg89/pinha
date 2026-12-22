@@ -200,7 +200,7 @@ Ao desligar as ofertas, os e-mails de serviço continuam. A política de privaci
 |---|---|
 | **Landing e páginas públicas** | O gerador atual em `site/`: páginas prontas, rápidas e boas para busca |
 | **Área da conta e painel do criador** | App web novo, com React e Vite, como o backoffice |
-| **Login no site** | O mesmo do app. Precisa autorizar o endereço no Google Cloud |
+| **Login no site** | O mesmo do app. Precisa autorizar o endereço no Google Cloud. Cada entrada leva um `nonce` sorteado pela API, que vale uma vez só |
 | **Sessão no site** | Cookie que o código da página não consegue ler. Site e API dividem o domínio, então funciona |
 | **Pagamento** | Página hospedada pelo provedor. **O número do cartão nunca passa pelo servidor** |
 | **Provedor** | Um só para assinatura e clubes. **Asaas, decidido em 21/12**: cobra cartão recorrente, emite nota automática e aceita cancelar pela API |

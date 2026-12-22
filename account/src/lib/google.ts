@@ -6,6 +6,9 @@
  * `id_token`, que vai inteiro para a API — **o navegador não decide nada**.
  * Quem confere assinatura, emissor, audience e lista é o servidor.
  *
+ * O `nonce` vem da API (`signInNonce`) e vai dentro do `id_token`: um token
+ * vazado não abre sessão, porque cada `nonce` vale uma entrada só.
+ *
  * O client id é o **da web** do app, aceito pela API em `GOOGLE_CLIENT_IDS`. O do
  * backoffice é outro, e nenhum dos dois abre a porta do outro.
  */
@@ -21,6 +24,7 @@ declare global {
         id: {
           initialize(o: {
             client_id: string
+            nonce?: string
             callback: (r: { credential?: string }) => void
             auto_select?: boolean
             cancel_on_tap_outside?: boolean
@@ -34,13 +38,14 @@ declare global {
 }
 
 let loading: Promise<void> | null = null
-let started = false
+/** O `nonce` com que o Google foi inicializado. Outro `nonce`, outra inicialização. */
+let startedWith: string | null = null
 
 /*
   O `initialize` do Google é por página, não por componente — chamá-lo de
-  novo faz ele reclamar que "só a última instância vale". Então inicializa
-  uma vez e guarda aqui para onde o token deve ir; a tela troca este
-  ponteiro ao montar, e o Google continua falando com um só.
+  novo faz ele avisar que "só a última instância vale". Então inicializa uma
+  vez por `nonce` (cada um vale uma entrada) e guarda aqui para onde o token
+  deve ir; a tela troca este ponteiro ao montar, e o Google fala com um só.
 */
 let deliverToken: ((idToken: string) => void) | null = null
 let warnFailure: ((error: Error) => void) | null = null
@@ -80,6 +85,7 @@ function loadScript(): Promise<void> {
  */
 export async function drawButton(
   target: HTMLElement,
+  nonce: string,
   onSignIn: (idToken: string) => void,
   onFail: (error: Error) => void,
 ): Promise<void> {
@@ -99,9 +105,10 @@ export async function drawButton(
   deliverToken = onSignIn
   warnFailure = onFail
 
-  if (!started) {
+  if (startedWith !== nonce) {
     id.initialize({
       client_id: CLIENT_ID,
+      nonce,
       callback: (r) => {
         if (r.credential) deliverToken?.(r.credential)
         else warnFailure?.(new Error('o Google não devolveu credencial'))
@@ -114,7 +121,7 @@ export async function drawButton(
       auto_select: false,
       cancel_on_tap_outside: true,
     })
-    started = true
+    startedWith = nonce
   }
 
   // O Google desenha o botão com largura fixa (de 200 a 400 px): mede o espaço do cartão, ou ele vaza no celular.

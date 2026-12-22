@@ -576,12 +576,21 @@ describe('rotas', () => {
   const origin = 'https://web.pinha.test'
   const deviceId = 'web-test-device-0001'
 
+  /** O nonce que a página pede antes de desenhar o botão do Google, com o cookie que o acompanha. */
+  async function signInNonce(app: Awaited<ReturnType<typeof createServer>>) {
+    const response = await app.inject({ method: 'POST', url: '/v1/web/sign-in/nonce', headers: { origin } })
+    assert.equal(response.statusCode, 200, response.body)
+    assert.match(String(response.headers['set-cookie']), /HttpOnly; SameSite=Strict; Max-Age=600/)
+    return { nonce: response.json().data.nonce as string, cookie: String(response.headers['set-cookie']).split(';')[0]! }
+  }
+
   async function signedIn(app: Awaited<ReturnType<typeof createServer>>, sub: string) {
+    const { nonce, cookie: nonceCookie } = await signInNonce(app)
     const response = await app.inject({
       method: 'POST',
       url: '/v1/web/sign-in',
-      headers: { origin },
-      payload: { idToken: await googleToken({ sub, email: `${sub}@exemplo.test`, email_verified: true }), deviceId },
+      headers: { origin, cookie: nonceCookie },
+      payload: { idToken: await googleToken({ sub, email: `${sub}@exemplo.test`, email_verified: true, nonce }), deviceId },
     })
     assert.equal(response.statusCode, 200, response.body)
     trackAccount(response.json().data.account.id)
@@ -604,6 +613,47 @@ describe('rotas', () => {
     const out = await app.inject({ method: 'POST', url: '/v1/web/sign-out', headers: { origin, cookie } })
     assert.equal(out.statusCode, 204)
     assert.equal((await app.inject({ method: 'POST', url: '/v1/web/session', headers: { origin, cookie } })).statusCode, 401)
+    await app.close()
+  })
+
+  it('a entrada no site exige o nonce sorteado aqui, no mesmo navegador, uma vez só', async () => {
+    const app = await createServer()
+    const sub = `web-${Date.now()}-n`
+    const attempt = async (claims: { nonce?: string }, cookie?: string) =>
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/v1/web/sign-in',
+          headers: { origin, ...(cookie ? { cookie } : {}) },
+          payload: { idToken: await googleToken({ sub, email_verified: true, ...claims }), deviceId },
+        })
+      ).json().error.code
+
+    // Token sem nonce, ou com um nonce que a API não sorteou.
+    assert.equal(await attempt({}), 'SIGN_IN_NONCE_INVALID')
+    const first = await signInNonce(app)
+    assert.equal(await attempt({}, first.cookie), 'SOCIAL_TOKEN_INVALID')
+    // O nonce foi gasto na tentativa errada: nem o token certo entra com ele.
+    assert.equal(await attempt({ nonce: first.nonce }, first.cookie), 'SIGN_IN_NONCE_INVALID')
+
+    // Token com o nonce de outro navegador.
+    const mine = await signInNonce(app)
+    const theirs = await signInNonce(app)
+    assert.equal(await attempt({ nonce: theirs.nonce }, mine.cookie), 'SOCIAL_TOKEN_INVALID')
+
+    // Cookie inventado com o nonce lido de um token vazado: não foi sorteado aqui.
+    const forged = 'Abcdefghijklmnopqrstuvwxyz0123456789_-abcd'
+    assert.equal(await attempt({ nonce: forged }, `pinha_nonce=${forged}`), 'SIGN_IN_NONCE_INVALID')
+
+    // O certo entra uma vez; o mesmo token, de novo, não.
+    const right = await signInNonce(app)
+    const token = await googleToken({ sub, email_verified: true, nonce: right.nonce })
+    const send = () => app.inject({ method: 'POST', url: '/v1/web/sign-in', headers: { origin, cookie: right.cookie }, payload: { idToken: token, deviceId } })
+    const ok = await send()
+    assert.equal(ok.statusCode, 200, ok.body)
+    trackAccount(ok.json().data.account.id)
+    assert.match(String(ok.headers['set-cookie']), /pinha_nonce=; Path=\/; HttpOnly; SameSite=Strict; Max-Age=0/)
+    assert.equal((await send()).json().error.code, 'SIGN_IN_NONCE_INVALID')
     await app.close()
   })
 

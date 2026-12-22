@@ -253,6 +253,14 @@ o id da contratação.
 A sessão do site é um cookie `HttpOnly` lido só em `/v1/web/*` (`src/auth/web.ts`).
 As outras rotas seguem com `Authorization`.
 
+**Entrar no site exige `nonce`** (`src/auth/webNonce.ts`). A página pede
+`POST /v1/web/sign-in/nonce` → `{ nonce }`, que também vai num cookie `HttpOnly`
+(`__Host-pinha_nonce`, 10 minutos), e o entrega ao botão do Google, que o põe
+dentro do `id_token`. Em `POST /v1/web/sign-in`, o `nonce` do cookie precisa
+existir em `web_sign_in_nonce` (só o hash), dentro do prazo, e é gasto ali mesmo,
+deu certo ou não; o `id_token` precisa trazer o mesmo valor. Um `id_token` vazado
+não abre sessão de novo, nem com um cookie inventado.
+
 **Testar sem conta no Asaas:** `npm run fake:asaas` abre um provedor de mentira
 com página de pagamento (instruções no próprio script). O Pix gerado na nossa tela
 é pago em `http://127.0.0.1:3350`, o "app do banco" de mentira.
