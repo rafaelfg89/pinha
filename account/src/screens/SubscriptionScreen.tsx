@@ -1,19 +1,22 @@
 import { useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 import { PlanStatus } from '../components/Billing.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { Card, Dialog, Loading, Problem, Row } from '../components/Pieces.tsx'
 import { messageOf, type Account } from '../lib/api.ts'
-import { cancelSubscription, changePlan, loadBilling, requestRefund, type Billing } from '../lib/billing.ts'
+import { cancelSubscription, changePlan, loadBilling, requestRefund, startCardChange, type Billing } from '../lib/billing.ts'
 import { longDay, money } from '../lib/format.ts'
 import { periodLabel, periodOf } from '../lib/planName.ts'
 import { useLoad } from '../lib/useLoad.ts'
 
-type Step = 'cancel' | 'refund' | 'change'
+type Step = 'cancel' | 'refund' | 'change' | 'card'
 
 export function SubscriptionScreen({ account }: { account: Account }) {
   const loaded = useLoad(loadBilling, ['billing'])
   const [changed, setChanged] = useState<Billing | null>(null)
-  const [step, setStep] = useState<Step | null>(null)
+  // Vindo do aviso de renovação recusada, a troca de cartão já abre.
+  const asked = (useLocation().state as { step?: Step } | null)?.step === 'card' ? 'card' : null
+  const [step, setStep] = useState<Step | null>(asked)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -25,6 +28,20 @@ export function SubscriptionScreen({ account }: { account: Account }) {
   const running = sub !== null && ['active', 'past_due', 'cancelled'].includes(billing.state)
   const other = running && sub.renews ? billing.plans.find((p) => p.productId !== sub.productId) : undefined
   const yearly = (productId: string) => periodOf(billing, productId) === 'yearly'
+  const cardChangeable = running && sub.method === 'card' && sub.renews && (billing.state === 'active' || billing.state === 'past_due')
+
+  // O cartão novo é digitado na página de pagamento; daqui só saímos para lá.
+  const openCardPage = () => {
+    setBusy(true)
+    setError(null)
+    startCardChange().then(
+      ({ url }) => window.location.assign(url),
+      (e: unknown) => {
+        setError(messageOf(e))
+        setBusy(false)
+      },
+    )
+  }
 
   const run = (action: () => Promise<Billing>) => {
     setBusy(true)
@@ -86,7 +103,11 @@ export function SubscriptionScreen({ account }: { account: Account }) {
             title={sub.renews ? 'Próxima cobrança' : 'Válida até'}
             detail={`${longDay(sub.paidUntil)}.${sub.renews && yearly(sub.nextProductId ?? sub.productId) ? ' Avisamos 30 dias antes.' : ''}`}
           />
-          <Row title="Pagamento" detail={sub.method === 'pix' ? 'Pix' : `Cartão final ${sub.cardLastDigits ?? '••••'}`} />
+          <Row
+            title="Pagamento"
+            detail={sub.method === 'pix' ? 'Pix' : sub.cardLastDigits ? `Cartão final ${sub.cardLastDigits}` : 'Cartão de crédito'}
+            action={cardChangeable ? <button className="link" onClick={() => setStep('card')}>Trocar o cartão</button> : undefined}
+          />
         </Card>
       )}
 
@@ -133,6 +154,26 @@ export function SubscriptionScreen({ account }: { account: Account }) {
         <Dialog title="Devolver o valor?" onClose={close}>
           <p>A assinatura termina agora, e o valor inteiro volta pela mesma forma de pagamento. Mandamos a confirmação para {account.email ?? 'o seu e-mail'}.</p>
           {confirm('Pedir devolução', requestRefund, true)}
+        </Dialog>
+      )}
+      {step === 'card' && sub && cardChangeable && (
+        <Dialog title="Trocar o cartão?" onClose={close}>
+          <ul className="points">
+            {billing.state === 'past_due' ? (
+              <Point title="Hoje">A renovação pendente é paga no cartão novo, e tudo continua de onde parou.</Point>
+            ) : (
+              <Point title="Nada é cobrado agora">A próxima cobrança, em {longDay(sub.paidUntil)}, já vai para o cartão novo.</Point>
+            )}
+            <Point title="O cartão antigo">Deixa de ser cobrado assim que o novo for confirmado.</Point>
+            <Point title="Seu plano">Continua o mesmo, com os dias que você já pagou.</Point>
+          </ul>
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="dialog__actions">
+            <button className="button button--line" onClick={close} disabled={busy} autoFocus>Agora não</button>
+            <button className="button button--ink" onClick={openCardPage} disabled={busy}>
+              {busy ? 'Abrindo o pagamento…' : 'Continuar para o cartão novo'}
+            </button>
+          </div>
         </Dialog>
       )}
       {step === 'change' && sub && other && (

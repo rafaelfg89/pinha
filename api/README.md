@@ -225,12 +225,30 @@ com `meta.receivedBytes`), `UPLOAD_CHECKSUM_MISMATCH`, `BOOK_DRM_PROTECTED`,
 | `GET /v1/billing/pix/:id` | o QR Code (PNG em base64) e o código copia e cola, pedidos ao Asaas na hora; ou `{ status: paid }` |
 | `GET /v1/billing/checkout/:id` | `{ status: paid \| waiting }`, perguntado ao Asaas na hora |
 | `POST /v1/billing/change-plan` | `{ productId }`, vale na próxima cobrança |
+| `POST /v1/billing/card-change` | → `{ subscriptionId, url }`: o cartão novo, numa página do Asaas. Clicar de novo devolve a mesma página enquanto ela vale |
 | `POST /v1/billing/cancel` · `refund` | para de renovar · devolve em até 7 dias |
 | `POST /v1/webhooks/asaas` | avisos do Asaas, com o segredo em `asaas-access-token` |
 
 **O número do cartão nunca passa por aqui.** Nome e CPF do Pix passam, sem ficar. E um aviso nunca libera nada
 sozinho: ele só diz onde olhar, e `syncSubscription` pergunta ao Asaas e
 recalcula tudo. É o mesmo caminho da volta do pagamento e do laço de hora em hora.
+
+**Trocar o cartão.** O Asaas só troca o cartão de uma recorrência recebendo o
+número, ou um token feito com ele, pelo nosso servidor. Então a troca é uma
+contratação nova (`web_subscription.replaces_id`), na página do Asaas, do mesmo
+plano, cuja primeira cobrança é o fim do período pago (`starts_after`). Com a
+renovação já recusada, a primeira cobrança é hoje e o período emenda no
+anterior. Quando o Asaas confirma a nova, `finishCardChange` encerra a
+recorrência antiga, tira do ar a cobrança atrasada dela e marca `replaced_by_id`,
+numa transação com a linha travada: uma recorrência por vez. Se uma segunda troca
+for confirmada depois, ela é desfeita e o que cobrou volta. A renovação antiga paga
+com atraso depois da troca também volta (`escaped`). O prazo de 7 dias para desistir
+conta do primeiro pagamento da assinatura, em qualquer cartão.
+
+No Asaas, o cliente do Pix leva em `externalReference` o pseudônimo da conta
+(`L-XXXXXX`, o mesmo do backoffice), nunca o id interno. Nada lê esse campo de
+volta: a cobrança acha a conta pelo `externalReference` da própria cobrança, que é
+o id da contratação.
 
 A sessão do site é um cookie `HttpOnly` lido só em `/v1/web/*` (`src/auth/web.ts`).
 As outras rotas seguem com `Authorization`.

@@ -32,9 +32,14 @@ export function PlanStatus({ billing, action }: { billing: Billing; action?: Rea
         tone="attention"
         tag="Pagamento pendente"
         title="Seu cartão não passou na renovação"
-        action={sub.payUrl ? <a className="button button--ink" href={sub.payUrl}>Resolver agora</a> : undefined}
+        action={
+          <div className="plan-card__actions">
+            <Link className="button button--ink" to="/subscription" state={{ step: 'card' }}>Trocar o cartão</Link>
+            {sub.payUrl && <a className="link" href={sub.payUrl}>Tentar no mesmo cartão</a>}
+          </div>
+        }
       >
-        Tudo segue funcionando até {longDay(sub.graceUntil!)}. Pague até lá para continuar.
+        Tudo segue funcionando até {longDay(sub.graceUntil!)}. Troque o cartão ou tente de novo no mesmo até lá.
       </PlanCard>
     )
   }

@@ -48,6 +48,8 @@ export type PixToPay =
   | { status: 'waiting'; image: string; code: string; expiresAt: string | null; amountCents: number; productId: string }
 export const pixToPay = (id: string) => call<PixToPay>('GET', `/v1/billing/pix/${id}`)
 export const checkoutStatus = (id: string) => call<{ status: 'paid' | 'waiting' }>('GET', `/v1/billing/checkout/${id}`)
+/** Cartão novo: também na página do Asaas. A volta cai em `/payment?purpose=card`. */
+export const startCardChange = () => call<{ subscriptionId: string; url: string }>('POST', '/v1/billing/card-change', {})
 export const changePlan = (productId: string) => call<Billing>('POST', '/v1/billing/change-plan', { productId })
 export const cancelSubscription = () => call<Billing>('POST', '/v1/billing/cancel', {})
 export const requestRefund = () => call<Billing>('POST', '/v1/billing/refund', {})

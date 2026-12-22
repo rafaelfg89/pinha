@@ -97,11 +97,14 @@ export type CheckoutInput = {
   period: Period
   /** `AAAA-MM-DD`: a primeira cobrança do cartão. */
   firstDueOn: string
+  /** Troca de cartão: a volta mostra outra tela. */
+  purpose?: 'subscribe' | 'card_change'
 }
 
 /** Abre a página de pagamento do cartão, que renova sozinho. */
 export async function createCheckout(input: CheckoutInput): Promise<{ id: string; url: string }> {
-  const back = (result: string) => `${env.ACCOUNT_URL}/payment?subscription=${input.reference}&result=${result}`
+  const purpose = input.purpose === 'card_change' ? '&purpose=card' : ''
+  const back = (result: string) => `${env.ACCOUNT_URL}/payment?subscription=${input.reference}&result=${result}${purpose}`
   const response = await call('POST', '/v3/checkouts', {
     billingTypes: ['CREDIT_CARD'],
     chargeTypes: ['RECURRENT'],

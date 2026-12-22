@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { env } from '../env.ts'
-import { cancelledMail, paymentFailedMail, refundedMail, renderMail, renewalMail, welcomeMail, type Mail } from './mail.ts'
+import { cancelledMail, cardChangedMail, paymentFailedMail, refundedMail, renderMail, renewalMail, welcomeMail, type Mail } from './mail.ts'
 
 const until = new Date('2027-12-22T15:00:00Z')
 const site = new URL(env.ACCOUNT_URL).origin
@@ -43,6 +43,18 @@ describe('e-mails da assinatura', () => {
     assert.equal(pix.subject, 'Sua Pinha Cloud vai até 22 de dezembro de 2027')
     assert.equal(pix.badge?.label, 'Termina em 30 dias')
     assert.equal(pix.rows, undefined)
+  })
+
+  it('troca de cartão confirma o cartão novo e a próxima cobrança', () => {
+    const mail = cardChangedMail({ cardLastDigits: '1111', nextChargeOn: until, period: 'yearly', amountCents: 5990 })
+    assert.equal(mail.subject, 'Cartão trocado')
+    assert.deepEqual(mail.rows, [
+      ['Cartão', 'Final 1111'],
+      ['Plano', 'Anual'],
+      ['Valor', 'R$ 59,90'],
+      ['Próxima cobrança', '22 de dezembro de 2027'],
+    ])
+    assert.match(renderMail(mail).text, /Não foi você\?/)
   })
 
   it('cancelamento diz até quando os livros ficam para baixar', () => {
