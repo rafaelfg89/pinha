@@ -28,6 +28,15 @@ async function person(name: string, avatar = 1) {
   return { id, publicId: p.publicId }
 }
 
+/**
+ * O banco dos testes é o mesmo dos testes de ponta a ponta, e as denúncias
+ * deles se acumulam. A fila mostra as 200 de prazo mais curto: com prazo
+ * vencido, as deste teste vêm na frente, não importa quantas existam.
+ */
+async function toFront(reportId: string) {
+  await db.update(contentReport).set({ dueAt: new Date(Date.now() - 86_400_000) }).where(eq(contentReport.id, reportId))
+}
+
 /** Um clube com dono, uma participante, uma mensagem dela e a denúncia do dono. */
 async function scene() {
   const o = await person('Marina', 3)
@@ -39,6 +48,7 @@ async function scene() {
   const stageId = (await clubDetail(db, o.id, clubId)).book!.stages[0]!.id
   const post = await createPost(db, d.id, clubId, stageId, { body: 'Uma mensagem fora do tom.' })
   const report = await reportPost(db, o.id, clubId, post.id, { reason: 'offense' })
+  await toFront(report.id)
   return { owner: o, duda: d, clubId, stageId, postId: post.id, reportId: report.id }
 }
 
@@ -52,6 +62,7 @@ before(async () => {
 
 after(async () => {
   await app.close()
+  if (clubs.length) await db.delete(contentReport).where(inArray(contentReport.clubId, clubs))
   if (clubs.length) await db.delete(club).where(inArray(club.id, clubs))
   await cleanupAccounts()
   if (admins.length) {
@@ -121,6 +132,7 @@ describe('denúncia de link de compra', () => {
     const linkId = (await clubDetail(db, s.duda.id, s.clubId)).book!.links[0]!.id
     await assert.rejects(reportLink(db, s.owner.id, s.clubId, linkId, { reason: 'scam' }), code('REPORT_OWN_LINK'))
     const first = await reportLink(db, s.duda.id, s.clubId, linkId, { reason: 'scam', note: 'pede senha do banco' })
+    await toFront(first.id)
     assert.equal((await reportLink(db, s.duda.id, s.clubId, linkId, { reason: 'scam' })).id, first.id, 'denunciar de novo duplicou')
     const [row] = await db.select().from(contentReport).where(eq(contentReport.id, first.id))
     assert.equal(row!.reportedId, s.owner.id)

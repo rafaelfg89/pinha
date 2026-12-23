@@ -185,6 +185,35 @@ async function requireProfile(db: Database | Transaction, accountId: string) {
 
 export type StageInput = { firstChapter: number; lastChapter: number; dueOn: string }
 export type BookInput = { title: string; author?: string | null; isbn?: string | null; coverUrl?: string | null; chapters: number }
+/** Livro da fila: ainda sem capítulos nem cronograma. */
+export type UpcomingInput = Omit<BookInput, 'chapters'>
+export type JoinPolicy = 'invite' | 'approval' | 'open'
+/** Quantos livros cabem na fila dos próximos. */
+const MAX_UPCOMING = 10
+
+function checkUpcoming(books: UpcomingInput[]) {
+  const bad = (message: string, userMessage: string) => errors.invalid('CLUB_BOOKS_INVALID', message, { userMessage })
+  if (books.length > MAX_UPCOMING) throw bad('Fila longa demais', `Coloque até ${MAX_UPCOMING} livros na fila.`)
+  for (const b of books) {
+    if (!b.title.trim() || b.title.length > 200 || (b.author?.length ?? 0) > 200) throw bad('Livro sem título', 'Escolha os livros pela busca.')
+    if (b.isbn && !/^[\dXx-]{10,17}$/.test(b.isbn)) throw bad('ISBN inválido', 'Confira o ISBN.')
+    if (b.coverUrl && !safeHttpsUrl(b.coverUrl, COVER_HOSTS)) throw bad('Capa de origem desconhecida', 'Escolha a capa pela busca de livros.')
+  }
+}
+
+const upcomingRows = (clubId: string, books: UpcomingInput[]) =>
+  books.map((b, i) => ({ clubId, title: b.title.trim(), author: b.author?.trim() || null, isbn: b.isbn || null, coverUrl: b.coverUrl || null, chapters: 0, current: false, upcomingPosition: i + 1 }))
+
+/** Nome e sobre do clube: valem ao criar e ao mudar nos ajustes. */
+function clubTexts(input: { name: string; about?: string | null }) {
+  const name = nameShape(input.name)
+  const badName = () => errors.invalid('CLUB_NAME_INVALID', 'Nome do clube', { userMessage: 'Dê ao clube um nome de 3 a 60 letras, sem links.' })
+  if (name.length < 3 || name.length > 60) throw badName()
+  checkName(name, badName)
+  const about = input.about ? input.about.trim().slice(0, 280) || null : null
+  if (about && hasHateTerm(about)) throw textNotAllowed()
+  return { name, about }
+}
 
 function checkBook(book: BookInput, stages: StageInput[]) {
   const bad = (message: string, userMessage: string) => errors.invalid('CLUB_SCHEDULE_INVALID', message, { userMessage })
@@ -210,20 +239,29 @@ function checkBook(book: BookInput, stages: StageInput[]) {
 export async function createClub(
   db: Database,
   accountId: string,
-  input: { name: string; about?: string | null; joinPolicy: 'invite' | 'approval'; book: BookInput; stages: StageInput[] },
+  input: {
+    name: string
+    about?: string | null
+    joinPolicy: JoinPolicy
+    /** Quer aparecer na busca: entra na fila da revisão. */
+    listed?: boolean
+    book: BookInput
+    stages: StageInput[]
+    upcoming?: UpcomingInput[]
+    links?: LinkInput[]
+  },
 ): Promise<{ clubId: string }> {
   const access = await cloudAccess(db, accountId)
   if (access.mode !== 'full') {
     throw new DomainError(402, 'CLUB_CREATE_REQUIRES_CLOUD', 'Criar clube é da Pinha Cloud', { userMessage: 'Criar clube faz parte da Pinha Cloud.' })
   }
   await requireProfile(db, accountId)
-  const name = nameShape(input.name)
-  const badName = () => errors.invalid('CLUB_NAME_INVALID', 'Nome do clube', { userMessage: 'Dê ao clube um nome de 3 a 60 letras, sem links.' })
-  if (name.length < 3 || name.length > 60) throw badName()
-  checkName(name, badName)
-  const about = input.about ? input.about.trim().slice(0, 280) : null
-  if (about && hasHateTerm(about)) throw textNotAllowed()
+  const { name, about } = clubTexts(input)
   checkBook(input.book, input.stages)
+  const upcoming = input.upcoming ?? []
+  checkUpcoming(upcoming)
+  const links = cleanLinks(input.links ?? [])
+  const now = new Date()
 
   return db.transaction(async (tx) => {
     // A trava por conta faz dois pedidos ao mesmo tempo contarem um depois do outro:
@@ -235,13 +273,18 @@ export async function createClub(
       .innerJoin(club, eq(club.id, clubMember.clubId))
       .where(and(eq(clubMember.accountId, accountId), eq(clubMember.role, 'owner'), ne(club.status, 'closed')))) as [{ owned: number }]
     if (owned >= MAX_OWNED_CLUBS) throw errors.conflict('CLUB_OWNER_LIMIT', 'Clubes demais', { userMessage: `Você já cuida de ${MAX_OWNED_CLUBS} clubes.` })
-    const [c] = await tx.insert(club).values({ name, about, joinPolicy: input.joinPolicy }).returning({ id: club.id })
+    const [c] = await tx
+      .insert(club)
+      .values({ name, about, joinPolicy: input.joinPolicy, listing: input.listed ? 'pending' : 'hidden', listingRequestedAt: input.listed ? now : null })
+      .returning({ id: club.id })
     await tx.insert(clubMember).values({ clubId: c!.id, accountId, role: 'owner' })
     const [b] = await tx
       .insert(clubBook)
       .values({ clubId: c!.id, title: input.book.title.trim(), author: input.book.author?.trim() || null, isbn: input.book.isbn || null, coverUrl: input.book.coverUrl || null, chapters: input.book.chapters })
       .returning({ id: clubBook.id })
     await tx.insert(clubStage).values(input.stages.map((s, i) => ({ bookId: b!.id, position: i + 1, ...s })))
+    if (upcoming.length) await tx.insert(clubBook).values(upcomingRows(c!.id, upcoming))
+    if (links.length) await tx.insert(clubBookLink).values(links.map((l) => ({ bookId: b!.id, ...l })))
     return { clubId: c!.id }
   })
 }
@@ -340,10 +383,23 @@ export async function clubDetail(db: Database, accountId: string, clubId: string
     .innerJoin(publicProfile, eq(publicProfile.accountId, clubMember.accountId))
     .where(and(eq(clubMember.clubId, clubId), eq(clubMember.role, 'owner')))
     .limit(1)
+  const others = reading
+    ? await db
+        .select({ id: clubBook.id, title: clubBook.title, author: clubBook.author, coverUrl: clubBook.coverUrl, upcomingPosition: clubBook.upcomingPosition })
+        .from(clubBook)
+        .where(and(eq(clubBook.clubId, clubId), eq(clubBook.current, false)))
+        .orderBy(asc(clubBook.upcomingPosition), desc(clubBook.createdAt))
+    : []
+  const book = (b: (typeof others)[number]) => ({ id: b.id, title: b.title, author: b.author, coverUrl: b.coverUrl })
   return {
     id: c.id,
     name: c.name,
     owner: owner ?? null,
+    listing: c.listing,
+    /** Os próximos da fila, em ordem. */
+    upcoming: others.filter((b) => b.upcomingPosition !== null).map(book),
+    /** Os já lidos, do mais recente ao mais antigo. */
+    shelf: others.filter((b) => b.upcomingPosition === null).slice(0, 30).map(book),
     about: c.about,
     status: c.status,
     joinPolicy: c.joinPolicy,
@@ -563,24 +619,35 @@ export async function leaveClub(db: Database, accountId: string, clubId: string)
  * Link da Amazon com etiqueta de afiliado volta com aviso: a regra deles não
  * paga clique vindo de app, e o certo é apontar para a página do criador.
  */
-export async function setBookLinks(db: Database, accountId: string, clubId: string, links: Array<{ label: string; url: string; partnership: boolean }>) {
-  // Só quem criou: os links de parceria são a comissão dele (docs/CLUBES-DE-LEITURA.md).
-  const { club: c, member } = await requireManager(db, accountId, clubId)
-  if (member.role !== 'owner') throw errors.forbidden('CLUB_OWNER_ONLY', 'Só o dono põe onde comprar', { userMessage: 'Só quem criou o clube pode mudar onde comprar.' })
-  requireWritable(c)
+export type LinkInput = { label?: string | null; url: string; partnership: boolean }
+
+/**
+ * Confere os links antes de gravar, ao criar o clube ou ao mudar onde comprar.
+ * O rótulo é opcional (o botão usa o nome da livraria ou de quem criou); sem
+ * ele, fica o nome da livraria ou o domínio, só para o backoffice.
+ */
+function cleanLinks(links: LinkInput[]) {
   if (links.length > 3) throw errors.invalid('BOOK_LINKS_LIMIT', 'Até três links', { userMessage: 'Coloque até três lugares para comprar.' })
-  const clean = links.map((l) => {
+  return links.map((l) => {
     const url = safeHttpsUrl(l.url)
     // Domínio em punycode (xn--) é o disfarce clássico de uma loja falsa com letra parecida.
     if (url && new URL(url).hostname.split('.').some((p) => p.startsWith('xn--'))) throw errors.invalid('BOOK_LINK_INVALID', 'Domínio com caracteres disfarçados', { userMessage: 'Use o endereço normal da loja.' })
     if (url && isShortener(new URL(url).hostname.toLowerCase())) {
       throw errors.invalid('BOOK_LINK_SHORT', 'Link encurtado', { userMessage: 'Cole o endereço completo da página do livro, sem encurtador.' })
     }
-    const label = nameShape(l.label)
-    if (!url || !label || label.length > 40) throw errors.invalid('BOOK_LINK_INVALID', 'Link inválido', { userMessage: 'Use um endereço que comece com https://.' })
+    if (!url) throw errors.invalid('BOOK_LINK_INVALID', 'Link inválido', { userMessage: 'Use um endereço que comece com https://.' })
+    const label = (nameShape(l.label ?? '') || storeOf(url) || displayHost(url)).slice(0, 40)
     if (hasOffensiveTerm(label)) throw textNotAllowed()
     return { label, url, partnership: l.partnership }
   })
+}
+
+export async function setBookLinks(db: Database, accountId: string, clubId: string, links: LinkInput[]) {
+  // Só quem criou: os links de parceria são a comissão dele (docs/CLUBES-DE-LEITURA.md).
+  const { club: c, member } = await requireManager(db, accountId, clubId)
+  if (member.role !== 'owner') throw errors.forbidden('CLUB_OWNER_ONLY', 'Só o dono põe onde comprar', { userMessage: 'Só quem criou o clube pode mudar onde comprar.' })
+  requireWritable(c)
+  const clean = cleanLinks(links)
   // Link tirado pela moderação não volta ao clube, nem salvo de novo.
   if (clean.length) {
     const removed = await db
@@ -734,4 +801,168 @@ export async function exportClubMemberships(db: Database, accountId: string) {
 export async function pseudonymOf(db: Database, accountId: string): Promise<string | null> {
   const [row] = await db.select({ p: account.pseudonym }).from(account).where(eq(account.id, accountId)).limit(1)
   return row?.p ?? null
+}
+
+// ------------------------------------------------- ajustes, fila e busca
+
+/** Só quem criou o clube muda ajustes, fila de livros e onde comprar. */
+async function requireOwner(db: Database | Transaction, accountId: string, clubId: string, message = 'Só quem criou o clube pode mudar isso.') {
+  const found = await requireMember(db, accountId, clubId)
+  if (found.member.role !== 'owner') throw errors.forbidden('CLUB_OWNER_ONLY', 'Só o dono', { userMessage: message })
+  requireWritable(found.club)
+  return found
+}
+
+/**
+ * Ajustes do clube. Pedir para aparecer na busca põe o clube na revisão; mudar
+ * nome ou sobre de um clube que está (ou pediu para estar) na busca também volta
+ * para a revisão, senão bastava ser aprovado com um nome e trocar depois.
+ */
+export async function updateClubSettings(
+  db: Database,
+  accountId: string,
+  clubId: string,
+  input: { name?: string; about?: string | null; joinPolicy?: JoinPolicy; listed?: boolean },
+) {
+  const { club: c } = await requireOwner(db, accountId, clubId)
+  const texts = clubTexts({ name: input.name ?? c.name, about: input.about === undefined ? c.about : input.about })
+  const textChanged = texts.name !== c.name || texts.about !== c.about
+  const now = new Date()
+  let listing = c.listing
+  let requestedAt = c.listingRequestedAt
+  if (input.listed === false) listing = 'hidden'
+  else if (input.listed === true && (c.listing === 'hidden' || c.listing === 'rejected')) listing = 'pending'
+  if (textChanged && (listing === 'listed' || listing === 'pending')) listing = 'pending'
+  if (listing === 'pending' && (c.listing !== 'pending' || textChanged)) requestedAt = now
+  await db
+    .update(club)
+    .set({ name: texts.name, about: texts.about, joinPolicy: input.joinPolicy ?? c.joinPolicy, listing, listingRequestedAt: requestedAt })
+    .where(eq(club.id, clubId))
+  return { name: texts.name, about: texts.about, joinPolicy: input.joinPolicy ?? c.joinPolicy, listing }
+}
+
+/** A fila dos próximos livros, na ordem escolhida. Troca a fila inteira. */
+export async function setUpcomingBooks(db: Database, accountId: string, clubId: string, books: UpcomingInput[]) {
+  await requireOwner(db, accountId, clubId, 'Só quem criou o clube muda os livros.')
+  checkUpcoming(books)
+  await db.transaction(async (tx) => {
+    await tx.delete(clubBook).where(and(eq(clubBook.clubId, clubId), eq(clubBook.current, false), sql`${clubBook.upcomingPosition} is not null`))
+    if (books.length) await tx.insert(clubBook).values(upcomingRows(clubId, books))
+  })
+}
+
+/**
+ * Começa o primeiro livro da fila, com o cronograma dele. O atual vai para a
+ * estante (as conversas ficam), e o capítulo de cada pessoa recomeça.
+ */
+export async function startNextBook(db: Database, accountId: string, clubId: string, input: { chapters: number; stages: StageInput[] }) {
+  await requireOwner(db, accountId, clubId, 'Só quem criou o clube muda os livros.')
+  return db.transaction(async (tx) => {
+    await tx.select({ id: club.id }).from(club).where(eq(club.id, clubId)).for('update')
+    const [next] = await tx
+      .select()
+      .from(clubBook)
+      .where(and(eq(clubBook.clubId, clubId), eq(clubBook.current, false), sql`${clubBook.upcomingPosition} is not null`))
+      .orderBy(asc(clubBook.upcomingPosition))
+      .limit(1)
+    if (!next) throw errors.conflict('CLUB_NO_NEXT_BOOK', 'Fila vazia', { userMessage: 'Coloque um livro na fila antes.' })
+    checkBook({ title: next.title, author: next.author, isbn: next.isbn, coverUrl: next.coverUrl, chapters: input.chapters }, input.stages)
+    await tx.update(clubBook).set({ current: false }).where(and(eq(clubBook.clubId, clubId), eq(clubBook.current, true)))
+    await tx.update(clubBook).set({ current: true, upcomingPosition: null, chapters: input.chapters }).where(eq(clubBook.id, next.id))
+    await tx.insert(clubStage).values(input.stages.map((s, i) => ({ bookId: next.id, position: i + 1, ...s })))
+    await tx.update(clubMember).set({ progressChapter: null, updatedAt: new Date() }).where(eq(clubMember.clubId, clubId))
+    return { bookId: next.id }
+  })
+}
+
+/** O que a busca mostra de um clube: nunca a conversa, nem quem participa. */
+async function publicCards(db: Database | Transaction, accountId: string, rows: Club[]) {
+  if (rows.length === 0) return []
+  const ids = rows.map((r) => r.id)
+  const [books, owners, counts, mine] = await Promise.all([
+    db.select({ clubId: clubBook.clubId, title: clubBook.title, author: clubBook.author, coverUrl: clubBook.coverUrl, current: clubBook.current, upcomingPosition: clubBook.upcomingPosition })
+      .from(clubBook)
+      .where(and(inArray(clubBook.clubId, ids), sql`(${clubBook.current} or ${clubBook.upcomingPosition} is not null)`))
+      .orderBy(asc(clubBook.upcomingPosition)),
+    db.select({ clubId: clubMember.clubId, displayName: publicProfile.displayName, avatar: publicProfile.avatar })
+      .from(clubMember)
+      .innerJoin(publicProfile, eq(publicProfile.accountId, clubMember.accountId))
+      .where(and(inArray(clubMember.clubId, ids), eq(clubMember.role, 'owner'))),
+    db.select({ clubId: clubMember.clubId, n: count() }).from(clubMember).where(and(inArray(clubMember.clubId, ids), eq(clubMember.status, 'active'))).groupBy(clubMember.clubId),
+    db.select({ clubId: clubMember.clubId, status: clubMember.status }).from(clubMember).where(and(inArray(clubMember.clubId, ids), eq(clubMember.accountId, accountId))),
+  ])
+  const pick = (b: (typeof books)[number]) => ({ title: b.title, author: b.author, coverUrl: b.coverUrl })
+  return rows.map((c) => {
+    const own = books.filter((b) => b.clubId === c.id)
+    const current = own.find((b) => b.current)
+    const owner = owners.find((o) => o.clubId === c.id)
+    return {
+      id: c.id,
+      name: c.name,
+      about: c.about,
+      joinPolicy: c.joinPolicy,
+      members: counts.find((x) => x.clubId === c.id)?.n ?? 0,
+      memberLimit: c.memberLimit,
+      owner: owner ? { displayName: owner.displayName, avatar: owner.avatar } : null,
+      book: current ? pick(current) : null,
+      upcoming: own.filter((b) => !b.current).map(pick),
+      membership: mine.find((m) => m.clubId === c.id)?.status ?? null,
+    }
+  })
+}
+
+const visibleInSearch = and(eq(club.listing, 'listed'), eq(club.status, 'active'))
+
+/**
+ * A busca de clubes: só os aprovados na revisão e em dia. Procura pelo nome do
+ * clube ou do livro atual. Quem foi tirado de um clube não o vê de novo.
+ */
+export async function discoverClubs(db: Database, accountId: string, input: { q?: string | null; access?: 'all' | 'open' | 'approval' }) {
+  const q = (input.q ?? '').trim().slice(0, 80)
+  const like = `%${q.replace(/[\\%_]/g, (ch) => '\\' + ch)}%`
+  const access = input.access === 'open' ? eq(club.joinPolicy, 'open') : input.access === 'approval' ? inArray(club.joinPolicy, ['invite', 'approval']) : undefined
+  const removed = db.select({ id: clubMember.clubId }).from(clubMember).where(and(eq(clubMember.accountId, accountId), eq(clubMember.status, 'removed')))
+  const matching = q
+    ? sql`(${club.name} ilike ${like} or exists (select 1 from club_book b where b.club_id = ${club.id} and b.current and b.title ilike ${like}))`
+    : undefined
+  const rows = await db
+    .select()
+    .from(club)
+    .where(and(visibleInSearch, access, matching, sql`${club.id} not in (${removed})`))
+    .orderBy(desc(club.listingReviewedAt))
+    .limit(50)
+  const cards = await publicCards(db, accountId, rows)
+  return cards.sort((a, b) => b.members - a.members)
+}
+
+/** Um clube da busca, antes de entrar. Fora da busca, só para quem já participa. */
+export async function publicClub(db: Database, accountId: string, clubId: string) {
+  const [c] = await db.select().from(club).where(eq(club.id, clubId)).limit(1)
+  if (!c) throw clubNotFound()
+  const [me] = await db.select({ status: clubMember.status }).from(clubMember).where(and(eq(clubMember.clubId, clubId), eq(clubMember.accountId, accountId))).limit(1)
+  const inSearch = c.listing === 'listed' && c.status === 'active'
+  if (me?.status === 'removed' || (!inSearch && me?.status !== 'active')) throw clubNotFound()
+  const [card] = await publicCards(db, accountId, [c])
+  return card!
+}
+
+/**
+ * Entrar pela busca. Clube aberto: entra na hora (ou na lista de espera, se
+ * cheio). Por convite ou com aprovação: vira pedido, e quem cuida aprova.
+ */
+export async function joinListedClub(db: Database, accountId: string, clubId: string): Promise<{ clubId: string; membership: Member['status'] }> {
+  await requireProfile(db, accountId)
+  return db.transaction(async (tx) => {
+    const [c] = await tx.select().from(club).where(and(eq(club.id, clubId), visibleInSearch)).limit(1).for('update')
+    if (!c) throw clubNotFound()
+    const [existing] = await tx.select().from(clubMember).where(and(eq(clubMember.clubId, clubId), eq(clubMember.accountId, accountId))).limit(1)
+    // Quem foi tirado do clube não volta pela busca: a moderação decidiu.
+    if (existing?.status === 'removed') throw clubNotFound()
+    if (existing) return { clubId, membership: existing.status }
+    const full = (await activeCount(tx, clubId)) >= c.memberLimit
+    const status: Member['status'] = c.joinPolicy === 'open' ? (full ? 'waitlisted' : 'active') : 'pending'
+    await tx.insert(clubMember).values({ clubId, accountId, status })
+    if (status === 'pending') await notify(tx, await managersOf(tx, clubId), 'join_request', { clubId })
+    return { clubId, membership: status }
+  })
 }

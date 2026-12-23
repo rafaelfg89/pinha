@@ -210,6 +210,8 @@ export function clubRouteFor(data: Record<string, unknown> | undefined): string 
   if (!clubId) return typeof data.kind === 'string' ? '/clubs' : null
   if (data.kind === 'room_open' && id(data.meetingId)) return `/clubs/${clubId}/meeting/${data.meetingId}`
   if (data.kind === 'reply' && id(data.stageId)) return `/clubs/${clubId}/stage/${data.stageId}`
+  // Recusado na revisão da busca: os ajustes, onde quem criou muda o nome ou o sobre e pede de novo.
+  if (data.kind === 'club_listing_rejected') return `/clubs/${clubId}/settings`
   return `/clubs/${clubId}`
 }
 

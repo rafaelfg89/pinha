@@ -7,6 +7,15 @@ export type Membership = 'active' | 'pending' | 'waitlisted' | 'removed'
 export type ReactionKind = 'agree' | 'love' | 'hmm'
 export type ReportReason = 'spoiler' | 'offense' | 'spam' | 'inappropriate' | 'other'
 export type LinkReportReason = 'scam' | 'spam' | 'inappropriate' | 'other'
+/** Aberto: qualquer pessoa com conta entra. Por convite e com aprovação: fechados. */
+export type JoinPolicy = 'invite' | 'approval' | 'open'
+/** Na busca: pedido em revisão, aprovado, recusado ou fora. */
+export type Listing = 'hidden' | 'pending' | 'listed' | 'rejected'
+export const JOIN_POLICIES: JoinPolicy[] = ['open', 'invite', 'approval']
+/** Quantos livros cabem na fila dos próximos (o servidor confere). */
+export const MAX_UPCOMING = 10
+/** Quantos lugares para comprar um livro pode ter. */
+export const MAX_LINKS = 3
 
 export const REACTIONS: ReactionKind[] = ['agree', 'love', 'hmm']
 export const REPORT_REASONS: ReportReason[] = ['spoiler', 'offense', 'spam', 'inappropriate', 'other']
@@ -48,12 +57,25 @@ export interface Person {
   role: Role
 }
 
+/** Um livro da fila ou da estante do clube. */
+export interface ClubBookRef {
+  id: string
+  title: string
+  author: string | null
+  coverUrl: string | null
+}
+
 export interface ClubDetail {
   id: string
   name: string
   about: string | null
   status: ClubSummary['status']
-  joinPolicy: 'invite' | 'approval'
+  joinPolicy: JoinPolicy
+  listing: Listing
+  /** Os próximos da fila, em ordem. */
+  upcoming: ClubBookRef[]
+  /** Os já lidos, do mais recente ao mais antigo. */
+  shelf: ClubBookRef[]
   memberLimit: number
   members: number
   people: Person[]
@@ -121,18 +143,50 @@ export interface Meeting {
 export interface InvitePreview {
   name: string
   about: string | null
-  joinPolicy: 'invite' | 'approval'
+  joinPolicy: JoinPolicy
   members: number
   owner: { displayName: string; avatar: number } | null
   book: { title: string; author: string | null; coverUrl: string | null } | null
 }
 
+/** Livro escolhido pela busca, ainda sem capítulos. */
+export interface PickedBook {
+  title: string
+  author: string | null
+  isbn: string | null
+  coverUrl: string | null
+}
+
+/** Um lugar para comprar. O rótulo é opcional: o botão usa o nome da livraria ou de quem criou. */
+export interface NewLink {
+  url: string
+  partnership: boolean
+}
+
 export interface NewClub {
   name: string
   about?: string | null
-  joinPolicy: 'invite' | 'approval'
+  joinPolicy: JoinPolicy
+  /** Pedir para aparecer na busca: entra na revisão. */
+  listed?: boolean
   book: { title: string; author?: string | null; isbn?: string | null; coverUrl?: string | null; chapters: number }
   stages: { firstChapter: number; lastChapter: number; dueOn: string }[]
+  upcoming?: PickedBook[]
+  links?: NewLink[]
+}
+
+/** O que a busca mostra de um clube: nunca a conversa, nem quem participa. */
+export interface PublicClub {
+  id: string
+  name: string
+  about: string | null
+  joinPolicy: JoinPolicy
+  members: number
+  memberLimit: number
+  owner: { displayName: string; avatar: number } | null
+  book: { title: string; author: string | null; coverUrl: string | null } | null
+  upcoming: { title: string; author: string | null; coverUrl: string | null }[]
+  membership: Membership | null
 }
 
 export interface NoticePreferences {
@@ -216,7 +270,13 @@ export const CLUB_ERROR_CODES = [
   'NAME_RESERVED',
   'TEXT_NOT_ALLOWED',
   'BOOK_LINK_NOT_FOUND',
-  'REPORT_OWN_LINK'
+  'REPORT_OWN_LINK',
+  'CLUB_BOOKS_INVALID',
+  'CLUB_NO_NEXT_BOOK',
+  'BOOK_LINK_SHORT',
+  'BOOK_LINK_REMOVED',
+  'BOOK_LINK_INVALID',
+  'BOOK_LINKS_LIMIT'
 ]
 
 /** Salas aceitas, as mesmas do servidor (api/src/modules/meetings.ts). */

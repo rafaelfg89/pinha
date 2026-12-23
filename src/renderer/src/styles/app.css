@@ -3213,6 +3213,95 @@ a.btn {
   gap: 12px;
   min-height: 56px;
 }
+/* Criar clube, livros, onde comprar, ajustes e descobrir (Figma › K20–K30, WK3–WK5) */
+.book-line,
+.link-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-card);
+  border: 1px solid var(--line-soft);
+}
+.link-line > svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.add-row {
+  align-self: flex-start;
+  color: var(--ember-text, var(--text-primary));
+}
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.choice-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  text-align: left;
+  background: var(--surface-card);
+  border: 1.5px solid transparent;
+  color: var(--text-primary);
+}
+.choice-card > svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.choice-card:hover {
+  border-color: var(--line-soft);
+}
+.choice-card.on {
+  border-color: var(--line-strong);
+}
+.choice-card:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+/* O marcador muda de cor e de espessura: a escolha não depende só da cor. */
+.choice-dot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--line-soft);
+  background: var(--surface-card);
+}
+.choice-card.on .choice-dot {
+  border: 7px solid var(--ember);
+}
+.switch-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 12px;
+  background: var(--surface-card);
+}
+.listing-pending,
+.listing-rejected {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.listing-listed {
+  color: var(--status-success);
+  font-weight: 600;
+}
+.discover-btn {
+  width: 40px;
+  height: 40px;
+}
+.discover-list .discover-card {
+  box-shadow: none;
+  border-color: var(--line-soft);
+}
 .meeting-open {
   display: flex;
   align-items: center;

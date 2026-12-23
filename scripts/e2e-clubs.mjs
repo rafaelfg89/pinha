@@ -49,6 +49,10 @@ const quintas = {
   members: 14,
   people: [marina, joana, duda, person('Bia', 1), person('Léo', 6)],
   me: { role: 'moderator', progressChapter: 6, shareProgress: false },
+  owner: { displayName: 'Marina' },
+  listing: 'hidden',
+  upcoming: [],
+  shelf: [],
   book: { id: randomUUID(), title: 'Dom Casmurro', author: 'Machado de Assis', coverUrl: null, chapters: 20, links: [], stages }
 }
 const verao = {
@@ -61,6 +65,10 @@ const verao = {
   members: 8,
   people: [person('Rita', 1, 'owner'), person('Gabi', 3)],
   me: { role: 'member', progressChapter: null, shareProgress: false },
+  owner: { displayName: 'Rita' },
+  listing: 'hidden',
+  upcoming: [],
+  shelf: [],
   book: { id: randomUUID(), title: 'Orgulho e preconceito', author: 'Jane Austen', coverUrl: null, chapters: 61, links: [], stages: [{ id: randomUUID(), position: 1, firstChapter: 1, lastChapter: 10, dueOn: day(7), current: true }] }
 }
 const sala = {
@@ -73,8 +81,44 @@ const sala = {
   members: 6,
   people: [ana],
   me: { role: 'member', progressChapter: null, shareProgress: false },
+  owner: { displayName: 'Ana' },
+  listing: 'hidden',
+  upcoming: [],
+  shelf: [],
   book: { id: randomUUID(), title: 'Vidas secas', author: 'Graciliano Ramos', coverUrl: null, chapters: 13, links: [], stages: [{ id: randomUUID(), position: 1, firstChapter: 1, lastChapter: 6, dueOn: day(14), current: true }] }
 }
+// Clubes na busca: um aberto e um com aprovação, nenhum dos dois da Clara ainda.
+const jardim = {
+  id: randomUUID(),
+  name: 'Jardim Secreto',
+  about: 'Romances ingleses no ritmo das férias.',
+  status: 'active',
+  joinPolicy: 'open',
+  memberLimit: 100,
+  members: 8,
+  people: [person('Bia', 1, 'owner')],
+  me: { role: 'member', progressChapter: null, shareProgress: false },
+  owner: { displayName: 'Bia' },
+  listing: 'listed',
+  upcoming: [{ id: randomUUID(), title: 'Persuasão', author: 'Jane Austen', coverUrl: null }],
+  shelf: [],
+  book: { id: randomUUID(), title: 'Orgulho e preconceito', author: 'Jane Austen', coverUrl: null, chapters: 61, links: [], stages: [{ id: randomUUID(), position: 1, firstChapter: 1, lastChapter: 10, dueOn: day(9), current: true }] }
+}
+const fechado = { ...structuredClone(jardim), id: randomUUID(), name: 'Noites de Terror', joinPolicy: 'approval', members: 31, owner: { displayName: 'Rui' } }
+fechado.book = { ...fechado.book, title: 'Frankenstein', author: 'Mary Shelley' }
+const listed = [jardim, fechado]
+const publicCard = (c, membership) => ({
+  id: c.id,
+  name: c.name,
+  about: c.about,
+  joinPolicy: c.joinPolicy,
+  members: c.members,
+  memberLimit: c.memberLimit,
+  owner: { displayName: c.owner.displayName, avatar: 1 },
+  book: { title: c.book.title, author: c.book.author, coverUrl: null },
+  upcoming: c.upcoming.map((b) => ({ title: b.title, author: b.author, coverUrl: null })),
+  membership
+})
 const at = (h, m) => {
   const d = new Date()
   d.setHours(h, m, 0, 0)
@@ -156,10 +200,66 @@ const api = createServer(async (req, res) => {
   if (route === 'GET /v1/clubs') return ok(server.clubs.map(summary))
   if (route === 'POST /v1/clubs') {
     if (!server.profile) return send(403, { error: { code: 'PROFILE_REQUIRED' } })
-    const c = { ...structuredClone(sala), id: randomUUID(), name: body.name, about: body.about, joinPolicy: body.joinPolicy, people: [me], members: 1, me: { role: 'owner', progressChapter: null, shareProgress: false } }
+    const c = {
+      ...structuredClone(sala),
+      id: randomUUID(),
+      name: body.name,
+      about: body.about,
+      joinPolicy: body.joinPolicy,
+      people: [me],
+      members: 1,
+      me: { role: 'owner', progressChapter: null, shareProgress: false },
+      owner: { displayName: server.profile.displayName },
+      listing: body.listed ? 'pending' : 'hidden',
+      upcoming: (body.upcoming ?? []).map((b) => ({ id: randomUUID(), title: b.title, author: b.author ?? null, coverUrl: b.coverUrl ?? null })),
+      shelf: []
+    }
     c.book = { ...c.book, title: body.book.title, author: body.book.author ?? null, chapters: body.book.chapters, stages: body.stages.map((s, i) => ({ id: randomUUID(), position: i + 1, ...s, current: i === 0 })) }
+    c.book.links = (body.links ?? []).map((l) => ({ id: randomUUID(), label: '', url: l.url, partnership: l.partnership, store: /amazon\./.test(l.url) ? 'Amazon' : null, host: new URL(l.url).hostname.replace(/^www\./, '') }))
     server.clubs.push(c)
     return ok({ clubId: c.id })
+  }
+  if (route === 'GET /v1/clubs/discover') {
+    const q = (url.searchParams.get('q') ?? '').toLowerCase()
+    const access = url.searchParams.get('access') ?? 'all'
+    const found = listed.filter((c) => (!q || c.name.toLowerCase().includes(q) || c.book.title.toLowerCase().includes(q)) && (access === 'all' || (access === 'open') === (c.joinPolicy === 'open')))
+    return ok(found.map((c) => publicCard(c, club(c.id) ? 'active' : null)))
+  }
+  if ((m = /^GET \/v1\/clubs\/([\w-]+)\/public$/.exec(route))) {
+    const c = listed.find((x) => x.id === m[1]) ?? club(m[1])
+    return c ? ok(publicCard(c, club(c.id) ? 'active' : null)) : send(404, { error: { code: 'CLUB_NOT_FOUND' } })
+  }
+  if ((m = /^POST \/v1\/clubs\/([\w-]+)\/join$/.exec(route))) {
+    if (!server.profile) return send(409, { error: { code: 'PROFILE_REQUIRED' } })
+    const c = listed.find((x) => x.id === m[1])
+    if (!c) return send(404, { error: { code: 'CLUB_NOT_FOUND' } })
+    if (c.joinPolicy !== 'open') return ok({ clubId: c.id, membership: 'pending' })
+    if (!club(c.id)) server.clubs.push(c)
+    return ok({ clubId: c.id, membership: 'active' })
+  }
+  if ((m = /^PATCH \/v1\/clubs\/([\w-]+)$/.exec(route))) {
+    const c = club(m[1])
+    Object.assign(c, { name: body.name ?? c.name, about: body.about === undefined ? c.about : body.about, joinPolicy: body.joinPolicy ?? c.joinPolicy })
+    if (body.listed === false) c.listing = 'hidden'
+    else if (body.listed === true && (c.listing === 'hidden' || c.listing === 'rejected')) c.listing = 'pending'
+    return ok({ name: c.name, about: c.about, joinPolicy: c.joinPolicy, listing: c.listing })
+  }
+  if ((m = /^PUT \/v1\/clubs\/([\w-]+)\/books\/upcoming$/.exec(route))) {
+    club(m[1]).upcoming = body.books.map((b) => ({ id: randomUUID(), title: b.title, author: b.author ?? null, coverUrl: b.coverUrl ?? null }))
+    return none()
+  }
+  if ((m = /^POST \/v1\/clubs\/([\w-]+)\/books\/next$/.exec(route))) {
+    const c = club(m[1])
+    const nextBook = c.upcoming.shift()
+    if (!nextBook) return send(409, { error: { code: 'CLUB_NO_NEXT_BOOK' } })
+    c.shelf.unshift({ id: c.book.id, title: c.book.title, author: c.book.author, coverUrl: c.book.coverUrl })
+    c.book = { id: nextBook.id, title: nextBook.title, author: nextBook.author, coverUrl: null, chapters: body.chapters, links: [], stages: body.stages.map((st, i) => ({ id: randomUUID(), position: i + 1, ...st, current: i === 0 })) }
+    c.me.progressChapter = null
+    return ok({ bookId: nextBook.id })
+  }
+  if ((m = /^PUT \/v1\/clubs\/([\w-]+)\/book\/links$/.exec(route))) {
+    club(m[1]).book.links = body.links.map((l) => ({ id: randomUUID(), label: '', url: l.url, partnership: l.partnership, store: /amazon\./.test(l.url) ? 'Amazon' : null, host: new URL(l.url).hostname.replace(/^www\./, '') }))
+    return ok({ affiliateWarning: false })
   }
   if (route === 'GET /v1/clubs/blocks') return ok(server.blocks)
   if ((m = /^PUT \/v1\/clubs\/blocks\/(.+)$/.exec(route))) {
@@ -267,7 +367,12 @@ win = await app2.firstWindow()
 win.on('pageerror', (e) => check('sem erro na página', false, e.message))
 await win.waitForSelector('.app-sidebar')
 await win.setViewportSize({ width: 1440, height: 864 })
-await app2.evaluate(({ shell, clipboard }) => {
+await app2.evaluate(({ shell, clipboard, ipcMain }) => {
+  // Busca de livros sem rede: devolve o livro com o nome digitado.
+  ipcMain.removeHandler('lookup:search')
+  ipcMain.handle('lookup:search', (_e, query) => ({ ok: true, matches: [{ id: `ol-${query}`, title: String(query), author: 'Autora de teste', coverId: null, editionKey: null, publisher: null, isbn: null, pages: null, genre: null }] }))
+  ipcMain.removeHandler('lookup:cover')
+  ipcMain.handle('lookup:cover', () => null)
   globalThis.__opened = []
   shell.openExternal = async (u) => void globalThis.__opened.push(u)
   globalThis.__clip = () => clipboard.readText()
@@ -392,15 +497,108 @@ await win.click('.club-dialog .btn-primary')
 await win.waitForSelector('.club-view h1:has-text("Sala de Estar")')
 check('perfil salvo e convite aceito em seguida', server.profile?.displayName === 'Clara' && server.profile.avatar === 6 && (await win.$$('.club-card')).length === 3)
 
-// ---------- Criar clube ----------
+// ---------- Criar clube em 5 passos (WK3) ----------
+const pickBook = async (scope, title) => {
+  await win.fill(`${scope} .book-search input`, title)
+  await win.click(`${scope} .lookup-results button:has-text("${title}")`)
+}
 await win.click('.clubs-list-head .btn-primary')
 await win.waitForSelector('.club-dialog h2:has-text("Novo clube")')
-await win.click('.club-dialog .btn-primary')
-check('sem nome, livro e capítulos, o passo 1 não avança', (await win.$$('.club-dialog .field-error')).length >= 2)
+await win.click('.club-dialog .dialog-actions .btn-primary')
+check('sem nome, o passo 1 não avança', (await win.$$('.club-dialog .field-error')).length === 1 && (await win.isVisible('.club-dialog h2:has-text("Novo clube")')))
 await win.fill('.club-dialog input >> nth=0', 'Leitoras da quinta')
-await shot('novo-clube-passo-1')
-await win.keyboard.press('Escape')
+await win.fill('.club-dialog textarea', 'Clássicos, devagar e com café.')
+await shot('novo-clube-1')
+await win.click('.club-dialog .dialog-actions .btn-primary')
+await win.waitForSelector('.club-dialog h2:has-text("O que vamos ler?")')
+await pickBook('.club-dialog .form-field', 'Dom Casmurro')
+await win.fill('.club-dialog input[inputmode="numeric"]', '20')
+await win.click('.club-dialog button:has-text("Adicionar livro")')
+await pickBook('.club-dialog section.form-field', 'Vidas secas')
+await win.click('.club-dialog button:has-text("Adicionar livro")')
+await pickBook('.club-dialog section.form-field', 'O cortiço')
+await win.click('.club-dialog button[aria-label="Subir O cortiço"]')
+check('a fila dos próximos aceita mudar a ordem', (await win.$$eval('.club-dialog section .book-line .t-body-strong', (e) => e.map((x) => x.textContent))).join(',') === 'O cortiço,Vidas secas')
+await shot('novo-clube-2')
+await win.click('.club-dialog .dialog-actions .btn-primary')
+await win.waitForSelector('.club-dialog .schedule-preview li')
+check('passo 3: o ritmo divide os 20 capítulos', (await win.$$('.club-dialog .schedule-preview li')).length === 4)
+await win.click('.club-dialog .dialog-actions .btn-primary')
+await win.waitForSelector('.club-dialog .choice-card')
+await win.click('.club-dialog .choice-card:has-text("Aberto")')
+await win.click('.club-dialog .switch-card .switch')
+await win.click('.club-dialog .dialog-actions .btn-primary')
+check('sem combinar as regras, o passo 4 não avança', await win.isVisible('.club-dialog .field-error'))
+await win.check('.club-dialog .check-row input')
+await shot('novo-clube-4')
+await win.click('.club-dialog .dialog-actions .btn-primary')
+await win.waitForSelector('.club-dialog h2:has-text("Onde comprar o livro?")')
+await win.fill('.club-dialog input[inputmode="url"]', 'https://www.amazon.com.br/dp/8535914846')
+await win.click('.club-dialog .switch-card .switch')
+await win.click('.club-dialog button:has-text("Adicionar link")')
+await win.fill('.club-dialog input[inputmode="url"]', 'http://golpe.example')
+await win.click('.club-dialog button:has-text("Adicionar link")')
+check('link sem https não entra', (await win.$$('.club-dialog .link-line')).length === 1 && (await win.isVisible('.club-dialog .field-error')))
+await win.fill('.club-dialog input[inputmode="url"]', 'https://editora-exemplo.com.br/dom-casmurro')
+await win.click('.club-dialog button:has-text("Adicionar link")')
+const previews = await win.$$eval('.club-dialog .link-line', (e) => e.map((x) => x.textContent))
+check('prévia do botão: nome da livraria ou de quem criou, com o endereço', previews[0]?.includes('Comprar na Amazon') && previews[0]?.includes('amazon.com.br') && previews[1]?.includes('Comprar com Clara') && previews[1]?.includes('editora-exemplo.com.br'), previews.join(' | '))
+await shot('novo-clube-5')
+await win.click('.club-dialog .dialog-actions .btn-ember')
+await win.waitForSelector('.club-view h1:has-text("Leitoras da quinta")')
+const created = called(/^POST \/v1\/clubs$/).at(-1)?.body
+check(
+  'criar manda tudo de uma vez: fila, aberto, busca e links',
+  created?.joinPolicy === 'open' &&
+    created.listed === true &&
+    created.book.title === 'Dom Casmurro' &&
+    created.book.chapters === 20 &&
+    created.stages.length === 4 &&
+    created.upcoming.map((b) => b.title).join(',') === 'O cortiço,Vidas secas' &&
+    created.links.length === 2 &&
+    created.links[0].partnership === true &&
+    created.links[1].partnership === false,
+  JSON.stringify(created)
+)
+
+// ---------- Livros do clube: a fila e o próximo livro (K25) ----------
+await win.click('.club-head button[aria-label="Opções do clube"]')
+await win.waitForSelector('.dialog-options')
+const ownerMenu = await win.$$eval('.dialog-options .option-item', (o) => o.map((x) => x.textContent.trim()))
+check('quem criou vê livros, onde comprar e ajustes no menu', ['Livros do clube', 'Onde comprar', 'Ajustes do clube'].every((x) => ownerMenu.includes(x)), ownerMenu.join(', '))
+await win.click('.option-item:has-text("Livros do clube")')
+await win.waitForSelector('.club-dialog h2:has-text("Livros do clube")')
+await win.click('.club-dialog button[aria-label="Subir Vidas secas"]')
+await until(() => called(/\/books\/upcoming$/).length > 0)
+check('mudar a fila grava na hora', called(/\/books\/upcoming$/).at(-1)?.body.books.map((b) => b.title).join(',') === 'Vidas secas,O cortiço')
+await shot('livros-do-clube')
+await win.click('.club-dialog .dialog-actions button:has-text("Começar o próximo livro")')
+await win.waitForSelector('.club-dialog h2:has-text("Começar Vidas secas")')
+await win.fill('.club-dialog input[inputmode="numeric"]', '13')
+await win.click('.club-dialog .dialog-actions .btn-primary')
 await win.waitForSelector('.club-dialog', { state: 'detached' })
+const nextCall = called(/\/books\/next$/).at(-1)?.body
+check('começar o próximo manda capítulos e etapas', nextCall?.chapters === 13 && nextCall.stages.at(-1)?.lastChapter === 13)
+await until(async () => (await win.textContent('.club-book')).includes('Vidas secas'))
+check('o próximo livro vira o atual', (await win.textContent('.club-book')).includes('Vidas secas'))
+
+// ---------- Descobrir clubes (WK4) ----------
+await win.click('.clubs-list button[aria-label="Descobrir clubes"]')
+await win.waitForSelector('.club-dialog .discover-card')
+check('a busca mostra os clubes aprovados', (await win.$$('.club-dialog .discover-card')).length === 2)
+// Com espaço: vira "+" no endereço, e o caminho precisa passar pela trava do processo principal.
+await win.fill('.club-dialog .search-field input', 'orgulho e')
+await until(() => called(/^GET \/v1\/clubs\/discover$/).some((c) => c.query.includes('q=orgulho+e')))
+await until(async () => (await win.$$('.club-dialog .discover-card')).length === 1)
+check('procura pelo nome do livro', (await win.textContent('.club-dialog .discover-card')).includes('Jardim Secreto'))
+await shot('descobrir')
+await win.click('.club-dialog .discover-card')
+await win.waitForSelector('.club-dialog h2:has-text("Jardim Secreto")')
+check('o clube mostra quem cuida, o sobre e os próximos', (await win.textContent('.club-dialog')).includes('com Bia') && (await win.textContent('.club-dialog')).includes('Persuasão'))
+await shot('descobrir-clube')
+await win.click('.club-dialog .dialog-actions .btn-ember:has-text("Entrar no clube")')
+await win.waitForSelector('.club-view h1:has-text("Jardim Secreto")')
+check('entrar num clube aberto abre o clube', called(/\/join$/).length === 1)
 
 // ---------- Convidar ----------
 await win.click('.club-card:has-text("Clube das Quintas")')

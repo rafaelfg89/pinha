@@ -766,7 +766,12 @@ export const publicProfile = pgTable(
   (t) => [uniqueIndex('public_profile_public_id').on(t.publicId), check('public_profile_avatar', sql`${t.avatar} between 1 and 6`)],
 )
 
-export const clubJoinPolicyEnum = pgEnum('club_join_policy', ['invite', 'approval'])
+export const clubJoinPolicyEnum = pgEnum('club_join_policy', ['invite', 'approval', 'open'])
+/**
+ * Na busca de clubes ("Descobrir"): quem criou pede (`pending`), a revisão no
+ * backoffice aprova (`listed`) ou recusa (`rejected`). `hidden` não aparece.
+ */
+export const clubListingEnum = pgEnum('club_listing', ['hidden', 'pending', 'listed', 'rejected'])
 /** `read_only`: o dono ficou sem assinatura além do aviso. `suspended`: decisão da moderação. */
 export const clubStatusEnum = pgEnum('club_status', ['active', 'read_only', 'suspended', 'closed'])
 
@@ -778,6 +783,10 @@ export const club = pgTable(
     about: text(),
     joinPolicy: clubJoinPolicyEnum().notNull().default('invite'),
     status: clubStatusEnum().notNull().default('active'),
+    listing: clubListingEnum().notNull().default('hidden'),
+    /** Quando pediu para aparecer ou mudou nome e sobre: a fila da revisão anda por aqui. */
+    listingRequestedAt: timestamp({ withTimezone: true }),
+    listingReviewedAt: timestamp({ withTimezone: true }),
     /** Sem custo até 100 pessoas; acima disso, lista de espera até o dono escolher a faixa. */
     memberLimit: integer().notNull().default(100),
     /** Quando o aviso de assinatura vencida começou (30 dias até ficar só leitura). */
@@ -785,7 +794,7 @@ export const club = pgTable(
     createdAt: createdAt(),
     closedAt: timestamp({ withTimezone: true }),
   },
-  (t) => [index('club_status').on(t.status)],
+  (t) => [index('club_status').on(t.status), index('club_listing').on(t.listing)],
 )
 
 export const clubRoleEnum = pgEnum('club_role', ['owner', 'moderator', 'member'])
@@ -831,7 +840,11 @@ export const clubInvite = pgTable(
   (t) => [uniqueIndex('club_invite_code').on(t.codeHash), index('club_invite_club').on(t.clubId)],
 )
 
-/** O livro do clube. Um só é o atual; os anteriores ficam para a estante do clube. */
+/**
+ * O livro do clube. Um só é o atual; os anteriores ficam para a estante do clube.
+ * Os próximos esperam na fila (`upcomingPosition`), sem cronograma: ele é feito
+ * quando chega a vez. Na fila, `chapters` é 0 até lá.
+ */
 export const clubBook = pgTable(
   'club_book',
   {
@@ -845,6 +858,7 @@ export const clubBook = pgTable(
     coverUrl: text(),
     chapters: integer().notNull(),
     current: boolean().notNull().default(true),
+    upcomingPosition: integer(),
     createdAt: createdAt(),
   },
   (t) => [index('club_book_club').on(t.clubId), uniqueIndex('club_book_one_current').on(t.clubId).where(sql`${t.current}`)],
@@ -1069,7 +1083,7 @@ export const notificationPreference = pgTable('notification_preference', {
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 })
 
-export const notificationKindEnum = pgEnum('notification_kind', ['room_open', 'reply', 'join_request', 'join_approved', 'report_answered', 'moderation_warning', 'removed_from_club', 'club_read_only', 'owner_lapsing'])
+export const notificationKindEnum = pgEnum('notification_kind', ['room_open', 'reply', 'join_request', 'join_approved', 'report_answered', 'moderation_warning', 'removed_from_club', 'club_read_only', 'owner_lapsing', 'club_listed', 'club_listing_rejected'])
 
 /**
  * Cada aviso: é a caixa de entrada do app (o Windows lê daqui com o app aberto)

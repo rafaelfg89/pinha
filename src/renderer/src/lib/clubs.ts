@@ -15,7 +15,12 @@ import {
   type Profile,
   type ReactionKind,
   type ReportReason,
-  type LinkReportReason
+  type LinkReportReason,
+  type JoinPolicy,
+  type Listing,
+  type NewLink,
+  type PickedBook,
+  type PublicClub
 } from '@shared/clubs'
 
 // Clubes de leitura na tela. Cada função devolve o que o servidor manda, sem cache
@@ -51,6 +56,29 @@ export const listClubs = (): Promise<ClubSummary[]> => call('GET', '/v1/clubs')
 export const getClub = (id: string): Promise<ClubDetail> => call('GET', `/v1/clubs/${enc(id)}`)
 export const createClub = (input: NewClub): Promise<{ clubId: string }> => call('POST', '/v1/clubs', input)
 export const closeClub = (id: string): Promise<void> => call('DELETE', `/v1/clubs/${enc(id)}`)
+export const updateClubSettings = (
+  id: string,
+  input: { name?: string; about?: string | null; joinPolicy?: JoinPolicy; listed?: boolean }
+): Promise<{ name: string; about: string | null; joinPolicy: JoinPolicy; listing: Listing }> => call('PATCH', `/v1/clubs/${enc(id)}`, input)
+
+// ---------- Livros e onde comprar (só quem criou) ----------
+
+export const setUpcomingBooks = (id: string, books: PickedBook[]): Promise<void> => call('PUT', `/v1/clubs/${enc(id)}/books/upcoming`, { books })
+export const startNextBook = (id: string, chapters: number, stages: NewClub['stages']): Promise<{ bookId: string }> =>
+  call('POST', `/v1/clubs/${enc(id)}/books/next`, { chapters, stages })
+export const setBookLinks = (id: string, links: NewLink[]): Promise<{ affiliateWarning: boolean }> => call('PUT', `/v1/clubs/${enc(id)}/book/links`, { links })
+
+// ---------- Busca de clubes ----------
+
+export function discoverClubs(q: string, access: 'all' | 'open' | 'approval'): Promise<PublicClub[]> {
+  const p = new URLSearchParams()
+  if (q.trim()) p.set('q', q.trim())
+  if (access !== 'all') p.set('access', access)
+  const qs = p.toString()
+  return call('GET', `/v1/clubs/discover${qs ? `?${qs}` : ''}`)
+}
+export const publicClub = (id: string): Promise<PublicClub> => call('GET', `/v1/clubs/${enc(id)}/public`)
+export const joinListedClub = (id: string): Promise<{ clubId: string; membership: Membership }> => call('POST', `/v1/clubs/${enc(id)}/join`, {})
 export const leaveClub = (id: string): Promise<void> => call('DELETE', `/v1/clubs/${enc(id)}/me`)
 export const updateMe = (id: string, input: { progressChapter?: number | null; shareProgress?: boolean }): Promise<void> =>
   call('PATCH', `/v1/clubs/${enc(id)}/me`, input)

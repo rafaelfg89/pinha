@@ -1,23 +1,28 @@
 /**
- * BK2 · Clubes.
+ * BK2 · Clubes e BK3 · revisão da busca.
  *
  * Os clubes sem conteúdo: nome, tipo, dono por pseudônimo, tamanho, movimento
  * e denúncias abertas. O detalhe mostra o livro, a etapa e a atividade
  * (encontros, denúncias, entradas), nunca uma mensagem. Abrir o detalhe e
  * suspender deixam rastro em `admin_audit`.
+ *
+ * Com o filtro "Busca: aguardando", vira a fila da revisão: o detalhe mostra o
+ * que vai aparecer na busca (nome, sobre e livros) e as decisões aprovar ou
+ * recusar, que também ficam na auditoria e avisam o dono.
  */
 
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Status } from '../components/PeriodPicker.tsx'
 import { formatDate, formatDateTime, formatInt } from '../lib/format.ts'
-import { fetchClub, fetchClubs, setClubSuspended, type ClubActivity, type ClubRow } from '../lib/metrics.ts'
+import { fetchClub, fetchClubs, reviewListing, setClubSuspended, type ClubActivity, type ClubAdmin, type ClubListing, type ClubRow } from '../lib/metrics.ts'
 import { ApiError } from '../lib/session.ts'
 import { useLoad } from '../lib/useLoad.ts'
 import { REASONS } from '../lib/moderation.ts'
 import './Clubs.css'
 
-const POLICY: Record<ClubRow['joinPolicy'], string> = { invite: 'Fechado, convite', approval: 'Fechado, aprovação' }
+const POLICY: Record<ClubRow['joinPolicy'], string> = { invite: 'Por convite', approval: 'Com aprovação', open: 'Aberto' }
+const LISTING: Record<ClubListing, string> = { hidden: 'fora da busca', pending: 'aguardando revisão', listed: 'na busca', rejected: 'recusado na busca' }
 const STATUS: Record<ClubRow['status'], string> = { active: 'Ativo', read_only: 'Só leitura', suspended: 'Suspenso', closed: 'Encerrado' }
 
 function activityText(a: ClubActivity): { title: string; sub: string } {
@@ -38,8 +43,9 @@ export function Clubs() {
   const [search, setSearch] = useState('')
   const [policy, setPolicy] = useState<ClubRow['joinPolicy'] | 'all'>('all')
   const [state, setState] = useState<'active' | 'paused' | 'all'>('all')
+  const [listing, setListing] = useState<'pending' | 'listed' | 'rejected' | 'all'>('all')
   const [openId, setOpenId] = useState<string | null>(null)
-  const list = useLoad(() => fetchClubs(), [])
+  const list = useLoad(() => fetchClubs(listing === 'all' ? undefined : listing), [listing])
 
   const q = search.trim().toLowerCase()
   const rows = (list.data ?? []).filter(
@@ -54,7 +60,7 @@ export function Clubs() {
       <header className="page__head">
         <div>
           <h1 className="page__title">Clubes</h1>
-          <p className="page__lede">Clubes abertos, por pseudônimo do dono. Nenhuma mensagem aparece aqui.</p>
+          <p className="page__lede">Os clubes, por pseudônimo do dono. Nenhuma mensagem aparece aqui.</p>
         </div>
       </header>
       <div className="split">
@@ -63,8 +69,15 @@ export function Clubs() {
             <input className="input filters__search" placeholder="Buscar por nome do clube" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Buscar por nome do clube" />
             <select className="input" value={policy} onChange={(e) => setPolicy(e.target.value as ClubRow['joinPolicy'] | 'all')} aria-label="Tipo">
               <option value="all">Tipo: todos</option>
+              <option value="open">Aberto</option>
               <option value="invite">Convite</option>
               <option value="approval">Aprovação</option>
+            </select>
+            <select className="input" value={listing} onChange={(e) => { setListing(e.target.value as typeof listing); setOpenId(null) }} aria-label="Busca">
+              <option value="all">Busca: todos</option>
+              <option value="pending">Busca: aguardando</option>
+              <option value="listed">Na busca</option>
+              <option value="rejected">Recusados na busca</option>
             </select>
             <select className="input" value={state} onChange={(e) => setState(e.target.value as 'active' | 'paused' | 'all')} aria-label="Situação">
               <option value="all">Situação: todos</option>
@@ -78,7 +91,7 @@ export function Clubs() {
           ) : (
             <table className="table">
               <thead>
-                <tr><th>Clube</th><th>Tipo</th><th>Dono</th><th className="num">Total</th><th className="num">Mensagens (30d)</th><th>Denúncias</th></tr>
+                <tr><th>Clube</th><th>Tipo</th><th>Dono</th><th className="num">Total</th>{listing === 'pending' ? <th>Pediu em</th> : <th className="num">Mensagens (30d)</th>}<th>Denúncias</th></tr>
               </thead>
               <tbody>
                 {rows.map((c) => (
@@ -87,7 +100,7 @@ export function Clubs() {
                     <td>{POLICY[c.joinPolicy]}</td>
                     <td className="mono">{c.owner ?? '—'}</td>
                     <td className="num">{formatInt(c.members)}</td>
-                    <td className="num">{formatInt(c.posts30d)}</td>
+                    {listing === 'pending' ? <td>{c.listingRequestedAt ? formatDateTime(c.listingRequestedAt) : '—'}</td> : <td className="num">{formatInt(c.posts30d)}</td>}
                     <td>{c.openReports ? `${c.openReports} aberta${c.openReports > 1 ? 's' : ''}` : '—'}</td>
                   </tr>
                 ))}
@@ -141,7 +154,9 @@ function ClubPanel(props: { id: string; onChanged: () => void }) {
             <dt>Tipo</dt><dd>{POLICY[c.joinPolicy]} · {STATUS[c.status].toLowerCase()}</dd>
             <dt>Livro</dt><dd>{c.book ? `${c.book.title}${c.book.stage ? ` · etapa ${c.book.stage} de ${c.book.stages}` : ''}` : '—'}</dd>
             <dt>Pessoas</dt><dd>{formatInt(c.members)} de {formatInt(c.memberLimit)}</dd>
+            <dt>Busca</dt><dd>{LISTING[c.listing]}{c.listing === 'pending' && c.listingRequestedAt ? ` desde ${formatDateTime(c.listingRequestedAt)}` : ''}</dd>
           </dl>
+          {c.listing === 'pending' && <ListingReview club={c} onDone={() => { detail.reload(); props.onChanged() }} />}
           <h3 className="block__title">Atividade</h3>
           {c.activity.length === 0 ? (
             <p className="note">Nada ainda.</p>
@@ -187,5 +202,46 @@ function ClubPanel(props: { id: string; onChanged: () => void }) {
         </div>
       )}
     </>
+  )
+}
+
+/** BK3: o que vai aparecer na busca e a decisão. A conversa nunca aparece aqui. */
+function ListingReview(props: { club: ClubAdmin; onDone: () => void }) {
+  const c = props.club
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const decide = async (approve: boolean) => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      await reviewListing(c.id, approve, note.trim())
+      props.onDone()
+    } catch (e) {
+      setMessage(e instanceof ApiError ? e.userMessage : 'Não foi possível registrar a decisão.')
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="decide">
+      <h3 className="block__title">O que vai aparecer na busca</h3>
+      <dl className="facts">
+        <dt>Nome</dt><dd>{c.name}</dd>
+        <dt>Sobre</dt><dd>{c.about ?? '—'}</dd>
+        <dt>Lendo agora</dt><dd>{c.book ? `${c.book.title}${c.book.author ? `, ${c.book.author}` : ''}` : '—'}</dd>
+        <dt>Próximos</dt><dd>{c.upcoming.length ? c.upcoming.map((b) => b.title).join(' · ') : '—'}</dd>
+        <dt>Quem participa</dt><dd>{POLICY[c.joinPolicy]}</dd>
+      </dl>
+      <label className="decide__note">
+        Observação (fica na auditoria, opcional)
+        <input className="input" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <div className="decide__row">
+        <button className="button" disabled={busy} onClick={() => decide(false)}>Recusar</button>
+        <button className="button button--primary" disabled={busy} onClick={() => decide(true)}>{busy ? 'Registrando…' : 'Aprovar'}</button>
+      </div>
+      {message && <p className="error" role="alert">{message}</p>}
+      <p className="lock-note">Aprovar mostra o nome, o sobre e os livros na busca. Recusar avisa o dono, que pode ajustar e pedir de novo. A decisão fica no registro de auditoria.</p>
+    </div>
   )
 }

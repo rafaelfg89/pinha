@@ -118,7 +118,7 @@ export async function markRead(db: Database, accountId: string, upTo: number) {
 
 // --------------------------------------------------------------- push
 
-const TEXT: Record<Locale, Partial<Record<NotificationKind, (p: { club: string }) => { title: string; body: string }>>> = {
+const TEXT: Record<Locale, Record<NotificationKind, (p: { club: string }) => { title: string; body: string }>> = {
   pt: {
     room_open: ({ club }) => ({ title: 'A sala está aberta', body: `${club}: vamos conversar?` }),
     reply: ({ club }) => ({ title: 'Responderam você', body: `Tem resposta nova no ${club}.` }),
@@ -129,6 +129,8 @@ const TEXT: Record<Locale, Partial<Record<NotificationKind, (p: { club: string }
     removed_from_club: ({ club }) => ({ title: 'Você saiu de um clube', body: `Você não participa mais do ${club}.` }),
     club_read_only: ({ club }) => ({ title: 'O clube está em pausa', body: `${club} ficou só para leitura.` }),
     owner_lapsing: ({ club }) => ({ title: 'Seu clube precisa de você', body: `Renove a Pinha Cloud para manter o ${club} aberto.` }),
+    club_listed: ({ club }) => ({ title: 'Seu clube está na busca', body: `${club} já aparece para quem procura um clube.` }),
+    club_listing_rejected: ({ club }) => ({ title: 'Seu clube não entrou na busca', body: `Veja os ajustes do ${club} e peça de novo.` }),
   },
   en: {
     room_open: ({ club }) => ({ title: 'The room is open', body: `${club}: shall we talk?` }),
@@ -140,6 +142,8 @@ const TEXT: Record<Locale, Partial<Record<NotificationKind, (p: { club: string }
     removed_from_club: ({ club }) => ({ title: 'You left a club', body: `You are no longer part of ${club}.` }),
     club_read_only: ({ club }) => ({ title: 'The club is paused', body: `${club} is now read-only.` }),
     owner_lapsing: ({ club }) => ({ title: 'Your club needs you', body: `Renew Pinha Cloud to keep ${club} open.` }),
+    club_listed: ({ club }) => ({ title: 'Your club is in search', body: `${club} now shows up for people looking for a club.` }),
+    club_listing_rejected: ({ club }) => ({ title: "Your club isn't in search yet", body: `Check the settings of ${club} and ask again.` }),
   },
   es: {
     room_open: ({ club }) => ({ title: 'La sala está abierta', body: `${club}: ¿conversamos?` }),
@@ -151,6 +155,8 @@ const TEXT: Record<Locale, Partial<Record<NotificationKind, (p: { club: string }
     removed_from_club: ({ club }) => ({ title: 'Saliste de un club', body: `Ya no participas en ${club}.` }),
     club_read_only: ({ club }) => ({ title: 'El club está en pausa', body: `${club} quedó solo para lectura.` }),
     owner_lapsing: ({ club }) => ({ title: 'Tu club te necesita', body: `Renueva Pinha Cloud para mantener ${club} abierto.` }),
+    club_listed: ({ club }) => ({ title: 'Tu club está en la búsqueda', body: `${club} ya aparece para quien busca un club.` }),
+    club_listing_rejected: ({ club }) => ({ title: 'Tu club no entró en la búsqueda', body: `Revisa los ajustes de ${club} y pídelo de nuevo.` }),
   },
 }
 
