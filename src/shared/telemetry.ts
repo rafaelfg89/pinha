@@ -8,7 +8,7 @@
 export const EVENT_SCHEMA_VERSION = 2
 
 /** Versão dos termos em vigor. Mudou o texto do TERMOS.md? Mude aqui e o app pede o aceite de novo. */
-export const TERMS_VERSION = '2026-12-22'
+export const TERMS_VERSION = '2026-12-23'
 
 export type SharingGroup = 'books' | 'habits' | 'usage'
 

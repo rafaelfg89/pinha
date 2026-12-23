@@ -1,6 +1,6 @@
 # Política de Privacidade — Pinha Book
 
-_Última atualização: 22 de dezembro de 2026_
+_Última atualização: 23 de dezembro de 2026_
 
 O Pinha Book é um leitor de livros feito pelo Studio Araucaria. Esta política explica quais dados o app usa, para quê, onde eles ficam e como você controla cada um.
 
@@ -12,6 +12,7 @@ O Pinha Book é um leitor de livros feito pelo Studio Araucaria. Esta política 
 - **Você desliga quando quiser:** o compartilhamento em Ajustes › Privacidade, por grupo, sem perder nenhum recurso; e a sincronização em Ajustes › Conta.
 - **Quando você consulta uma palavra,** só essa palavra ou frase vai para os serviços de dicionário e tradução listados abaixo.
 - **Quando você busca um livro de papel,** só o que você digitou ou o ISBN vai para o Open Library, sem dados da sua conta.
+- **Nos clubes de leitura,** quem participa vê o nome e o desenho que você escolheu e o que você escreve no clube. O seu e-mail nunca aparece.
 
 ## O que fica no seu aparelho
 
@@ -97,9 +98,25 @@ As capas e os dados do livro escolhido vêm do mesmo serviço. Como em qualquer 
 
 A câmera serve para ler o código de barras e fotografar a capa. As imagens do código de barras não são guardadas, e as fotos de capa ficam no seu aparelho.
 
+## Clubes de leitura
+
+Se você entra num clube, guardamos na sua conta:
+
+- o perfil dos clubes: o nome e o desenho que você escolheu, e quando você confirmou ter 18 anos e combinou as regras de convivência;
+- de que clubes você participa e com que papel, o capítulo em que está, para não mostrar o que vem depois, e, se você ligar, o seu avanço para o clube ver;
+- as suas mensagens, reações e respostas, as presenças nos encontros, as pessoas que você bloqueou e os avisos que os clubes mandam para você;
+- as denúncias que você faz ou recebe, com o motivo e a decisão. A denúncia fica guardada como registro de moderação mesmo depois que as contas são excluídas, sem cópia da mensagem. Na denúncia de um link de compra, fica o endereço denunciado;
+- os cliques nos links de compra, para quem criou o clube saber quantas pessoas se interessaram. Quem clicou fica guardado só por dois dias, para contar um clique por pessoa e por dia.
+
+**Quem vê o quê.** As pessoas do clube veem o seu nome e desenho, as suas mensagens e reações e, se você ligar, o seu avanço. O seu e-mail e a sua conta nunca aparecem. Se quem criou o clube pedir que ele apareça na busca, aparecem nela o nome do clube, o sobre, os livros, quantas pessoas participam e o nome de quem criou. Na moderação, a equipe vê um apelido aleatório no lugar do seu nome, e só lê uma mensagem quando ela é denunciada. Cada leitura fica registrada.
+
+**Avisos.** Para mandar avisos ao celular, como sala aberta, resposta ou pedido para entrar, guardamos o código de avisos do aparelho e usamos o Firebase Cloud Messaging, do Google, que recebe esse código e o texto do aviso. Você escolhe os tipos de aviso em Ajustes › Clubes e avisos. Os lembretes de encontro são marcados no próprio aparelho, sem passar por nós.
+
+O que acontece nos clubes não entra nos dados de leitura e de uso descritos acima. As suas mensagens vêm junto no arquivo que você baixa em Ajustes › Privacidade. Se você excluir a conta, saem as suas mensagens e participações, e os clubes que você criou são encerrados.
+
 ## Crianças
 
-O Pinha Book não é dirigido a crianças. A conta segue a idade mínima da conta que você usa para entrar.
+O Pinha Book não é dirigido a crianças. A conta segue a idade mínima da conta que você usa para entrar, e os clubes de leitura são só para maiores de 18 anos.
 
 ## Contato
 
@@ -109,7 +126,7 @@ Dúvidas ou pedidos sobre privacidade: escreva para [contato@studioaraucaria.com
 
 # Privacy Policy — Pinha Book
 
-_Last updated: December 22, 2026_
+_Last updated: December 23, 2026_
 
 Pinha Book is a book reader made by Studio Araucaria. This policy explains which data the app uses, what for, where it is kept and how you control it.
 
@@ -121,6 +138,7 @@ Pinha Book is a book reader made by Studio Araucaria. This policy explains which
 - **You can turn it off anytime:** sharing in Settings › Privacy, group by group, without losing any feature; and sync in Settings › Account.
 - **When you look up a word,** only that word or phrase goes to the dictionary and translation services listed below.
 - **When you search for a paper book,** only what you typed or the ISBN goes to Open Library, with no data from your account.
+- **In book clubs,** members see the name and drawing you chose and what you write in the club. Your email never appears.
 
 ## What stays on your device
 
@@ -206,9 +224,25 @@ Covers and details of the book you choose come from the same service. As with an
 
 The camera is used to read the barcode and photograph the cover. Barcode images are not stored, and cover photos stay on your device.
 
+## Book clubs
+
+If you join a club, we keep in your account:
+
+- your club profile: the name and drawing you chose, and when you confirmed you are 18 or over and agreed to the club guidelines;
+- which clubs you belong to and in what role, the chapter you are on, so we do not show what comes next, and, if you turn it on, your progress for the club to see;
+- your messages, reactions and replies, your meeting attendance, the people you blocked and the notifications clubs send you;
+- the reports you make or receive, with the reason and the decision. A report is kept as a moderation record even after the accounts are deleted, without a copy of the message. When a shopping link is reported, the reported address is kept;
+- clicks on shopping links, so the club creator knows how many people were interested. Who clicked is kept for two days only, to count one click per person per day.
+
+**Who sees what.** People in the club see your name and drawing, your messages and reactions and, if you turn it on, your progress. Your email and your account never appear. If the club creator asks for the club to appear in search, search shows the club name, description, books, how many people take part and the creator's name. In moderation, the team sees a random nickname instead of your name, and only reads a message when it is reported. Each reading is logged.
+
+**Notifications.** To send notifications to your phone, such as an open meeting room, a reply or a request to join, we keep your device's notification code and use Google's Firebase Cloud Messaging, which receives that code and the notification text. You choose the types of notification in Settings › Clubs and notifications. Meeting reminders are scheduled on the device itself, without going through us.
+
+What happens in clubs is not part of the reading and usage data described above. Your messages are included in the file you download in Settings › Privacy. If you delete your account, your messages and memberships go with it, and the clubs you created are closed.
+
 ## Children
 
-Pinha Book is not directed at children. Accounts follow the minimum age of the account you use to sign in.
+Pinha Book is not directed at children. Accounts follow the minimum age of the account you use to sign in, and book clubs are for people aged 18 or over only.
 
 ## Contact
 
@@ -218,7 +252,7 @@ Privacy questions or requests: write to [contato@studioaraucaria.com](mailto:con
 
 # Política de privacidad — Pinha Book
 
-_Última actualización: 22 de diciembre de 2026_
+_Última actualización: 23 de diciembre de 2026_
 
 Pinha Book es un lector de libros hecho por Studio Araucaria. Esta política explica qué datos usa la app, para qué, dónde se guardan y cómo controlas cada uno.
 
@@ -230,6 +264,7 @@ Pinha Book es un lector de libros hecho por Studio Araucaria. Esta política exp
 - **Puedes desactivarlo cuando quieras:** compartir en Ajustes › Privacidad, por grupo, sin perder ninguna función; y la sincronización en Ajustes › Cuenta.
 - **Cuando consultas una palabra,** solo esa palabra o frase va a los servicios de diccionario y traducción indicados abajo.
 - **Cuando buscas un libro en papel,** solo lo que escribiste o el ISBN va a Open Library, sin datos de tu cuenta.
+- **En los clubes de lectura,** quien participa ve el nombre y el dibujo que elegiste y lo que escribes en el club. Tu correo nunca aparece.
 
 ## Lo que se queda en tu dispositivo
 
@@ -315,9 +350,25 @@ Las portadas y los datos del libro elegido vienen del mismo servicio. Como en cu
 
 La cámara sirve para leer el código de barras y fotografiar la portada. Las imágenes del código de barras no se guardan, y las fotos de portada se quedan en tu dispositivo.
 
+## Clubes de lectura
+
+Si entras en un club, guardamos en tu cuenta:
+
+- el perfil de los clubes: el nombre y el dibujo que elegiste, y cuándo confirmaste que tienes 18 años y aceptaste las reglas de convivencia;
+- de qué clubes participas y con qué papel, el capítulo en que estás, para no mostrarte lo que viene después, y, si lo activas, tu avance para que el club lo vea;
+- tus mensajes, reacciones y respuestas, tu asistencia a los encuentros, las personas que bloqueaste y los avisos que los clubes te envían;
+- las denuncias que haces o recibes, con el motivo y la decisión. La denuncia se guarda como registro de moderación incluso después de que se eliminen las cuentas, sin copia del mensaje. En la denuncia de un enlace de compra, queda la dirección denunciada;
+- los clics en los enlaces de compra, para que quien creó el club sepa cuántas personas se interesaron. Quién hizo clic se guarda solo dos días, para contar un clic por persona y por día.
+
+**Quién ve qué.** Las personas del club ven tu nombre y dibujo, tus mensajes y reacciones y, si lo activas, tu avance. Tu correo y tu cuenta nunca aparecen. Si quien creó el club pide que aparezca en la búsqueda, en ella aparecen el nombre del club, la descripción, los libros, cuántas personas participan y el nombre de quien lo creó. En la moderación, el equipo ve un apodo aleatorio en lugar de tu nombre, y solo lee un mensaje cuando es denunciado. Cada lectura queda registrada.
+
+**Avisos.** Para enviar avisos al celular, como sala abierta, respuesta o pedido para entrar, guardamos el código de avisos del dispositivo y usamos Firebase Cloud Messaging, de Google, que recibe ese código y el texto del aviso. Eliges los tipos de aviso en Ajustes › Clubes y avisos. Los recordatorios de encuentros se programan en el propio dispositivo, sin pasar por nosotros.
+
+Lo que pasa en los clubes no forma parte de los datos de lectura y de uso descritos arriba. Tus mensajes vienen en el archivo que descargas en Ajustes › Privacidad. Si eliminas la cuenta, se van tus mensajes y participaciones, y los clubes que creaste se cierran.
+
 ## Niños
 
-Pinha Book no está dirigido a niños. La cuenta sigue la edad mínima de la cuenta que usas para entrar.
+Pinha Book no está dirigido a niños. La cuenta sigue la edad mínima de la cuenta que usas para entrar, y los clubes de lectura son solo para mayores de 18 años.
 
 ## Contacto
 
