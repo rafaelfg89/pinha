@@ -73,7 +73,7 @@ await app.close()
   const put = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
   put.run('account', JSON.stringify({ id: me, email: null, providers: ['google'], createdAt: Date.now(), plan: 'free', cloud: { mode: 'none', readOnlyUntil: null, usage: null } }))
   put.run('account_refresh', sealed)
-  put.run('terms_acceptance', JSON.stringify({ [me]: { version: '2026-12-22', acceptedAt: Date.now(), synced: true } }))
+  put.run('terms_acceptance', JSON.stringify({ [me]: { version: '2026-12-23', acceptedAt: Date.now(), synced: true } }))
   db.close()
 }
 app = await electron.launch({ args: [join(root, 'out', 'main', 'index.js')], cwd: root, env })

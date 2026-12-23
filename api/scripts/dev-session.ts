@@ -3,7 +3,7 @@
  * os apps contra a API de verdade sem passar pelo Google.
  *
  *   node --env-file=.env --experimental-strip-types scripts/dev-session.ts \
- *     [--cloud] [--invite "Clube das Quintas"] [--terms 2026-12-22]
+ *     [--cloud] [--invite "Clube das Quintas"] [--terms 2026-12-23]
  *
  * Imprime um JSON: { accountId, refreshToken, accessToken, inviteCode? }.
  *
@@ -35,7 +35,7 @@ const arg = (name: string): string | undefined => {
 async function main() {
   const id = randomUUID()
   await db.insert(account).values({ id, pseudonym: pseudonymFor(id), lastSeenAt: new Date() })
-  await db.insert(termsAcceptance).values({ accountId: id, version: arg('terms') ?? '2026-12-22' })
+  await db.insert(termsAcceptance).values({ accountId: id, version: arg('terms') ?? '2026-12-23' })
   if (process.argv.includes('--cloud')) {
     await db.insert(entitlement).values({
       accountId: id, store: 'google', storeRef: `dev-${randomUUID()}`, productId: 'pinha_cloud_monthly',

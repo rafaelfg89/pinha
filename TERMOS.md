@@ -1,12 +1,12 @@
 # Termos de uso — Pinha Book
 
-_Última atualização: 22 de dezembro de 2026_
+_Última atualização: 23 de dezembro de 2026_
 
 Estes termos valem para quem cria uma conta no Pinha Book, feito pelo Studio Araucaria. Ao aceitar, você concorda com eles e com a Política de privacidade.
 
 ## O serviço
 
-- O Pinha Book ajuda você a ler: guarda onde você parou, mostra o significado das palavras e acompanha suas leituras digitais e de papel.
+- O Pinha Book ajuda você a ler: guarda onde você parou, mostra o significado das palavras, acompanha suas leituras digitais e de papel e reúne pessoas em clubes de leitura.
 - A conta gratuita não custa nada. O plano pago, a Pinha Cloud, é opcional. Você assina, troca e cancela no nosso site, com a mesma conta. Ao assinar pela internet, você tem 7 dias para desistir e receber o valor de volta.
 - Podemos mudar, criar ou encerrar recursos. Se uma mudança afetar o que você já usa, avisamos no app antes.
 
@@ -39,6 +39,18 @@ Não enviamos o arquivo nem o texto dos livros, seus trechos, notas ou as palavr
 
 Você pode desligar cada grupo quando quiser em Ajustes › Privacidade, e o app continua funcionando igual. Lá também dá para baixar ou apagar o que já foi enviado.
 
+## Clubes de leitura
+
+- **Quem participa.** Os clubes são para maiores de 18 anos. Para entrar, você escolhe um nome e um desenho, que é como o clube vê você, e combina as regras de convivência. Participar é grátis. Criar um clube faz parte da Pinha Cloud.
+- **Regras de convivência.** Respeite as pessoas e o jeito de cada uma ler. Não conte o que vem depois fora da etapa certa. Não use o clube para propaganda, golpe, ofensa ou ódio. Nas conversas, só quem criou o clube põe links.
+- **O que você escreve.** As mensagens são suas. Ao escrever num clube, você deixa que as pessoas daquele clube as vejam. Você pode apagar as suas mensagens, menos uma que tenha sido denunciada, que fica guardada até a revisão. Se você excluir a conta, as suas mensagens saem junto.
+- **Denúncias e moderação.** Qualquer pessoa do clube pode denunciar uma mensagem ou um link de compra, e respondemos em até 2 dias úteis. Podemos ocultar uma mensagem, tirar um link do ar, dar um aviso, tirar alguém de um clube ou suspender um clube que não siga estes termos. Alguns nomes e palavras são recusados na hora, como os que imitam a equipe do Pinha Book ou ofendem alguém.
+- **Quem cria um clube** cuida dele: do nome, do sobre, dos livros, do cronograma, dos encontros e de quem entra, com a ajuda de quem escolher para moderar. Se a Pinha Cloud de quem criou vencer, o clube segue igual por 30 dias e depois fica só para leitura, sem perder nada.
+- **Links de compra e parcerias.** Os links de onde comprar o livro e as parcerias são de quem criou o clube, que responde por eles: a loja ou página escolhida, a comissão, o cupom e o que é vendido lá. O Pinha Book não vende os livros, não recebe parte das vendas e não responde por lojas e páginas de fora. O botão sempre mostra o endereço da página, e um link pode sair do clube depois de uma denúncia.
+- **Busca de clubes.** Quem cria pode pedir que o clube apareça na busca. Antes de aparecer, o clube passa por uma revisão. Na busca aparecem o nome, o sobre, os livros, quantas pessoas participam e o nome de quem criou. As conversas e a lista de quem participa nunca aparecem. Podemos recusar um pedido ou tirar um clube da busca.
+- **Encontros.** A sala de um encontro abre num serviço de vídeo de fora, como Google Meet, Zoom, Microsoft Teams ou YouTube, que segue as próprias regras.
+- **Os livros.** O clube não distribui os arquivos dos livros. Cada pessoa lê no exemplar que tem: arquivo, papel ou outra edição.
+
 ## Limites
 
 - O app é oferecido como está. Fazemos o possível para que funcione bem, mas não prometemos que nunca vai falhar. Guarde cópias dos seus arquivos.
@@ -56,13 +68,13 @@ Valem as leis do Brasil. Dúvidas: escreva para [contato@studioaraucaria.com](ma
 
 # Terms of Use — Pinha Book
 
-_Last updated: December 22, 2026_
+_Last updated: December 23, 2026_
 
 These terms apply to anyone who creates an account on Pinha Book, made by Studio Araucaria. By accepting, you agree to them and to the Privacy Policy.
 
 ## The service
 
-- Pinha Book helps you read: it remembers where you stopped, shows what words mean and follows your digital and paper reading.
+- Pinha Book helps you read: it remembers where you stopped, shows what words mean, follows your digital and paper reading and brings people together in book clubs.
 - The free account costs nothing. The paid plan, Pinha Cloud, is optional. You subscribe, change and cancel on our website, with the same account. When you subscribe online, you have 7 days to change your mind and get your money back.
 - We may change, add or end features. If a change affects something you already use, we tell you in the app first.
 
@@ -95,6 +107,18 @@ We do not send the file or text of your books, your passages, notes or the words
 
 You can turn off each group anytime in Settings › Privacy, and the app keeps working the same. You can also download or delete what was already sent there.
 
+## Book clubs
+
+- **Who takes part.** Clubs are for people aged 18 or over. To join, you choose a name and a drawing, which is how the club sees you, and agree to the club guidelines. Joining is free. Creating a club is part of Pinha Cloud.
+- **Club guidelines.** Respect people and the way each of them reads. Do not reveal what comes next outside the right stage. Do not use the club for ads, scams, insults or hate. In conversations, only the person who created the club posts links.
+- **What you write.** Your messages are yours. By writing in a club, you let the people in that club see them. You can delete your messages, except one that has been reported, which is kept until it is reviewed. If you delete your account, your messages go with it.
+- **Reports and moderation.** Anyone in the club can report a message or a shopping link, and we reply within 2 business days. We may hide a message, take a link down, give a warning, remove someone from a club or suspend a club that does not follow these terms. Some names and words are refused right away, such as those that imitate the Pinha Book team or insult someone.
+- **Whoever creates a club** looks after it: its name, description, books, schedule, meetings and who comes in, with help from the people they choose to moderate. If the creator's Pinha Cloud expires, the club keeps working for 30 days and then becomes read-only, with nothing lost.
+- **Shopping links and partnerships.** The links to buy the book and any partnerships belong to the person who created the club, who is responsible for them: the store or page chosen, the commission, the coupon and what is sold there. Pinha Book does not sell the books, does not get a share of sales and is not responsible for outside stores and pages. The button always shows the page address, and a link may be removed from the club after a report.
+- **Club search.** The creator can ask for the club to appear in search. Before it appears, the club is reviewed. Search shows the name, description, books, how many people take part and the creator's name. Conversations and the list of members never appear. We may turn down a request or remove a club from search.
+- **Meetings.** A meeting room opens in an outside video service, such as Google Meet, Zoom, Microsoft Teams or YouTube, which follows its own rules.
+- **The books.** The club does not share book files. Each person reads the copy they have: a file, paper or another edition.
+
 ## Limits
 
 - The app is provided as is. We do our best to make it work well, but we cannot promise it will never fail. Keep copies of your files.
@@ -112,13 +136,13 @@ The laws of Brazil apply. Questions: write to [contato@studioaraucaria.com](mail
 
 # Términos de uso — Pinha Book
 
-_Última actualización: 22 de diciembre de 2026_
+_Última actualización: 23 de diciembre de 2026_
 
 Estos términos valen para quien crea una cuenta en Pinha Book, hecho por Studio Araucaria. Al aceptar, estás de acuerdo con ellos y con la Política de privacidad.
 
 ## El servicio
 
-- Pinha Book te ayuda a leer: recuerda dónde te quedaste, muestra el significado de las palabras y acompaña tus lecturas digitales y en papel.
+- Pinha Book te ayuda a leer: recuerda dónde te quedaste, muestra el significado de las palabras, acompaña tus lecturas digitales y en papel y reúne a personas en clubes de lectura.
 - La cuenta gratuita no cuesta nada. El plan de pago, Pinha Cloud, es opcional. Lo contratas, cambias y cancelas en nuestro sitio web, con la misma cuenta. Al contratar por internet, tienes 7 días para arrepentirte y recibir tu dinero de vuelta.
 - Podemos cambiar, crear o terminar funciones. Si un cambio afecta algo que ya usas, te avisamos antes en la app.
 
@@ -150,6 +174,18 @@ Usamos datos de uso y de lectura para mejorar la app, entender qué y cómo lee 
 No enviamos el archivo ni el texto de los libros, tus fragmentos, notas ni las palabras que consultas como parte de estos datos.
 
 Puedes desactivar cada grupo cuando quieras en Ajustes › Privacidad, y la app sigue funcionando igual. Allí también puedes descargar o borrar lo que ya se envió.
+
+## Clubes de lectura
+
+- **Quién participa.** Los clubes son para mayores de 18 años. Para entrar, eliges un nombre y un dibujo, que es como el club te ve, y aceptas las reglas de convivencia. Participar es gratis. Crear un club es parte de Pinha Cloud.
+- **Reglas de convivencia.** Respeta a las personas y la forma de leer de cada una. No cuentes lo que viene después fuera de la etapa correcta. No uses el club para publicidad, estafas, insultos u odio. En las conversaciones, solo quien creó el club pone enlaces.
+- **Lo que escribes.** Tus mensajes son tuyos. Al escribir en un club, dejas que las personas de ese club los vean. Puedes borrar tus mensajes, menos uno que haya sido denunciado, que se guarda hasta la revisión. Si eliminas la cuenta, tus mensajes se van con ella.
+- **Denuncias y moderación.** Cualquier persona del club puede denunciar un mensaje o un enlace de compra, y respondemos en hasta 2 días hábiles. Podemos ocultar un mensaje, quitar un enlace, dar un aviso, sacar a alguien de un club o suspender un club que no siga estos términos. Algunos nombres y palabras se rechazan en el momento, como los que imitan al equipo de Pinha Book u ofenden a alguien.
+- **Quien crea un club** lo cuida: el nombre, la descripción, los libros, el cronograma, los encuentros y quién entra, con la ayuda de quien elija para moderar. Si la Pinha Cloud de quien lo creó vence, el club sigue igual durante 30 días y después queda solo para lectura, sin perder nada.
+- **Enlaces de compra y alianzas.** Los enlaces para comprar el libro y las alianzas son de quien creó el club, que responde por ellos: la tienda o página elegida, la comisión, el cupón y lo que se vende allí. Pinha Book no vende los libros, no recibe parte de las ventas y no responde por tiendas y páginas externas. El botón siempre muestra la dirección de la página, y un enlace puede salir del club después de una denuncia.
+- **Búsqueda de clubes.** Quien lo crea puede pedir que el club aparezca en la búsqueda. Antes de aparecer, el club pasa por una revisión. En la búsqueda aparecen el nombre, la descripción, los libros, cuántas personas participan y el nombre de quien lo creó. Las conversaciones y la lista de participantes nunca aparecen. Podemos rechazar un pedido o quitar un club de la búsqueda.
+- **Encuentros.** La sala de un encuentro se abre en un servicio de video externo, como Google Meet, Zoom, Microsoft Teams o YouTube, que sigue sus propias reglas.
+- **Los libros.** El club no distribuye los archivos de los libros. Cada persona lee en el ejemplar que tiene: archivo, papel u otra edición.
 
 ## Límites
 
