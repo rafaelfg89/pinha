@@ -57,6 +57,9 @@ const ownerName = sql(`select p.display_name from club_member m join club c on c
 sql(`delete from club_book_link where book_id = '${quintasBook}'`)
 sql(`insert into club_book_link (book_id, label, url, partnership, created_at) values ('${quintasBook}', 'Amazon', 'https://www.amazon.com.br/dp/8535914846', false, now() - interval '1 minute'), ('${quintasBook}', 'Amazon', 'https://www.editora-exemplo.com.br/dom-casmurro', true, now())`)
 
+// Um clube aberto e aprovado na busca, para Descobrir (23/12): o "Leituras de Verão" do seed.
+sql(`update club set join_policy = 'open', listing = 'listed', listing_reviewed_at = now() where name = 'Leituras de Verão'`)
+
 // ---------- App ----------
 const env = { ...process.env, FOLIO_USER_DATA: userData, ELECTRON_RENDERER_URL: '', PINHA_API_URL: API, PINHA_GOOGLE_CLIENT_ID: 'test-client' }
 let app = await electron.launch({ args: [join(root, 'out', 'main', 'index.js')], cwd: root, env })
@@ -197,6 +200,19 @@ try {
   await win.waitForSelector('.club-dialog h2:has-text("Obrigado por avisar")')
   check('denúncia do link gravada no banco', sql(`select reason || '|' || link_url from content_report where reporter_id = '${me}' and link_url is not null`) === 'scam|https://www.editora-exemplo.com.br/dom-casmurro')
   await win.click('.club-dialog .btn-primary:has-text("Voltar para o clube")')
+
+  // ---------- Descobrir clubes (23/12) ----------
+  await win.click('.clubs-list button[aria-label="Descobrir clubes"]')
+  await win.fill('.club-dialog .search-field input', 'Leituras de Ver')
+  await win.waitForSelector('.club-dialog .discover-card:has-text("Leituras de Verão")')
+  const cards = await win.$$eval('.club-dialog .discover-card', (els) => els.map((e) => e.textContent ?? ''))
+  check('a busca acha o clube aprovado, e só os da busca', cards.length >= 1 && cards.every((c) => !c.includes('Clube das Quintas')), `(${cards.length})`)
+  await shot('descobrir')
+  await win.click('.club-dialog .discover-card:has-text("Leituras de Verão")')
+  await win.waitForSelector('.club-dialog .btn-ember:has-text("Entrar no clube")')
+  await win.click('.club-dialog .btn-ember:has-text("Entrar no clube")')
+  await win.waitForSelector('.club-view h1:has-text("Leituras de Verão")')
+  check('entrar pela busca grava no banco', sql(`select m.status from club_member m join club c on c.id = m.club_id where m.account_id = '${me}' and c.name = 'Leituras de Verão'`) === 'active')
 
   // ---------- Avisos ----------
   await win.click('.app-sidebar .nav-item:has-text("Ajustes")')

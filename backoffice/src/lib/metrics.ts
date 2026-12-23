@@ -190,8 +190,11 @@ export type ReportDetail = {
 export type ClubRow = {
   id: string
   name: string
-  joinPolicy: 'invite' | 'approval'
+  joinPolicy: 'invite' | 'approval' | 'open'
   status: 'active' | 'read_only' | 'suspended' | 'closed'
+  /** Na busca de clubes: pediu (pending), aprovado (listed), recusado ou fora. */
+  listing: ClubListing
+  listingRequestedAt: string | null
   owner: string | null
   members: number
   memberLimit: number
@@ -205,11 +208,18 @@ export type ClubActivity =
   | { kind: 'report_received'; at: string; reason: ReportReason; status: string }
   | { kind: 'member_joined'; at: string; who: string | null; status: string }
 
+export type ClubListing = 'hidden' | 'pending' | 'listed' | 'rejected'
+
 export type ClubAdmin = {
   id: string
   name: string
+  /** O sobre é público na busca; a revisão lê. */
+  about: string | null
   status: ClubRow['status']
   joinPolicy: ClubRow['joinPolicy']
+  listing: ClubListing
+  listingRequestedAt: string | null
+  upcoming: Array<{ title: string; author: string | null }>
   createdAt: string
   owner: string | null
   members: number
@@ -238,7 +248,9 @@ export const fetchReports = (status: 'open' | 'closed') => callApi<ReportRow[]>(
 export const fetchReport = (id: string) => callApi<ReportDetail>(`/v1/admin/reports/${encodeURIComponent(id)}`)
 export const resolveReport = (id: string, action: ReportAction, note?: string) =>
   callApi<void>(`/v1/admin/reports/${encodeURIComponent(id)}/resolve`, { method: 'POST', payload: { action, note: note || null } })
-export const fetchClubs = () => callApi<ClubRow[]>('/v1/admin/clubs')
+export const fetchClubs = (listing?: 'pending' | 'listed' | 'rejected') => callApi<ClubRow[]>(`/v1/admin/clubs${listing ? `?listing=${listing}` : ''}`)
+export const reviewListing = (id: string, approve: boolean, note?: string) =>
+  callApi<void>(`/v1/admin/clubs/${encodeURIComponent(id)}/listing`, { method: 'POST', payload: { approve, note: note || null } })
 export const fetchClub = (id: string) => callApi<ClubAdmin>(`/v1/admin/clubs/${encodeURIComponent(id)}`)
 export const setClubSuspended = (id: string, suspended: boolean, reason: string) =>
   callApi<void>(`/v1/admin/clubs/${encodeURIComponent(id)}/suspension`, { method: 'POST', payload: { suspended, reason } })

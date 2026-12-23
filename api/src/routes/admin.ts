@@ -23,6 +23,7 @@
  *   GET    /v1/admin/clubs/:id             clube e atividade         (admin, rastro)
  *   GET    /v1/admin/access?outcome        registro de acesso ao backoffice (admin)
  *   POST   /v1/admin/clubs/:id/suspension  { suspended, reason }     (admin, rastro)
+ *   POST   /v1/admin/clubs/:id/listing     { approve, note? }        revisão da busca (admin, rastro)
  */
 
 import type { FastifyInstance } from 'fastify'
@@ -36,7 +37,7 @@ import { deleteAccount, exportAccount } from '../modules/account.ts'
 import { readAuditTrail, recordAdminAudit } from '../modules/audit.ts'
 import { health, listUsers, overview, privacyOverview, reading, retention, subscriptions, userDetail } from '../modules/metrics.ts'
 import { privacyRequest } from '../db/schema.ts'
-import { clubForAdmin, listClubs, listReports, reportDetail, resolveReport, setClubSuspended } from '../modules/moderation.ts'
+import { clubForAdmin, listClubs, listReports, reportDetail, resolveReport, reviewListing, setClubSuspended } from '../modules/moderation.ts'
 import { readAccessLog, recentDenied } from '../modules/adminAccess.ts'
 
 const days = z.object({ days: z.coerce.number().int().refine((d) => [7, 30, 90].includes(d)).default(30) })
@@ -227,7 +228,16 @@ export async function adminRoutes(app: FastifyInstance) {
     return reply.status(204).send()
   })
 
-  app.get('/v1/admin/clubs', admin, async () => ok(await listClubs(db)))
+  app.get('/v1/admin/clubs', admin, async (req) => {
+    const q = z.object({ listing: z.enum(['pending', 'listed', 'rejected']).optional() }).parse(req.query)
+    return ok(await listClubs(db, q))
+  })
+  app.post('/v1/admin/clubs/:id/listing', admin, async (req, reply) => {
+    const actor = currentAdmin(req)
+    const body = z.object({ approve: z.boolean(), note: z.string().max(500).nullish() }).parse(req.body)
+    await reviewListing(db, { id: actor.id, ip: actor.ip }, idParam.parse(req.params).id, body)
+    return reply.status(204).send()
+  })
 
   app.get('/v1/admin/clubs/:id', admin, async (req) => {
     const actor = currentAdmin(req)

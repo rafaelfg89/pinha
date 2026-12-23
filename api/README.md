@@ -338,15 +338,20 @@ avisa renovação).
 
 ### Clubes de leitura
 
-Fases 1 e 2 de [`../docs/CLUBES-DE-LEITURA.md`](../docs/CLUBES-DE-LEITURA.md):
-clube fechado e gratuito, conversa por etapa, moderação, encontros e avisos. A
+Fases 1, 2 e 4 de [`../docs/CLUBES-DE-LEITURA.md`](../docs/CLUBES-DE-LEITURA.md):
+clube gratuito (aberto, por convite ou com aprovação), conversa por etapa,
+moderação, encontros, avisos, fila de livros e a busca de clubes. A
 lista completa de rotas está no topo de [`src/routes/clubs.ts`](src/routes/clubs.ts).
 
 | Rota | |
 |---|---|
 | `PUT /v1/clubs/profile` | `{ displayName, avatar (1–6), adultConfirmed, rulesAccepted }`: o perfil que os clubes veem, pedido antes de entrar no primeiro |
-| `POST /v1/clubs` | criar: só com Pinha Cloud viva (`CLUB_CREATE_REQUIRES_CLOUD`, 402). Livro, capítulos e etapas contínuas |
-| `GET /v1/clubs` · `GET /v1/clubs/:id` | meus clubes · o clube, o livro e o cronograma |
+| `POST /v1/clubs` | criar: só com Pinha Cloud viva (`CLUB_CREATE_REQUIRES_CLOUD`, 402). Livro, capítulos e etapas contínuas, `upcoming` (fila, até 10), `links` (até 3), `joinPolicy` (`invite`, `approval`, `open`) e `listed` (pede a busca). Tudo numa transação: link ruim não cria nada |
+| `GET /v1/clubs` · `GET /v1/clubs/:id` | meus clubes · o clube, o livro, o cronograma, `upcoming`, `shelf`, `owner` e `listing` |
+| `PATCH /v1/clubs/:id` | ajustes do dono. Mudar nome ou sobre de um clube na busca volta para a revisão (`listing: pending`) |
+| `PUT /v1/clubs/:id/books/upcoming` · `POST /v1/clubs/:id/books/next` | a fila dos próximos · começar o primeiro da fila com o cronograma dele (o atual vai para a estante, o capítulo de cada um recomeça) |
+| `GET /v1/clubs/discover` · `GET /v1/clubs/:id/public` · `POST /v1/clubs/:id/join` | a busca (só `listing: listed` e clube ativo, por nome ou livro) · o cartão do clube · entrar (aberto) ou pedir (os outros) |
+| `GET /v1/admin/clubs?listing=pending` · `POST /v1/admin/clubs/:id/listing` | a fila da revisão · `{ approve, note? }`, com rastro e aviso ao dono |
 | `POST /v1/clubs/:id/invites` · `POST /v1/clubs/invites/:code/accept` | convite (código aparece uma vez) · entrar: na hora, com aprovação ou na lista de espera |
 | `GET /v1/clubs/:id/invites` · `DELETE /v1/clubs/:id/invites/:inviteId` | convites que ainda valem (sem o código) · revogar; só quem cuida |
 | `GET\|POST /v1/clubs/:id/stages/:stageId/posts` | a conversa da etapa. À frente do capítulo da pessoa volta `locked: true`, até `?reveal=true` |
@@ -354,7 +359,8 @@ lista completa de rotas está no topo de [`src/routes/clubs.ts`](src/routes/club
 | `GET /v1/notifications` · `PUT /v1/notifications/preferences` · `POST /v1/push-tokens` | caixa de entrada (o Windows lê daqui) · avisos por tipo · token do Firebase com a língua do app |
 
 **O que o servidor garante:** para quem não participa, o clube responde "não
-encontrado", igual a um id inventado. Ninguém vê o id da conta de outra
+encontrado", igual a um id inventado; a exceção é o cartão público de um clube
+aprovado na busca, que nunca traz a conversa nem quem participa. Ninguém vê o id da conta de outra
 pessoa, só o `publicId` do perfil. Participante não manda link. O link da sala
 só aparece com a sala aberta. Até 100 pessoas sem custo; depois, lista de
 espera. Dono sem assinatura: 30 dias de aviso, depois só leitura.

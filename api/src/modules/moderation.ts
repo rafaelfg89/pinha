@@ -174,14 +174,17 @@ export async function resolveReport(db: Database, admin: Admin, reportId: string
   })
 }
 
-/** Os clubes, sem conteúdo: nome, dono por pseudônimo, tamanho e movimento. */
-export async function listClubs(db: Database) {
+/**
+ * Os clubes, sem conteúdo: nome, dono por pseudônimo, tamanho e movimento.
+ * Com `listing: 'pending'`, a fila da revisão da busca, do pedido mais antigo.
+ */
+export async function listClubs(db: Database, filter: { listing?: 'pending' | 'listed' | 'rejected' } = {}) {
   const rows = await db
     .select({ club, ownerId: clubMember.accountId })
     .from(club)
     .leftJoin(clubMember, and(eq(clubMember.clubId, club.id), eq(clubMember.role, 'owner')))
-    .where(sql`${club.status} <> 'closed'`)
-    .orderBy(desc(club.createdAt))
+    .where(and(sql`${club.status} <> 'closed'`, filter.listing ? eq(club.listing, filter.listing) : undefined))
+    .orderBy(filter.listing === 'pending' ? asc(club.listingRequestedAt) : desc(club.createdAt))
     .limit(200)
   const names = await pseudonyms(db, rows.map((r) => r.ownerId))
   const ids = rows.map((r) => r.club.id)
@@ -198,6 +201,8 @@ export async function listClubs(db: Database) {
     name: c.name,
     joinPolicy: c.joinPolicy,
     status: c.status,
+    listing: c.listing,
+    listingRequestedAt: c.listingRequestedAt?.toISOString() ?? null,
     owner: ownerId ? names.get(ownerId) ?? null : null,
     members: m.get(c.id) ?? 0,
     memberLimit: c.memberLimit,
@@ -235,6 +240,12 @@ export async function clubForAdmin(db: Database, admin: Admin, clubId: string) {
   const [c] = await db.select().from(club).where(eq(club.id, clubId)).limit(1)
   if (!c) throw errors.notFound('Clube', 'CLUB_NOT_FOUND')
   const [book] = await db.select().from(clubBook).where(and(eq(clubBook.clubId, clubId), eq(clubBook.current, true))).limit(1)
+  // A fila dos próximos aparece na busca, então a revisão precisa ver.
+  const upcoming = await db
+    .select({ title: clubBook.title, author: clubBook.author })
+    .from(clubBook)
+    .where(and(eq(clubBook.clubId, clubId), sql`${clubBook.upcomingPosition} is not null`))
+    .orderBy(asc(clubBook.upcomingPosition))
   const stages = book ? await db.select().from(clubStage).where(eq(clubStage.bookId, book.id)).orderBy(asc(clubStage.position)) : []
   const today = new Date().toISOString().slice(0, 10)
   const current = stages.find((s) => s.dueOn >= today) ?? stages.at(-1) ?? null
@@ -264,8 +275,13 @@ export async function clubForAdmin(db: Database, admin: Admin, clubId: string) {
   return {
     id: c.id,
     name: c.name,
+    /** O sobre é público na busca; a revisão precisa ler. A conversa continua fechada. */
+    about: c.about,
     status: c.status,
     joinPolicy: c.joinPolicy,
+    listing: c.listing,
+    listingRequestedAt: c.listingRequestedAt?.toISOString() ?? null,
+    upcoming,
     createdAt: c.createdAt.toISOString(),
     owner: owner ? names.get(owner.accountId) ?? null : null,
     members: active,
@@ -274,4 +290,26 @@ export async function clubForAdmin(db: Database, admin: Admin, clubId: string) {
     openReports: reports.filter((r) => r.status === 'open').length,
     activity,
   }
+}
+
+/**
+ * A revisão da busca (Figma › BK3): aprovar põe o clube na busca; recusar tira
+ * o pedido e avisa o dono, que pode ajustar e pedir de novo. Só vale para quem
+ * está esperando, e deixa rastro na mesma transação.
+ */
+export async function reviewListing(db: Database, admin: Admin, clubId: string, input: { approve: boolean; note?: string | null }) {
+  await db.transaction(async (tx) => {
+    const [c] = await tx.select().from(club).where(eq(club.id, clubId)).limit(1).for('update')
+    if (!c || c.status === 'closed') throw errors.notFound('Clube', 'CLUB_NOT_FOUND')
+    if (c.listing !== 'pending') throw errors.conflict('LISTING_NOT_PENDING', 'O clube não está esperando revisão')
+    await tx.update(club).set({ listing: input.approve ? 'listed' : 'rejected', listingReviewedAt: new Date() }).where(eq(club.id, clubId))
+    const [owner] = await tx.select({ id: clubMember.accountId }).from(clubMember).where(and(eq(clubMember.clubId, clubId), eq(clubMember.role, 'owner'))).limit(1)
+    if (owner) await notify(tx, [owner.id], input.approve ? 'club_listed' : 'club_listing_rejected', { clubId })
+    await recordAdminAudit(tx, admin, {
+      action: input.approve ? 'club.listing.approve' : 'club.listing.reject',
+      targetType: 'club',
+      target: clubId,
+      detail: input.note ? { note: input.note.slice(0, 300) } : undefined,
+    })
+  })
 }

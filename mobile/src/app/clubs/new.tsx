@@ -1,57 +1,57 @@
 import { router } from 'expo-router'
-import { Minus, Plus, X } from 'lucide-react-native'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ChevronLeft, X } from 'lucide-react-native'
+import { useEffect, useState } from 'react'
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { BookSearch } from '@/components/BookSearch'
-import { BookCover } from '@/components/BookCover'
 import { Button } from '@/components/Button'
+import { AccessPicker, BookRow, chaptersOf, CheckRow, choiceOf, LinksEditor, ScheduleEditor, SwitchRow, UpcomingEditor, useSchedule } from '@/components/clubSetup'
 import { Field } from '@/components/clubs'
 import { IconButton } from '@/components/IconButton'
-import { OptionGroup } from '@/components/OptionGroup'
 import { useToast } from '@/components/Toast'
-import { Chip } from '@/components/ui'
 import { useAccount } from '@/data/account'
-import { clubErrorKey, createClub, getProfile, splitSchedule } from '@/data/clubs'
-import { coverUrl, type BookMatch } from '@/lib/bookLookup'
-import { intlLocale, useI18n } from '@/i18n'
+import { clubErrorKey, createClub, getProfile, type BookChoice, type JoinPolicy, type LinkInput } from '@/data/clubs'
+import { useI18n } from '@/i18n'
 import { READABLE_WIDTH, useWindowLayout } from '@/theme/layout'
-import { radius, type } from '@/theme/tokens'
+import { type } from '@/theme/tokens'
 import { useTheme } from '@/theme/useTheme'
 
-const CADENCES = [7, 14] as const
+type Step = 1 | 2 | 3 | 4 | 5
 
-// Figma "Clubes de leitura" › K04 Novo clube e K05 Cronograma.
+// Figma "Clubes de leitura" › K20 a K24: nome e sobre, livros (o atual e a fila),
+// cronograma, quem participa (e a busca) e onde comprar. Tudo vai ao servidor de uma vez.
 // Só quem assina a Pinha Cloud chega aqui (o botão só aparece para quem tem).
 export default function NewClubScreen() {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const { c } = useTheme()
   const { gutter } = useWindowLayout()
   const toast = useToast()
   const { account } = useAccount()
-  const [step, setStep] = useState<'book' | 'schedule'>('book')
+  const [step, setStep] = useState<Step>(1)
   const [name, setName] = useState('')
   const [about, setAbout] = useState('')
-  const [policy, setPolicy] = useState<'invite' | 'approval'>('invite')
-  const [book, setBook] = useState<BookMatch | null>(null)
+  const [book, setBook] = useState<BookChoice | null>(null)
   const [chapters, setChapters] = useState('')
-  const [stages, setStages] = useState(4)
-  const [every, setEvery] = useState<(typeof CADENCES)[number]>(7)
-  const [errors, setErrors] = useState<{ name?: boolean; book?: boolean; chapters?: boolean }>({})
+  const [upcoming, setUpcoming] = useState<BookChoice[]>([])
+  const [policy, setPolicy] = useState<JoinPolicy>('invite')
+  const [listed, setListed] = useState(false)
+  const [agreed, setAgreed] = useState(false)
+  const [links, setLinks] = useState<LinkInput[]>([])
+  const [ownerName, setOwnerName] = useState<string | null>(null)
+  const [errors, setErrors] = useState<{ name?: boolean; book?: boolean; chapters?: boolean; rules?: boolean }>({})
   const [saving, setSaving] = useState(false)
+  const total = chaptersOf(chapters)
+  const schedule = useSchedule(total)
 
   // Sem perfil nos clubes, primeiro o perfil e os combinados; depois volta para cá.
   useEffect(() => {
     getProfile()
       .then(p => {
         if (!p) router.replace({ pathname: '/clubs/profile', params: { next: '/clubs/new' } })
+        else setOwnerName(p.displayName)
       })
       .catch(() => undefined)
   }, [])
-
-  const total = parseInt(chapters, 10) || 0
-  const plan = useMemo(() => (total ? splitSchedule(total, stages, new Date(), every) : []), [total, stages, every])
-  const fmtDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' })
 
   if (account && account.cloud.mode !== 'full') {
     // Chegou aqui por um link antigo: sem a assinatura, só volta.
@@ -59,15 +59,24 @@ export default function NewClubScreen() {
   }
 
   const next = () => {
-    const e = { name: name.trim().length < 3, book: !book, chapters: total < 1 || total > 500 }
-    setErrors(e)
-    if (!e.name && !e.book && !e.chapters) {
-      setStages(s => Math.min(s, total))
-      setStep('schedule')
+    if (step === 1) {
+      const bad = name.trim().length < 3
+      setErrors({ name: bad })
+      if (!bad) setStep(2)
+    } else if (step === 2) {
+      const e = { book: !book, chapters: total < 1 || total > 500 }
+      setErrors(e)
+      if (!e.book && !e.chapters) setStep(3)
+    } else if (step === 3) setStep(4)
+    else if (step === 4) {
+      setErrors({ rules: !agreed })
+      if (agreed) setStep(5)
     }
   }
 
-  const create = async () => {
+  const back = () => (step === 1 ? router.back() : setStep((step - 1) as Step))
+
+  const create = async (withLinks: boolean) => {
     if (!book) return
     setSaving(true)
     try {
@@ -75,8 +84,11 @@ export default function NewClubScreen() {
         name: name.trim(),
         about: about.trim() || null,
         joinPolicy: policy,
-        book: { title: book.title, author: book.author, isbn: book.isbn, coverUrl: book.coverId ? coverUrl(book.coverId, 'M') : null, chapters: total },
-        stages: plan,
+        listed,
+        book: { ...book, chapters: total },
+        stages: schedule.plan,
+        upcoming,
+        links: withLinks ? links : [],
       })
       router.replace({ pathname: '/clubs/[id]', params: { id: clubId } })
     } catch (e) {
@@ -91,43 +103,46 @@ export default function NewClubScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingHorizontal: gutter, maxWidth: READABLE_WIDTH }]}>
           <View style={styles.top}>
-            <IconButton accessibilityLabel={t('common.close')} icon={<X size={24} color={c.textPrimary} />} onPress={() => (step === 'schedule' ? setStep('book') : router.back())} />
-            <Text style={[type.caption, { color: c.textSecondary }]}>{t('clubs.new.step', { n: step === 'book' ? 1 : 2 })}</Text>
+            <IconButton
+              accessibilityLabel={step === 1 ? t('common.close') : t('common.back')}
+              icon={step === 1 ? <X size={24} color={c.textPrimary} /> : <ChevronLeft size={26} color={c.textPrimary} />}
+              onPress={back}
+            />
+            <Text style={[type.caption, { color: c.textSecondary }]}>{t('clubs.new.step', { n: step })}</Text>
           </View>
 
-          {step === 'book' ? (
+          {step === 1 ? (
             <>
-              <Text accessibilityRole="header" style={[type.largeTitle, { color: c.textPrimary }]}>
-                {t('clubs.new.title')}
-              </Text>
+              <Title text={t('clubs.new.title')} />
               <Field
                 label={t('clubs.new.name')}
                 value={name}
                 onChangeText={v => {
                   setName(v)
-                  setErrors(x => ({ ...x, name: false }))
+                  setErrors({})
                 }}
                 maxLength={60}
                 placeholder={t('clubs.new.namePlaceholder')}
                 error={errors.name ? t('clubs.new.nameError') : null}
+                note={t('clubs.new.nameNote')}
               />
               <Field label={t('clubs.new.about')} value={about} onChangeText={setAbout} maxLength={280} multiline placeholder={t('clubs.new.aboutPlaceholder')} />
+              <View style={styles.flex} />
+              <Button label={t('clubs.continue')} onPress={next} />
+            </>
+          ) : null}
 
-              <Text style={[type.callout, { color: c.textPrimary }]}>{t('clubs.new.book')}</Text>
+          {step === 2 ? (
+            <>
+              <Title text={t('clubs.new.booksTitle')} />
+              <Text style={[type.callout, { color: c.textPrimary }]}>{t('clubs.books.now')}</Text>
               {book ? (
-                <View style={[styles.picked, { backgroundColor: c.card }]}>
-                  <BookCover title={book.title} author={book.author} seed={book.id} width={56} imageUri={book.coverId ? coverUrl(book.coverId, 'M') : null} />
-                  <View style={styles.flex}>
-                    <Text style={[type.headline, { color: c.textPrimary }]}>{book.title}</Text>
-                    {book.author ? <Text style={[type.caption, { color: c.textSecondary }]}>{book.author}</Text> : null}
-                  </View>
-                  <Button label={t('clubs.new.change')} variant="ghost" arrow={false} onPress={() => setBook(null)} />
-                </View>
+                <BookRow book={book} seed="current" right={<Button label={t('clubs.new.change')} variant="ghost" arrow={false} onPress={() => setBook(null)} />} />
               ) : (
                 <>
                   <BookSearch
                     onPick={m => {
-                      setBook(m)
+                      setBook(choiceOf(m))
                       setErrors(x => ({ ...x, book: false }))
                     }}
                   />
@@ -146,55 +161,63 @@ export default function NewClubScreen() {
                 error={errors.chapters ? t('clubs.new.chaptersError') : null}
                 note={t('clubs.new.chaptersNote')}
               />
-              <OptionGroup
-                label={t('clubs.new.policy')}
-                value={policy}
-                onChange={setPolicy}
-                options={[
-                  { id: 'invite', label: t('clubs.new.policy.invite') },
-                  { id: 'approval', label: t('clubs.new.policy.approval') },
-                ]}
-              />
+              <Text style={[type.callout, { color: c.textPrimary }]}>{t('clubs.books.next')}</Text>
+              <Text style={[type.caption, { color: c.textSecondary }]}>{t('clubs.books.nextNote')}</Text>
+              <UpcomingEditor books={upcoming} onChange={setUpcoming} />
               <Button label={t('clubs.continue')} onPress={next} />
             </>
-          ) : (
+          ) : null}
+
+          {step === 3 && book ? (
             <>
-              <Text accessibilityRole="header" style={[type.largeTitle, { color: c.textPrimary }]}>
-                {t('clubs.new.scheduleTitle')}
-              </Text>
+              <Title text={t('clubs.new.scheduleFor', { title: book.title })} />
               <Text style={[type.body, { color: c.textSecondary }]}>{t('clubs.new.scheduleText', { count: total })}</Text>
-              <View style={[styles.row, { backgroundColor: c.card }]}>
-                <Text style={[type.body, styles.flex, { color: c.textPrimary }]}>{t('clubs.new.stages', { count: stages })}</Text>
-                <Step label={t('clubs.new.fewer')} onPress={() => setStages(s => Math.max(1, s - 1))} icon={<Minus size={18} color={c.textPrimary} />} />
-                <Step label={t('clubs.new.more')} onPress={() => setStages(s => Math.min(30, total, s + 1))} icon={<Plus size={18} color={c.textPrimary} />} />
-              </View>
-              <View style={styles.chips}>
-                {CADENCES.map(d => (
-                  <Chip key={d} label={t(`clubs.new.every${d}`)} selected={every === d} onPress={() => setEvery(d)} />
-                ))}
-              </View>
-              {plan.map((s, i) => (
-                <View key={s.firstChapter} style={[styles.stage, { backgroundColor: c.card }]}>
-                  <Text style={[type.hand, styles.n, { color: c.emberText }]}>{i + 1}</Text>
-                  <Text style={[type.body, styles.flex, { color: c.textPrimary }]}>{t('clubs.stage.chapters', { from: s.firstChapter, to: s.lastChapter })}</Text>
-                  <Text style={[type.caption, { color: c.textSecondary }]}>{fmtDay(s.dueOn)}</Text>
-                </View>
-              ))}
-              <Button label={saving ? t('common.loading') : t('clubs.new.create')} disabled={saving} onPress={() => void create()} />
+              <ScheduleEditor total={total} schedule={schedule} />
+              <Button label={t('clubs.continue')} onPress={next} />
             </>
-          )}
+          ) : null}
+
+          {step === 4 ? (
+            <>
+              <Title text={t('clubs.access.title')} />
+              <AccessPicker value={policy} onChange={setPolicy} />
+              <SwitchRow title={t('clubs.listing.toggle')} detail={t('clubs.listing.toggleNote')} value={listed} onValueChange={setListed} />
+              <View style={styles.flex} />
+              <CheckRow
+                label={t('clubs.new.rulesAgreed')}
+                value={agreed}
+                onValueChange={v => {
+                  setAgreed(v)
+                  setErrors({})
+                }}
+              />
+              {errors.rules ? <Text style={[type.caption, { color: c.danger }]}>{t('clubs.new.rulesError')}</Text> : null}
+              <Button label={t('clubs.continue')} onPress={next} />
+            </>
+          ) : null}
+
+          {step === 5 ? (
+            <>
+              <Title text={t('clubs.links.title')} />
+              <Text style={[type.caption, { color: c.textSecondary }]}>{t('clubs.links.text')}</Text>
+              <LinksEditor links={links} onChange={setLinks} ownerName={ownerName} />
+              <View style={styles.flex} />
+              <Button label={saving ? t('common.loading') : t('clubs.new.create')} disabled={saving} onPress={() => void create(true)} />
+              <Button label={t('clubs.links.skip')} variant="ghost" arrow={false} disabled={saving} onPress={() => void create(false)} />
+            </>
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   )
 }
 
-function Step({ label, onPress, icon }: { label: string; onPress: () => void; icon: ReactNode }) {
+function Title({ text }: { text: string }) {
   const { c } = useTheme()
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} style={[styles.step, { backgroundColor: c.paper2 }]}>
-      {icon}
-    </Pressable>
+    <Text accessibilityRole="header" style={[type.largeTitle, { color: c.textPrimary }]}>
+      {text}
+    </Text>
   )
 }
 
@@ -203,10 +226,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flexGrow: 1, gap: 14, paddingBottom: 32, width: '100%', alignSelf: 'center' },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: -8, paddingRight: 8 },
-  picked: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14, borderRadius: 14 },
-  step: { width: 40, height: 40, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
-  chips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  stage: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12 },
-  n: { width: 22, textAlign: 'center' },
 })

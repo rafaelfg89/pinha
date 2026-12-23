@@ -71,6 +71,13 @@
       "when": 1798029310864,
       "tag": "0009_link_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798033124214,
+      "tag": "0010_club_discovery",
+      "breakpoints": true
     }
   ]
 }

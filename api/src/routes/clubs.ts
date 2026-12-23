@@ -5,8 +5,14 @@
  *   PUT    /v1/clubs/profile                         { displayName, avatar, adultConfirmed, rulesAccepted }
  *   GET    /v1/clubs                                 meus clubes
  *   POST   /v1/clubs                                 criar (só Pinha Cloud)
- *   GET    /v1/clubs/:id                             o clube, o livro e o cronograma
+ *   GET    /v1/clubs/:id                             o clube, o livro, o cronograma, a fila e a estante
+ *   PATCH  /v1/clubs/:id                             ajustes { name?, about?, joinPolicy?, listed? } (dono)
  *   DELETE /v1/clubs/:id                             encerrar (dono)
+ *   GET    /v1/clubs/discover                        ?q&access=all|open|approval — clubes na busca
+ *   GET    /v1/clubs/:id/public                      o que a busca mostra do clube
+ *   POST   /v1/clubs/:id/join                        entrar pela busca (aberto) ou pedir (os outros)
+ *   PUT    /v1/clubs/:id/books/upcoming              { books } a fila dos próximos (dono)
+ *   POST   /v1/clubs/:id/books/next                  { chapters, stages } começa o próximo (dono)
  *   PATCH  /v1/clubs/:id/me                          { progressChapter?, shareProgress? }
  *   DELETE /v1/clubs/:id/me                          sair
  *   GET    /v1/clubs/:id/members                     participantes (e pedidos, para quem cuida)
@@ -54,6 +60,12 @@ import {
   closeClub,
   clubDetail,
   countLinkClick,
+  discoverClubs,
+  joinListedClub,
+  publicClub,
+  setUpcomingBooks,
+  startNextBook,
+  updateClubSettings,
   reportLink,
   createClub,
   createInvite,
@@ -83,10 +95,23 @@ const meetingParam = z.object({ id: uuid, meetingId: uuid })
 const codeParam = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{10,20}$/) })
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
+const upcomingShape = z.object({
+  title: z.string().max(200),
+  author: z.string().max(200).nullish(),
+  isbn: z.string().max(20).nullish(),
+  coverUrl: z.string().max(500).nullish(),
+})
+const linkShape = z.object({ label: z.string().max(60).nullish(), url: z.string().max(2000), partnership: z.boolean().default(false) })
+const stagesShape = z.array(z.object({ firstChapter: z.number().int(), lastChapter: z.number().int(), dueOn: day })).max(30)
+const joinPolicy = z.enum(['invite', 'approval', 'open'])
+
 const createShape = z.object({
   name: z.string().max(80),
   about: z.string().max(400).nullish(),
-  joinPolicy: z.enum(['invite', 'approval']).default('invite'),
+  joinPolicy: joinPolicy.default('invite'),
+  listed: z.boolean().default(false),
+  upcoming: z.array(upcomingShape).max(20).default([]),
+  links: z.array(linkShape).max(5).default([]),
   book: z.object({
     title: z.string().max(200),
     author: z.string().max(200).nullish(),
@@ -94,7 +119,7 @@ const createShape = z.object({
     coverUrl: z.string().max(500).nullish(),
     chapters: z.number().int(),
   }),
-  stages: z.array(z.object({ firstChapter: z.number().int(), lastChapter: z.number().int(), dueOn: day })).max(30),
+  stages: stagesShape,
 })
 
 export async function clubRoutes(app: FastifyInstance) {
@@ -110,7 +135,25 @@ export async function clubRoutes(app: FastifyInstance) {
 
   // -------------------------------------------------------------- clubes
   app.get('/v1/clubs', async (req) => ok(await listMyClubs(db, me(req))))
+  app.get('/v1/clubs/discover', async (req) => {
+    const q = z.object({ q: z.string().max(200).optional(), access: z.enum(['all', 'open', 'approval']).default('all') }).parse(req.query)
+    return ok(await discoverClubs(db, me(req), q))
+  })
   app.get('/v1/clubs/:id', async (req) => ok(await clubDetail(db, me(req), clubParam.parse(req.params).id)))
+  app.get('/v1/clubs/:id/public', async (req) => ok(await publicClub(db, me(req), clubParam.parse(req.params).id)))
+  app.patch('/v1/clubs/:id', async (req) => {
+    const body = z.object({ name: z.string().max(80).optional(), about: z.string().max(400).nullish(), joinPolicy: joinPolicy.optional(), listed: z.boolean().optional() }).parse(req.body)
+    return ok(await updateClubSettings(db, me(req), clubParam.parse(req.params).id, body))
+  })
+  app.put('/v1/clubs/:id/books/upcoming', async (req, reply) => {
+    const body = z.object({ books: z.array(upcomingShape).max(20) }).parse(req.body)
+    await setUpcomingBooks(db, me(req), clubParam.parse(req.params).id, body.books)
+    return reply.status(204).send()
+  })
+  app.post('/v1/clubs/:id/books/next', async (req) => {
+    const body = z.object({ chapters: z.number().int(), stages: stagesShape }).parse(req.body)
+    return ok(await startNextBook(db, me(req), clubParam.parse(req.params).id, body))
+  })
   app.delete('/v1/clubs/:id', async (req, reply) => {
     await closeClub(db, me(req), clubParam.parse(req.params).id)
     return reply.status(204).send()
@@ -147,7 +190,7 @@ export async function clubRoutes(app: FastifyInstance) {
   })
   app.get('/v1/clubs/invites/:code', async (req) => ok(await previewInvite(db, codeParam.parse(req.params).code)))
   app.put('/v1/clubs/:id/book/links', async (req) => {
-    const body = z.object({ links: z.array(z.object({ label: z.string().max(60), url: z.string().max(500), partnership: z.boolean().default(false) })).max(5) }).parse(req.body)
+    const body = z.object({ links: z.array(linkShape).max(5) }).parse(req.body)
     return ok(await setBookLinks(db, me(req), clubParam.parse(req.params).id, body.links))
   })
 
@@ -188,6 +231,8 @@ export async function clubRoutes(app: FastifyInstance) {
     await writing.register(rateLimit, { max: 30, timeWindow: '1 minute', hook: 'preHandler', keyGenerator: (req) => `clubs:${req.account?.id ?? req.ip}` })
 
     writing.post('/v1/clubs', async (req) => ok(await createClub(db, me(req), createShape.parse(req.body))))
+    // Entrar pela busca também conta no teto: sem ele, dava para pedir entrada em série.
+    writing.post('/v1/clubs/:id/join', async (req) => ok(await joinListedClub(db, me(req), clubParam.parse(req.params).id)))
     // Clique e aparelho também contam no teto: sem ele, dava para inflar a métrica da parceria e encher a fila do Firebase.
     writing.post('/v1/clubs/:id/book/links/:linkId/click', async (req, reply) => {
       const p = z.object({ id: uuid, linkId: uuid }).parse(req.params)

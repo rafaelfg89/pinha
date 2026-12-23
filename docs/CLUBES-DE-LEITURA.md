@@ -38,8 +38,9 @@ O limite de 100 nos gratuitos protege você: conversa e moderação têm custo. 
 
 ## 3. O que o clube tem
 
-**Livro do mês e estante**
+**Livro do mês, fila e estante**
 - O criador cadastra o livro com a mesma busca dos livros de papel que já existe no celular: capa, autor e ISBN.
+- **Fila dos próximos** (decidido em 23/12/2026): ao criar o clube e depois, em "Livros do clube", ele escolhe os próximos livros (até 10), na ordem. O cronograma de cada um é feito quando chega a vez: "Começar o próximo livro" pede capítulos e etapas, manda o atual para a estante (as conversas ficam) e recomeça o capítulo de cada pessoa.
 - Cada participante liga o livro do clube ao **exemplar que já tem**: arquivo, papel ou outra edição.
 - **O clube nunca distribui o arquivo do livro**, e a primeira versão não tem anexos. Isso evita pirataria e mantém a Nuvem como armário pessoal.
 
@@ -50,6 +51,10 @@ O limite de 100 nos gratuitos protege você: conversa e moderação têm custo. 
 **Progresso do grupo.** Ao entrar, a pessoa escolhe se o clube vê o progresso dela. Ele aparece como apoio, nunca como ranking de atraso.
 
 **Onde comprar.** Ver a seção 5.
+
+**Criar clube em cinco passos** (Figma K20 a K24 no celular, WK3 no Windows): nome e sobre; livros (o atual e a fila); cronograma do atual; quem participa (aberto, por convite ou com aprovação) e se aparece na busca; onde comprar, opcional. Depois, quem criou muda tudo pelo menu do clube: Livros do clube, Onde comprar e Ajustes do clube.
+
+**Descobrir clubes** (fase 4 adiantada em 23/12/2026; Figma K28 a K30, WK4 e BK3). A busca mostra só clubes aprovados na revisão, em dia: nome, sobre, livro atual, próximos, quantas pessoas e o nome de quem criou. Nunca a conversa nem quem participa. Aberto: entra na hora (ou na lista de espera, se cheio). Por convite ou com aprovação: a pessoa pede, e quem cuida aprova. Pedir para aparecer põe o clube na revisão do backoffice; mudar nome ou sobre de um clube na busca volta para a revisão. Aprovar ou recusar avisa o dono e fica no registro de auditoria. Quem foi tirado de um clube não o vê mais na busca.
 
 ## 4. Encontros
 
@@ -243,7 +248,7 @@ Hoje o Pinha Book é um leitor individual. Com clubes, ele passa a ter **conteú
 | **1. Clube fechado gratuito** | Criar, convidar, livro, cronograma, conversa por etapa, denúncia e bloqueio. Links de livro impresso | Pessoas voltando à conversa toda semana |
 | **2. Encontros** | Agenda, presença, lembretes, abrir sala | Encontros acontecendo pelo app |
 | **3. Piloto com criadores** | 5 a 10 criadores com assinatura de cortesia. Cobram onde já cobram e enviam convites individuais | Ao menos 3 mantêm o clube por 3 meses e pedem a cobrança integrada |
-| **4. Clube aberto** | "Descobrir", com revisão antes de aparecer | Denúncias sob controle |
+| **4. Clube aberto** | "Descobrir", com revisão antes de aparecer (feito em 23/12/2026, junto com a fila de livros) | Denúncias sob controle |
 | **5. Clube pago** | Painel do criador e pagamento do clube no site, repasse, mensalidade por faixa | Pagamentos e devoluções testados com criadores reais |
 | **6. iPhone** | Clubes gratuitos. O pago depende do que a Apple aceitar | Conta Apple e resposta da revisão |
 
@@ -295,6 +300,8 @@ Hoje o Pinha Book é um leitor individual. Com clubes, ele passa a ter **conteú
 
 15. **Moderação de texto:** nas mensagens, só ofensa de ódio é barrada; o resto fica com a denúncia. Nos nomes, também marca, equipe e palavrão.
 16. **Links de compra para qualquer página**, com o criador responsável: botão com o nome da livraria reconhecida ou de quem criou o clube, endereço à vista, sem encurtador e com denúncia.
+17. **Busca de clubes junto com o criar clube**: a fase 4 vem agora, com revisão no backoffice antes de aparecer.
+18. **Fila de livros**: o clube tem o atual e a lista dos próximos, cada um com o cronograma feito quando chega a vez.
 
 **Ainda em aberto:** quais criadores convidar para o piloto, e as consultas ao advogado (idade, termos do criador, regras de convivência), ao contador (nota da mensalidade, reforma tributária) e à Amazon (página pública do clube como página do criador).
 

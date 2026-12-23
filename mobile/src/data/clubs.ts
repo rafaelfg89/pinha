@@ -10,6 +10,32 @@ export type Membership = 'active' | 'pending' | 'waitlisted' | 'removed'
 export type ReactionKind = 'agree' | 'love' | 'hmm'
 export type ReportReason = 'spoiler' | 'offense' | 'spam' | 'inappropriate' | 'other'
 export type LinkReportReason = 'scam' | 'spam' | 'inappropriate' | 'other'
+/** Aberto: entra na hora. Por convite: entra quem recebe o convite. Com aprovação: quem cuida aprova. */
+export type JoinPolicy = 'invite' | 'approval' | 'open'
+/** Na busca de clubes: escondido, em revisão, aparecendo ou recusado na revisão. */
+export type Listing = 'hidden' | 'pending' | 'listed' | 'rejected'
+
+/** Livro como o clube guarda: o atual, os da fila e os já lidos. */
+export interface ClubBook {
+  id: string
+  title: string
+  author: string | null
+  coverUrl: string | null
+}
+
+/** Livro escolhido pela busca, ainda sem capítulos (fila dos próximos). */
+export interface BookChoice {
+  title: string
+  author?: string | null
+  isbn?: string | null
+  coverUrl?: string | null
+}
+
+/** Link de compra como vai ao servidor. O rótulo é opcional: o botão usa a livraria ou quem criou. */
+export interface LinkInput {
+  url: string
+  partnership: boolean
+}
 
 export interface Profile {
   publicId: string
@@ -50,10 +76,16 @@ export interface ClubDetail {
   name: string
   about: string | null
   status: ClubSummary['status']
-  joinPolicy: 'invite' | 'approval'
+  joinPolicy: JoinPolicy
+  /** Só quem criou vê a situação na busca (nos ajustes). */
+  listing: Listing
   memberLimit: number
   members: number
   people: Person[]
+  /** Os próximos livros, em ordem. */
+  upcoming: ClubBook[]
+  /** Os já lidos, do mais recente ao mais antigo. */
+  shelf: ClubBook[]
   /** Quem criou o clube: o botão de compra de página própria leva o nome dessa pessoa. */
   owner: { displayName: string } | null
   me: { role: Role; progressChapter: number | null; shareProgress: boolean }
@@ -118,18 +150,38 @@ export interface Meeting {
 export interface InvitePreview {
   name: string
   about: string | null
-  joinPolicy: 'invite' | 'approval'
+  joinPolicy: JoinPolicy
   members: number
   owner: { displayName: string; avatar: number } | null
   book: { title: string; author: string | null; coverUrl: string | null } | null
 }
 
+export type StagePlan = { firstChapter: number; lastChapter: number; dueOn: string }[]
+
 export interface NewClub {
   name: string
   about?: string | null
-  joinPolicy: 'invite' | 'approval'
-  book: { title: string; author?: string | null; isbn?: string | null; coverUrl?: string | null; chapters: number }
-  stages: { firstChapter: number; lastChapter: number; dueOn: string }[]
+  joinPolicy: JoinPolicy
+  /** Quer aparecer na busca: o clube entra na revisão. */
+  listed: boolean
+  book: BookChoice & { chapters: number }
+  stages: StagePlan
+  upcoming: BookChoice[]
+  links: LinkInput[]
+}
+
+/** O que a busca mostra de um clube. Nunca a conversa nem quem participa. */
+export interface PublicClub {
+  id: string
+  name: string
+  about: string | null
+  joinPolicy: JoinPolicy
+  members: number
+  memberLimit: number
+  owner: { displayName: string; avatar: number } | null
+  book: Omit<ClubBook, 'id'> | null
+  upcoming: Omit<ClubBook, 'id'>[]
+  membership: Membership | null
 }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -155,6 +207,24 @@ export const listClubs = () => call<ClubSummary[]>('GET', '/v1/clubs')
 export const getClub = (id: string) => call<ClubDetail>('GET', `/v1/clubs/${enc(id)}`)
 export const createClub = (input: NewClub) => call<{ clubId: string }>('POST', '/v1/clubs', input)
 export const closeClub = (id: string) => call<void>('DELETE', `/v1/clubs/${enc(id)}`)
+/** Ajustes do clube, só de quem criou. Mudar nome ou sobre de um clube na busca volta para a revisão. */
+export const updateClub = (id: string, input: { name?: string; about?: string | null; joinPolicy?: JoinPolicy; listed?: boolean }) =>
+  call<{ name: string; about: string | null; joinPolicy: JoinPolicy; listing: Listing }>('PATCH', `/v1/clubs/${enc(id)}`, input)
+export const setUpcomingBooks = (id: string, books: BookChoice[]) => call<void>('PUT', `/v1/clubs/${enc(id)}/books/upcoming`, { books })
+export const startNextBook = (id: string, chapters: number, stages: StagePlan) =>
+  call<{ bookId: string }>('POST', `/v1/clubs/${enc(id)}/books/next`, { chapters, stages })
+export const setBookLinks = (id: string, links: LinkInput[]) => call<{ affiliateWarning: boolean }>('PUT', `/v1/clubs/${enc(id)}/book/links`, { links })
+
+// ---------- Busca de clubes ----------
+
+export type DiscoverAccess = 'all' | 'open' | 'approval'
+export const discoverClubs = (q: string, access: DiscoverAccess) => {
+  const params = new URLSearchParams({ access })
+  if (q.trim()) params.set('q', q.trim())
+  return call<PublicClub[]>('GET', `/v1/clubs/discover?${params.toString()}`)
+}
+export const publicClub = (id: string) => call<PublicClub>('GET', `/v1/clubs/${enc(id)}/public`)
+export const joinClub = (id: string) => call<{ clubId: string; membership: Membership }>('POST', `/v1/clubs/${enc(id)}/join`, {})
 export const leaveClub = (id: string) => call<void>('DELETE', `/v1/clubs/${enc(id)}/me`)
 export const updateMe = (id: string, input: { progressChapter?: number | null; shareProgress?: boolean }) =>
   call<void>('PATCH', `/v1/clubs/${enc(id)}/me`, input)
@@ -234,6 +304,7 @@ export function clubErrorKey(err: unknown): string {
     'CLUB_CREATE_REQUIRES_CLOUD', 'CLUB_NAME_INVALID', 'CLUB_SCHEDULE_INVALID', 'CLUB_OWNER_LIMIT', 'CLUB_OWNER_CANNOT_LEAVE',
     'MEETING_NOT_NOW', 'ROOM_URL_INVALID', 'MEETING_TIME_INVALID', 'MEETING_OVER', 'REPORT_OWN_POST', 'BLOCK_SELF', 'POST_UNDER_REVIEW',
     'NAME_RESERVED', 'TEXT_NOT_ALLOWED', 'BOOK_LINK_NOT_FOUND', 'REPORT_OWN_LINK',
+    'CLUB_BOOKS_INVALID', 'CLUB_NO_NEXT_BOOK', 'BOOK_LINK_SHORT', 'BOOK_LINK_REMOVED', 'BOOK_LINK_INVALID', 'BOOK_LINKS_LIMIT',
   ]
   return known.includes(err.code) ? `clubs.error.${err.code}` : 'clubs.error.generic'
 }
@@ -250,11 +321,11 @@ export function isoDay(d: Date): string {
  * Divide o livro em etapas quase iguais, a primeira terminando `everyDays`
  * depois de `start`. As primeiras etapas ficam com o capítulo que sobra.
  */
-export function splitSchedule(chapters: number, count: number, start: Date, everyDays: number): NewClub['stages'] {
+export function splitSchedule(chapters: number, count: number, start: Date, everyDays: number): StagePlan {
   const n = Math.max(1, Math.min(count, chapters, 30))
   const base = Math.floor(chapters / n)
   const extra = chapters % n
-  const out: NewClub['stages'] = []
+  const out: StagePlan = []
   let first = 1
   for (let i = 0; i < n; i++) {
     const last = first + base - 1 + (i < extra ? 1 : 0)

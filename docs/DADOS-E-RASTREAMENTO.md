@@ -96,7 +96,7 @@ Não é analytics: é conteúdo e participação, e segue a regra da conta.
 | `public_profile` | nome escolhido para os clubes, avatar ilustrado (1 a 6), quando confirmou maioridade e aceitou as regras | sai (`CASCADE`) |
 | `club_member`, `club_post`, `club_post_reaction`, `club_meeting_rsvp`, `account_block` | participação, capítulo em que está (para não dar spoiler), mensagens, reações, presença, bloqueios | sai |
 | `push_token`, `notification_preference`, `notification` | token do Firebase com a língua do app, preferências, caixa de entrada (90 dias). O aviso leva ids, nunca o texto de uma mensagem | sai |
-| `club`, `club_book`, `club_stage`, `club_meeting`, `club_invite` | o clube e o que o dono configurou. Convite guarda só o hash do código | o clube do dono **se encerra** antes de a conta sumir |
+| `club`, `club_book`, `club_stage`, `club_meeting`, `club_invite` | o clube e o que o dono configurou, inclusive a fila dos próximos livros (`upcoming_position`) e o pedido para aparecer na busca (`listing`, com as datas do pedido e da revisão). Na busca aparecem só nome, sobre, livros, quantas pessoas e o nome público de quem criou. Convite guarda só o hash do código | o clube do dono **se encerra** antes de a conta sumir |
 | `content_report` | denúncia de mensagem ou de link de compra: motivo, prazo de 2 dias úteis, decisão. Sem cópia da mensagem; do link, o endereço (público no clube), para achar e barrar o mesmo link | fica, **sem dono** (`SET NULL`): é registro de moderação |
 | `club_link_click` | quem já clicou hoje em cada link de compra, só para contar um clique por pessoa, link e dia na métrica da parceria. Apagado depois de dois dias | sai |
 

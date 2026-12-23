@@ -1,17 +1,27 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Bell, CalendarClock, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Minus, Plus, UserMinus, X } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, Bell, CalendarClock, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Globe, KeyRound, Lock, Minus, Plus, Search, ShoppingBag, Trash2, UserCheck, UserMinus, UserRound, X } from 'lucide-react'
 import { coverUrl, type BookMatch } from '@shared/bookLookup'
+import { storeOf } from '@shared/bookStores'
 import {
   AVATAR_COUNT,
+  JOIN_POLICIES,
   LINK_REPORT_REASONS,
+  MAX_LINKS,
+  MAX_UPCOMING,
   REPORT_REASONS,
+  hostOf,
   inviteCode,
   inviteLink,
+  safeExternalUrl,
   splitSchedule,
   type ClubDetail,
   type Meeting,
   type MeetingReminders,
+  type JoinPolicy,
   type Membership,
+  type NewClub,
+  type NewLink,
+  type PickedBook,
   type Post,
   type Profile,
   type LinkReportReason,
@@ -34,18 +44,26 @@ import {
   createMeeting,
   dayLabel,
   declineMember,
+  discoverClubs,
   getMeeting,
+  getProfile,
+  joinListedClub,
   listInvites,
   listMembers,
   meetingLabel,
   openRoom,
   previewInvite,
+  publicClub,
   removeMember,
   reportLink,
   reportPost,
   revokeInvite,
   rsvp,
   saveProfile,
+  setBookLinks,
+  setUpcomingBooks,
+  startNextBook,
+  updateClubSettings,
   useRemote,
   ClubError
 } from '../lib/clubs'
@@ -53,7 +71,7 @@ import inviteArt from '../assets/illustrations/reader-opens-invite.webp'
 import bellArt from '../assets/illustrations/reader-and-bell.webp'
 import meetingArt from '../assets/illustrations/reader-waves-meeting.webp'
 
-// Janelas dos clubes no Windows. Seguem as telas do celular (K04–K19) dentro da
+// Janelas dos clubes no Windows. Seguem as telas do celular (K06–K30) dentro da
 // moldura de diálogo do app: véu de tinta, foco preso, Esc fecha.
 
 function Frame({ title, sub, onClose, wide, children, footer }: { title: string; sub?: string; onClose: () => void; wide?: boolean; children: ReactNode; footer?: ReactNode }): ReactNode {
@@ -386,156 +404,104 @@ export function InviteDialog({ club, onClose }: { club: ClubDetail; onClose: () 
   )
 }
 
-// ---------- Criar clube (K04, K05) ----------
+// ---------- Pedaços que o criar clube e as janelas de quem cuida dividem ----------
 
-export function NewClubDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (clubId: string) => void }): ReactNode {
-  const { t } = useI18n()
-  const [step, setStep] = useState<1 | 2>(1)
-  const [name, setName] = useState('')
-  const [about, setAbout] = useState('')
-  const [book, setBook] = useState<{ title: string; author: string | null; isbn: string | null; coverUrl: string | null } | null>(null)
-  const [chapters, setChapters] = useState('')
-  const [policy, setPolicy] = useState<'invite' | 'approval'>('invite')
-  const [count, setCount] = useState(4)
-  const [every, setEvery] = useState<7 | 14>(7)
-  const [touched, setTouched] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<unknown>(null)
-  const searchRef = useRef<HTMLInputElement>(null)
+const pickedFrom = (m: BookMatch): PickedBook => ({ title: m.title, author: m.author, isbn: m.isbn, coverUrl: m.coverId ? coverUrl(m.coverId, 'M') : null })
 
-  const nameOk = name.trim().length >= 3 && name.trim().length <= 60
-  const n = Number(chapters)
-  const chaptersOk = Number.isInteger(n) && n >= 1 && n <= 500
-  const stages = useMemo(() => (chaptersOk ? splitSchedule(n, count, new Date(), every) : []), [chaptersOk, n, count, every])
-  const maxStages = Math.min(30, chaptersOk ? n : 30)
-
-  const pick = (m: BookMatch): void =>
-    setBook({ title: m.title, author: m.author, isbn: m.isbn, coverUrl: m.coverId ? coverUrl(m.coverId, 'M') : null })
-
-  const create = async (): Promise<void> => {
-    if (!book) return
-    setBusy(true)
-    setError(null)
-    try {
-      const r = await createClub({ name: name.trim(), about: about.trim() || null, joinPolicy: policy, book: { ...book, chapters: n }, stages })
-      clubsChanged()
-      onCreated(r.clubId)
-    } catch (err) {
-      setError(err)
-      setBusy(false)
-    }
-  }
-
-  if (step === 1) {
-    return (
-      <Frame
-        wide
-        title={t('clubs.new.title')}
-        sub={t('clubs.new.step', { n: 1 })}
-        onClose={onClose}
-        footer={
-          <button
-            className="btn btn-primary btn-wide"
-            onClick={() => {
-              setTouched(true)
-              if (nameOk && book && chaptersOk) {
-                setCount(Math.min(count, n))
-                setStep(2)
-              }
-            }}
-          >
-            {t('clubs.continue')}
-          </button>
-        }
-      >
-        <label className="form-field">
-          <span className="t-label">{t('clubs.new.name')}</span>
-          <input className={`text-input ${touched && !nameOk ? 'invalid' : ''}`} value={name} maxLength={60} placeholder={t('clubs.new.namePlaceholder')} onChange={(e) => setName(e.target.value)} autoFocus />
-          {touched && !nameOk && <span className="t-caption field-error">{t('clubs.new.nameError')}</span>}
-        </label>
-        <label className="form-field">
-          <span className="t-label">{t('clubs.new.about')}</span>
-          <textarea className="text-input note-input" style={{ minHeight: 80 }} value={about} maxLength={400} placeholder={t('clubs.new.aboutPlaceholder')} onChange={(e) => setAbout(e.target.value)} />
-        </label>
-        <div className="form-field">
-          <span className="t-label">{t('clubs.new.book')}</span>
-          {book ? (
-            <div className="row" style={{ gap: 16 }}>
-              <ClubBookCover book={book} width={64} />
-              <span className="col" style={{ flex: 1, minWidth: 0 }}>
-                <span className="t-body-strong ellipsis">{book.title}</span>
-                {book.author && <span className="t-caption c-secondary ellipsis">{book.author}</span>}
-              </span>
-              <button className="btn btn-secondary btn-sm" onClick={() => setBook(null)}>
-                {t('clubs.new.change')}
-              </button>
-            </div>
-          ) : (
-            <>
-              <BookSearch inputRef={searchRef} onPick={pick} />
-              {touched && <span className="t-caption field-error">{t('clubs.new.bookError')}</span>}
-            </>
-          )}
-        </div>
-        <label className="form-field">
-          <span className="t-label">{t('clubs.new.chapters')}</span>
-          <input
-            className={`text-input ${touched && !chaptersOk ? 'invalid' : ''}`}
-            style={{ width: 140 }}
-            inputMode="numeric"
-            value={chapters}
-            onChange={(e) => setChapters(e.target.value.replace(/\D/g, '').slice(0, 3))}
-          />
-          <span className={`t-caption ${touched && !chaptersOk ? 'field-error' : 'c-secondary'}`}>{touched && !chaptersOk ? t('clubs.new.chaptersError') : t('clubs.new.chaptersNote')}</span>
-        </label>
-        <div className="form-field">
-          <span className="t-label">{t('clubs.new.policy')}</span>
-          <div className="segmented" role="radiogroup">
-            {(['invite', 'approval'] as const).map((p) => (
-              <button key={p} role="radio" aria-checked={policy === p} className={policy === p ? 'on' : ''} onClick={() => setPolicy(p)}>
-                {t(`clubs.new.policy.${p}`)}
-              </button>
-            ))}
-          </div>
-        </div>
-      </Frame>
-    )
-  }
-
+/** Um livro numa linha: capa pequena, título e autor, e as ações à direita. */
+function BookLine({ book, detail, children }: { book: { title: string; author: string | null; coverUrl: string | null }; detail?: string; children?: ReactNode }): ReactNode {
   return (
-    <Frame
-      wide
-      title={t('clubs.new.scheduleTitle')}
-      sub={t('clubs.new.step', { n: 2 })}
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn btn-secondary" onClick={() => setStep(1)}>
-            <ChevronLeft strokeWidth={2} aria-hidden />
-            {t('clubs.back')}
+    <div className="book-line">
+      <ClubBookCover book={book} width={44} />
+      <span className="col" style={{ flex: 1, minWidth: 0 }}>
+        <span className="t-body-strong ellipsis">{book.title}</span>
+        {(detail ?? book.author) && <span className="t-caption c-secondary ellipsis">{detail ?? book.author}</span>}
+      </span>
+      {children}
+    </div>
+  )
+}
+
+/** A fila dos próximos livros: subir, descer, tirar e adicionar pela busca de livros. */
+function BookQueue({ books, onChange, busy }: { books: PickedBook[]; onChange: (next: PickedBook[]) => void; busy?: boolean }): ReactNode {
+  const { t } = useI18n()
+  const [adding, setAdding] = useState(false)
+  const move = (i: number, by: number): void => {
+    const next = [...books]
+    const [b] = next.splice(i, 1)
+    next.splice(i + by, 0, b)
+    onChange(next)
+  }
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      {books.map((b, i) => (
+        <BookLine key={`${b.title}-${i}`} book={b}>
+          <button className="icon-btn sm" aria-label={t('clubs.new.up', { title: b.title })} disabled={busy || i === 0} onClick={() => move(i, -1)}>
+            <ArrowUp strokeWidth={2} />
           </button>
-          <button className="btn btn-primary btn-wide" disabled={busy} onClick={() => void create()}>
-            {t('clubs.new.create')}
+          <button className="icon-btn sm" aria-label={t('clubs.new.down', { title: b.title })} disabled={busy || i === books.length - 1} onClick={() => move(i, 1)}>
+            <ArrowDown strokeWidth={2} />
           </button>
-        </>
-      }
-    >
-      <p className="t-body c-secondary">{t('clubs.new.scheduleText', { count: n })}</p>
+          <button className="icon-btn sm" aria-label={t('clubs.new.remove', { title: b.title })} disabled={busy} onClick={() => onChange(books.filter((_, j) => j !== i))}>
+            <Trash2 strokeWidth={2} />
+          </button>
+        </BookLine>
+      ))}
+      {adding ? (
+        <BookSearch
+          onPick={(m) => {
+            onChange([...books, pickedFrom(m)])
+            setAdding(false)
+          }}
+        />
+      ) : (
+        books.length < MAX_UPCOMING && (
+          <button className="btn btn-text btn-sm add-row" disabled={busy} onClick={() => setAdding(true)}>
+            <Plus strokeWidth={2} aria-hidden />
+            {t('clubs.new.addNext')}
+          </button>
+        )
+      )}
+    </div>
+  )
+}
+
+/** O ritmo: quantas etapas e de quanto em quanto tempo, com a prévia das datas. */
+function ScheduleEditor({
+  chapters,
+  stages,
+  count,
+  every,
+  onCount,
+  onEvery
+}: {
+  chapters: number
+  stages: NewClub['stages']
+  count: number
+  every: 7 | 14
+  onCount: (n: number) => void
+  onEvery: (d: 7 | 14) => void
+}): ReactNode {
+  const { t } = useI18n()
+  const maxStages = Math.min(30, chapters || 30)
+  return (
+    <>
+      <p className="t-body c-secondary">{t('clubs.new.scheduleText', { count: chapters })}</p>
       <div className="row" style={{ gap: 16, flexWrap: 'wrap' }}>
         <div className="stepper">
-          <button className="icon-btn outline sm" aria-label={t('clubs.new.fewer')} disabled={count <= 1} onClick={() => setCount(count - 1)}>
+          <button className="icon-btn outline sm" aria-label={t('clubs.new.fewer')} disabled={count <= 1} onClick={() => onCount(count - 1)}>
             <Minus strokeWidth={2} />
           </button>
           <span className="t-body-strong tabular" aria-live="polite">
             {t('clubs.new.stages', { count })}
           </span>
-          <button className="icon-btn outline sm" aria-label={t('clubs.new.more')} disabled={count >= maxStages} onClick={() => setCount(count + 1)}>
+          <button className="icon-btn outline sm" aria-label={t('clubs.new.more')} disabled={count >= maxStages} onClick={() => onCount(count + 1)}>
             <Plus strokeWidth={2} />
           </button>
         </div>
         <div className="segmented" role="radiogroup">
           {([7, 14] as const).map((d) => (
-            <button key={d} role="radio" aria-checked={every === d} className={every === d ? 'on' : ''} onClick={() => setEvery(d)}>
+            <button key={d} role="radio" aria-checked={every === d} className={every === d ? 'on' : ''} onClick={() => onEvery(d)}>
               {t(`clubs.new.every${d}`)}
             </button>
           ))}
@@ -552,6 +518,703 @@ export function NewClubDialog({ onClose, onCreated }: { onClose: () => void; onC
           </li>
         ))}
       </ol>
+    </>
+  )
+}
+
+const ACCESS_ICON: Record<JoinPolicy, typeof Globe> = { open: Globe, invite: KeyRound, approval: UserCheck }
+
+/** Quem participa (Figma › v2/Opção de acesso): aberto, por convite ou com aprovação. */
+function AccessChoice({ value, onChange }: { value: JoinPolicy; onChange: (p: JoinPolicy) => void }): ReactNode {
+  const { t } = useI18n()
+  return (
+    <div className="choice-list" role="radiogroup" aria-label={t('clubs.settings.access')}>
+      {JOIN_POLICIES.map((p) => {
+        const Icon = ACCESS_ICON[p]
+        return (
+          <button key={p} role="radio" aria-checked={value === p} className={`choice-card ${value === p ? 'on' : ''}`} onClick={() => onChange(p)}>
+            <Icon strokeWidth={2} aria-hidden />
+            <span className="col" style={{ flex: 1, minWidth: 0 }}>
+              <span className="t-body-strong">{t(`clubs.access.${p}`)}</span>
+              <span className="t-caption c-secondary">{t(`clubs.access.${p}Text`)}</span>
+            </span>
+            <span className="choice-dot" aria-hidden />
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Uma escolha liga/desliga com a explicação ao lado (Figma › v2/Linha com interruptor). */
+function SwitchRow({ title, text, checked, onChange, children }: { title: string; text: string; checked: boolean; onChange: (v: boolean) => void; children?: ReactNode }): ReactNode {
+  return (
+    <div className="switch-card">
+      <span className="set-text">
+        <span className="t-body-strong">{title}</span>
+        <span className="t-caption c-secondary">{text}</span>
+        {children}
+      </span>
+      <button className="switch" role="switch" aria-checked={checked} aria-label={title} onClick={() => onChange(!checked)}>
+        <span />
+      </button>
+    </div>
+  )
+}
+
+/** O nome que o botão de compra vai ter: o da livraria, ou o de quem criou o clube. */
+function linkTitle(t: (key: string, vars?: Record<string, string | number>) => string, url: string, ownerName: string | null): string {
+  const store = storeOf(url)
+  if (store) return t('clubs.buy.store', { store })
+  return ownerName ? t('clubs.buy.creator', { name: ownerName }) : t('clubs.buy.page')
+}
+
+/** Onde comprar (Figma › WK5): até três lugares, com a prévia do botão que quem participa vai ver. */
+function LinksEditor({ links, onChange, ownerName }: { links: NewLink[]; onChange: (next: NewLink[]) => void; ownerName: string | null }): ReactNode {
+  const { t } = useI18n()
+  const [url, setUrl] = useState('')
+  const [partnership, setPartnership] = useState(false)
+  const [bad, setBad] = useState(false)
+  const add = (): void => {
+    const href = safeExternalUrl(url.trim())
+    setBad(!href)
+    if (!href || links.length >= MAX_LINKS) return
+    onChange([...links, { url: href, partnership }])
+    setUrl('')
+    setPartnership(false)
+  }
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      {links.length === 0 && <p className="t-caption c-secondary">{t('clubs.links.none')}</p>}
+      {links.map((l, i) => {
+        const title = linkTitle(t, l.url, ownerName)
+        return (
+          <div key={`${l.url}-${i}`} className="link-line">
+            {storeOf(l.url) ? <ShoppingBag strokeWidth={2} aria-hidden /> : <UserRound strokeWidth={2} aria-hidden />}
+            <span className="col" style={{ flex: 1, minWidth: 0 }}>
+              <span className="t-body-strong ellipsis">{title}</span>
+              <span className="t-caption c-secondary ellipsis">
+                {hostOf(l.url)}
+                {l.partnership ? ` · ${t('clubs.buy.partner')}` : ''}
+              </span>
+            </span>
+            <button className="icon-btn sm" aria-label={t('clubs.links.remove', { title })} onClick={() => onChange(links.filter((_, j) => j !== i))}>
+              <Trash2 strokeWidth={2} />
+            </button>
+          </div>
+        )
+      })}
+      {links.length < MAX_LINKS ? (
+        <>
+          <label className="form-field">
+            <span className="t-label">{t('clubs.links.address')}</span>
+            <input
+              className={`text-input ${bad ? 'invalid' : ''}`}
+              value={url}
+              placeholder="https://"
+              inputMode="url"
+              onChange={(e) => {
+                setUrl(e.target.value)
+                setBad(false)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') add()
+              }}
+            />
+            <span className={`t-caption ${bad ? 'field-error' : 'c-secondary'}`}>{bad ? t('clubs.links.addressError') : t('clubs.links.addressHelp')}</span>
+          </label>
+          <SwitchRow title={t('clubs.links.partner')} text={t('clubs.links.partnerText')} checked={partnership} onChange={setPartnership} />
+          <button className="btn btn-text btn-sm add-row" disabled={!url.trim()} onClick={add}>
+            <Plus strokeWidth={2} aria-hidden />
+            {t('clubs.links.add')}
+          </button>
+        </>
+      ) : (
+        <p className="t-caption c-secondary">{t('clubs.links.full')}</p>
+      )}
+    </div>
+  )
+}
+
+// ---------- Criar clube em 5 passos (Figma › K20–K24, WK3) ----------
+
+export function NewClubDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (clubId: string) => void }): ReactNode {
+  const { t } = useI18n()
+  const profile = useRemote(getProfile, 'profile:new-club')
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1)
+  const [name, setName] = useState('')
+  const [about, setAbout] = useState('')
+  const [book, setBook] = useState<PickedBook | null>(null)
+  const [chapters, setChapters] = useState('')
+  const [upcoming, setUpcoming] = useState<PickedBook[]>([])
+  const [count, setCount] = useState(4)
+  const [every, setEvery] = useState<7 | 14>(7)
+  const [policy, setPolicy] = useState<JoinPolicy>('invite')
+  const [listed, setListed] = useState(false)
+  const [rules, setRules] = useState(false)
+  const [links, setLinks] = useState<NewLink[]>([])
+  const [touched, setTouched] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+
+  const nameOk = name.trim().length >= 3 && name.trim().length <= 60
+  const n = Number(chapters)
+  const chaptersOk = Number.isInteger(n) && n >= 1 && n <= 500
+  const stages = useMemo(() => (chaptersOk ? splitSchedule(n, count, new Date(), every) : []), [chaptersOk, n, count, every])
+
+  const create = async (withLinks: boolean): Promise<void> => {
+    if (!book) return
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await createClub({
+        name: name.trim(),
+        about: about.trim() || null,
+        joinPolicy: policy,
+        listed,
+        book: { ...book, chapters: n },
+        stages,
+        upcoming,
+        links: withLinks ? links : []
+      })
+      clubsChanged()
+      onCreated(r.clubId)
+    } catch (err) {
+      setError(err)
+      setBusy(false)
+    }
+  }
+
+  // Cada passo só avança com o que ele pede; o aviso aparece depois da primeira tentativa.
+  const ready = step === 1 ? nameOk : step === 2 ? !!book && chaptersOk : step === 4 ? rules : true
+  const next = (): void => {
+    setTouched(true)
+    if (!ready) return
+    setTouched(false)
+    if (step === 2) setCount(Math.min(count, n))
+    setStep((step + 1) as typeof step)
+  }
+  const back = step > 1 && (
+    <button className="btn btn-secondary" disabled={busy} onClick={() => setStep((step - 1) as typeof step)}>
+      <ChevronLeft strokeWidth={2} aria-hidden />
+      {t('clubs.back')}
+    </button>
+  )
+  const titles = { 1: 'clubs.new.title', 2: 'clubs.new.booksTitle', 3: 'clubs.new.scheduleTitle', 4: 'clubs.new.accessTitle', 5: 'clubs.new.linksTitle' } as const
+
+  return (
+    <Frame
+      wide
+      title={t(titles[step])}
+      sub={t('clubs.new.step', { n: step })}
+      onClose={onClose}
+      footer={
+        step < 5 ? (
+          <>
+            {back}
+            <button className="btn btn-primary btn-wide" onClick={next}>
+              {t('clubs.continue')}
+            </button>
+          </>
+        ) : (
+          <>
+            {back}
+            <button className="btn btn-text" disabled={busy} onClick={() => void create(false)}>
+              {t('clubs.new.skip')}
+            </button>
+            <button className="btn btn-ember btn-wide" disabled={busy} onClick={() => void create(true)}>
+              {t('clubs.new.create')}
+            </button>
+          </>
+        )
+      }
+    >
+      {step === 1 && (
+        <>
+          <label className="form-field">
+            <span className="t-label">{t('clubs.new.name')}</span>
+            <input className={`text-input ${touched && !nameOk ? 'invalid' : ''}`} value={name} maxLength={60} placeholder={t('clubs.new.namePlaceholder')} onChange={(e) => setName(e.target.value)} autoFocus />
+            {touched && !nameOk && <span className="t-caption field-error">{t('clubs.new.nameError')}</span>}
+          </label>
+          <label className="form-field">
+            <span className="t-label">{t('clubs.new.about')}</span>
+            <textarea className="text-input note-input" style={{ minHeight: 80 }} value={about} maxLength={280} placeholder={t('clubs.new.aboutPlaceholder')} onChange={(e) => setAbout(e.target.value)} />
+          </label>
+        </>
+      )}
+      {step === 2 && (
+        <>
+          <div className="form-field">
+            <span className="t-label">{t('clubs.new.now')}</span>
+            {book ? (
+              <BookLine book={book}>
+                <button className="btn btn-secondary btn-sm" onClick={() => setBook(null)}>
+                  {t('clubs.new.change')}
+                </button>
+              </BookLine>
+            ) : (
+              <>
+                <BookSearch inputRef={searchRef} onPick={(m) => setBook(pickedFrom(m))} />
+                {touched && <span className="t-caption field-error">{t('clubs.new.bookError')}</span>}
+              </>
+            )}
+          </div>
+          <label className="form-field">
+            <span className="t-label">{t('clubs.new.chapters')}</span>
+            <input
+              className={`text-input ${touched && !chaptersOk ? 'invalid' : ''}`}
+              style={{ width: 140 }}
+              inputMode="numeric"
+              value={chapters}
+              onChange={(e) => setChapters(e.target.value.replace(/\D/g, '').slice(0, 3))}
+            />
+            <span className={`t-caption ${touched && !chaptersOk ? 'field-error' : 'c-secondary'}`}>{touched && !chaptersOk ? t('clubs.new.chaptersError') : t('clubs.new.chaptersNote')}</span>
+          </label>
+          <section className="form-field">
+            <span className="t-label">{t('clubs.new.next')}</span>
+            <span className="t-caption c-secondary">{t('clubs.new.nextNote')}</span>
+            <BookQueue books={upcoming} onChange={setUpcoming} />
+          </section>
+        </>
+      )}
+      {step === 3 && <ScheduleEditor chapters={n} stages={stages} count={count} every={every} onCount={setCount} onEvery={setEvery} />}
+      {step === 4 && (
+        <>
+          <AccessChoice value={policy} onChange={setPolicy} />
+          <SwitchRow title={t('clubs.access.listed')} text={t('clubs.access.listedText')} checked={listed} onChange={setListed} />
+          <label className="check-row">
+            <input type="checkbox" checked={rules} onChange={(e) => setRules(e.target.checked)} />
+            <span className="t-body">{t('clubs.new.rulesAccept')}</span>
+          </label>
+          {touched && !rules && <span className="t-caption field-error">{t('clubs.new.rulesError')}</span>}
+        </>
+      )}
+      {step === 5 && (
+        <>
+          <p className="t-body c-secondary">{t('clubs.links.text')}</p>
+          <LinksEditor links={links} onChange={setLinks} ownerName={profile.data?.displayName ?? null} />
+        </>
+      )}
+      <ErrorLine error={error} />
+    </Frame>
+  )
+}
+
+// ---------- Livros do clube (Figma › K25) ----------
+
+export function ClubBooksDialog({ club, onClose }: { club: ClubDetail; onClose: () => void }): ReactNode {
+  const { t } = useI18n()
+  const { toast } = useApp()
+  const [queue, setQueue] = useState<PickedBook[]>(club.upcoming.map((b) => ({ title: b.title, author: b.author, isbn: null, coverUrl: b.coverUrl })))
+  const [starting, setStarting] = useState(false)
+  const [chapters, setChapters] = useState('')
+  const [count, setCount] = useState(4)
+  const [every, setEvery] = useState<7 | 14>(7)
+  const [touched, setTouched] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const n = Number(chapters)
+  const chaptersOk = Number.isInteger(n) && n >= 1 && n <= 500
+  const stages = useMemo(() => (chaptersOk ? splitSchedule(n, Math.min(count, n), new Date(), every) : []), [chaptersOk, n, count, every])
+
+  // A fila é gravada a cada mudança: subir, descer, tirar ou pôr um livro.
+  const saveQueue = async (next: PickedBook[]): Promise<void> => {
+    const before = queue
+    setQueue(next)
+    setBusy(true)
+    setError(null)
+    try {
+      await setUpcomingBooks(club.id, next)
+      clubsChanged()
+    } catch (err) {
+      setQueue(before)
+      setError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const start = async (): Promise<void> => {
+    setTouched(true)
+    if (!chaptersOk) return
+    setBusy(true)
+    setError(null)
+    try {
+      await startNextBook(club.id, n, stages)
+      clubsChanged()
+      toast({ message: t('clubs.books.started', { title: queue[0]?.title ?? '' }) })
+      onClose()
+    } catch (err) {
+      setError(err)
+      setBusy(false)
+    }
+  }
+
+  if (starting && queue[0]) {
+    return (
+      <Frame
+        wide
+        title={t('clubs.books.startTitle', { title: queue[0].title })}
+        onClose={onClose}
+        footer={
+          <>
+            <button className="btn btn-secondary" disabled={busy} onClick={() => setStarting(false)}>
+              <ChevronLeft strokeWidth={2} aria-hidden />
+              {t('clubs.back')}
+            </button>
+            <button className="btn btn-primary btn-wide" disabled={busy} onClick={() => void start()}>
+              {t('clubs.books.start')}
+            </button>
+          </>
+        }
+      >
+        <p className="t-body c-secondary">{t('clubs.books.startText')}</p>
+        <label className="form-field">
+          <span className="t-label">{t('clubs.new.chapters')}</span>
+          <input
+            className={`text-input ${touched && !chaptersOk ? 'invalid' : ''}`}
+            style={{ width: 140 }}
+            inputMode="numeric"
+            value={chapters}
+            autoFocus
+            onChange={(e) => setChapters(e.target.value.replace(/\D/g, '').slice(0, 3))}
+          />
+          <span className={`t-caption ${touched && !chaptersOk ? 'field-error' : 'c-secondary'}`}>{touched && !chaptersOk ? t('clubs.new.chaptersError') : t('clubs.new.chaptersNote')}</span>
+        </label>
+        {chaptersOk && <ScheduleEditor chapters={n} stages={stages} count={Math.min(count, n)} every={every} onCount={setCount} onEvery={setEvery} />}
+        <ErrorLine error={error} />
+      </Frame>
+    )
+  }
+
+  return (
+    <Frame
+      title={t('clubs.books.title')}
+      onClose={onClose}
+      footer={
+        <button className="btn btn-secondary btn-wide" disabled={busy || queue.length === 0} onClick={() => setStarting(true)}>
+          {t('clubs.books.start')}
+          <ArrowRight strokeWidth={2} aria-hidden />
+        </button>
+      }
+    >
+      {club.book && (
+        <section className="col" style={{ gap: 8 }}>
+          <h3 className="t-label c-secondary">{t('clubs.books.now')}</h3>
+          <BookLine book={club.book} />
+        </section>
+      )}
+      <section className="col" style={{ gap: 8 }}>
+        <h3 className="t-label c-secondary">{t('clubs.books.next')}</h3>
+        {queue.length === 0 && <p className="t-caption c-secondary">{t('clubs.books.emptyNext')}</p>}
+        <BookQueue books={queue} busy={busy} onChange={(next) => void saveQueue(next)} />
+      </section>
+      {club.shelf.length > 0 && (
+        <section className="col" style={{ gap: 8 }}>
+          <h3 className="t-label c-secondary">{t('clubs.books.shelf')}</h3>
+          {club.shelf.map((b) => (
+            <BookLine key={b.id} book={b} />
+          ))}
+        </section>
+      )}
+      <ErrorLine error={error} />
+    </Frame>
+  )
+}
+
+// ---------- Onde comprar (Figma › K26, WK5) ----------
+
+export function ClubLinksDialog({ club, onClose }: { club: ClubDetail; onClose: () => void }): ReactNode {
+  const { t } = useI18n()
+  const { toast } = useApp()
+  const [links, setLinks] = useState<NewLink[]>((club.book?.links ?? []).map((l) => ({ url: l.url, partnership: l.partnership })))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const save = async (): Promise<void> => {
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await setBookLinks(club.id, links)
+      clubsChanged()
+      toast({ message: t(r.affiliateWarning ? 'clubs.links.affiliate' : 'clubs.links.saved') })
+      onClose()
+    } catch (err) {
+      setError(err)
+      setBusy(false)
+    }
+  }
+  return (
+    <Frame
+      title={t('clubs.links.title')}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn btn-text" onClick={onClose}>
+            {t('dialog.cancel')}
+          </button>
+          <button className="btn btn-primary btn-wide" disabled={busy} onClick={() => void save()}>
+            {t('clubs.save')}
+          </button>
+        </>
+      }
+    >
+      <p className="t-body c-secondary">{club.book ? t('clubs.links.textFor', { title: club.book.title }) : t('clubs.links.text')}</p>
+      <LinksEditor links={links} onChange={setLinks} ownerName={club.owner?.displayName ?? null} />
+      <ErrorLine error={error} />
+    </Frame>
+  )
+}
+
+// ---------- Ajustes do clube (Figma › K27) ----------
+
+export function ClubSettingsDialog({ club, onClose }: { club: ClubDetail; onClose: () => void }): ReactNode {
+  const { t } = useI18n()
+  const { toast } = useApp()
+  const wasListed = club.listing === 'pending' || club.listing === 'listed'
+  const [name, setName] = useState(club.name)
+  const [about, setAbout] = useState(club.about ?? '')
+  const [policy, setPolicy] = useState<JoinPolicy>(club.joinPolicy)
+  const [listed, setListed] = useState(wasListed)
+  const [touched, setTouched] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const nameOk = name.trim().length >= 3 && name.trim().length <= 60
+  // A situação na busca só faz sentido para o que está guardado; mudou o interruptor, ela espera o salvar.
+  const status = listed === wasListed && club.listing !== 'hidden' ? club.listing : null
+
+  const save = async (): Promise<void> => {
+    setTouched(true)
+    if (!nameOk) return
+    setBusy(true)
+    setError(null)
+    const patch: { name?: string; about?: string | null; joinPolicy?: JoinPolicy; listed?: boolean } = {}
+    if (name.trim() !== club.name) patch.name = name.trim()
+    if ((about.trim() || null) !== club.about) patch.about = about.trim() || null
+    if (policy !== club.joinPolicy) patch.joinPolicy = policy
+    if (listed !== wasListed) patch.listed = listed
+    try {
+      if (Object.keys(patch).length) await updateClubSettings(club.id, patch)
+      clubsChanged()
+      toast({ message: t('clubs.settings.saved') })
+      onClose()
+    } catch (err) {
+      setError(err)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Frame
+      title={t('clubs.settings.title')}
+      onClose={onClose}
+      footer={
+        <button className="btn btn-primary btn-wide" disabled={busy} onClick={() => void save()}>
+          {t('clubs.save')}
+        </button>
+      }
+    >
+      <label className="form-field">
+        <span className="t-label">{t('clubs.new.name')}</span>
+        <input className={`text-input ${touched && !nameOk ? 'invalid' : ''}`} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+        {touched && !nameOk && <span className="t-caption field-error">{t('clubs.new.nameError')}</span>}
+      </label>
+      <label className="form-field">
+        <span className="t-label">{t('clubs.new.about')}</span>
+        <textarea className="text-input note-input" style={{ minHeight: 80 }} value={about} maxLength={280} onChange={(e) => setAbout(e.target.value)} />
+      </label>
+      <section className="form-field">
+        <span className="t-label">{t('clubs.settings.access')}</span>
+        <AccessChoice value={policy} onChange={setPolicy} />
+      </section>
+      <SwitchRow title={t('clubs.access.listed')} text={t('clubs.access.listedText')} checked={listed} onChange={setListed}>
+        {status && <span className={`t-caption listing-${status}`}>{t(`clubs.listing.${status}`)}</span>}
+      </SwitchRow>
+      <ErrorLine error={error} />
+    </Frame>
+  )
+}
+
+// ---------- Descobrir clubes (Figma › K28–K30, WK4) ----------
+
+export function DiscoverDialog({
+  clubId: initialId,
+  autoJoin,
+  onClose,
+  onOpenClub,
+  needProfile
+}: {
+  clubId?: string
+  /** Voltou do perfil: entra no clube escolhido sem pedir o clique de novo. */
+  autoJoin?: boolean
+  onClose: () => void
+  onOpenClub: (clubId: string) => void
+  /** O servidor pediu o perfil: abre o perfil e volta para este clube. */
+  needProfile: (clubId: string) => void
+}): ReactNode {
+  const { t } = useI18n()
+  const [q, setQ] = useState('')
+  const [query, setQuery] = useState('')
+  const [access, setAccess] = useState<'all' | 'open' | 'approval'>('all')
+  const [selected, setSelected] = useState<string | null>(initialId ?? null)
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(q), 300)
+    return () => clearTimeout(timer)
+  }, [q])
+  const list = useRemote(() => discoverClubs(query, access), `discover:${access}:${query}`)
+
+  if (selected) return <DiscoveredClub clubId={selected} autoJoin={autoJoin} onBack={() => setSelected(null)} onClose={onClose} onOpenClub={onOpenClub} needProfile={needProfile} />
+
+  const clubs = list.data ?? []
+  return (
+    <Frame wide title={t('clubs.discover')} onClose={onClose}>
+      <label className="search-field">
+        <Search strokeWidth={2} aria-hidden />
+        <input value={q} placeholder={t('clubs.discover.search')} aria-label={t('clubs.discover.search')} onChange={(e) => setQ(e.target.value)} autoFocus />
+      </label>
+      <div className="segmented" role="radiogroup">
+        {(['all', 'open', 'approval'] as const).map((a) => (
+          <button key={a} role="radio" aria-checked={access === a} className={access === a ? 'on' : ''} onClick={() => setAccess(a)}>
+            {t(`clubs.discover.filter.${a}`)}
+          </button>
+        ))}
+      </div>
+      {list.error ? (
+        <ErrorLine error={list.error} />
+      ) : !list.data ? (
+        <div className="skeleton" style={{ height: 120 }} />
+      ) : clubs.length === 0 ? (
+        <p className="t-body c-secondary">{t(query.trim() ? 'clubs.discover.empty' : 'clubs.discover.none')}</p>
+      ) : (
+        <div className="col discover-list" style={{ gap: 12 }}>
+          {clubs.map((c) => (
+            <button key={c.id} className="club-card discover-card" onClick={() => setSelected(c.id)}>
+              {c.book && <ClubBookCover book={c.book} width={64} />}
+              <span className="col" style={{ gap: 4, minWidth: 0, flex: 1 }}>
+                <span className="t-h3 ellipsis">{c.name}</span>
+                {c.book && <span className="t-caption c-secondary ellipsis">{c.book.title}</span>}
+                <span className="t-caption c-secondary">
+                  {t('clubs.people', { count: c.members })} · {t(c.joinPolicy === 'open' ? 'clubs.access.open' : 'clubs.discover.filter.approval')}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </Frame>
+  )
+}
+
+function DiscoveredClub({
+  clubId,
+  autoJoin,
+  onBack,
+  onClose,
+  onOpenClub,
+  needProfile
+}: {
+  clubId: string
+  autoJoin?: boolean
+  onBack: () => void
+  onClose: () => void
+  onOpenClub: (clubId: string) => void
+  needProfile: (clubId: string) => void
+}): ReactNode {
+  const { t } = useI18n()
+  const club = useRemote(() => publicClub(clubId), `public:${clubId}`)
+  const [result, setResult] = useState<Membership | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const tried = useRef(false)
+
+  const join = async (): Promise<void> => {
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await joinListedClub(clubId)
+      clubsChanged()
+      if (r.membership === 'active') onOpenClub(r.clubId)
+      else setResult(r.membership)
+    } catch (err) {
+      if (err instanceof ClubError && err.code === 'PROFILE_REQUIRED') needProfile(clubId)
+      else setError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+  useEffect(() => {
+    if (autoJoin && !tried.current) {
+      tried.current = true
+      void join()
+    }
+    // Só na abertura: voltou do perfil, tenta entrar uma vez.
+  }, [autoJoin])
+
+  const c = club.data
+  const membership = result ?? c?.membership ?? null
+  const footer = c && (
+    <>
+      <button className="btn btn-secondary" onClick={onBack}>
+        <ChevronLeft strokeWidth={2} aria-hidden />
+        {t('clubs.back')}
+      </button>
+      {membership === 'active' ? (
+        <button className="btn btn-primary btn-wide" onClick={() => onOpenClub(clubId)}>
+          {t('clubs.discover.openClub')}
+        </button>
+      ) : membership === 'pending' || membership === 'waitlisted' ? (
+        <button className="btn btn-secondary btn-wide" disabled>
+          {t('clubs.discover.sent')}
+        </button>
+      ) : (
+        <button className="btn btn-ember btn-wide" disabled={busy} onClick={() => void join()}>
+          {t(c.joinPolicy === 'open' ? 'clubs.discover.join' : 'clubs.discover.ask')}
+        </button>
+      )}
+    </>
+  )
+
+  return (
+    <Frame wide title={c?.name ?? t('clubs.discover')} onClose={onClose} footer={footer}>
+      {club.error ? (
+        <ErrorLine error={club.error} />
+      ) : !c ? (
+        <div className="skeleton" style={{ height: 200 }} />
+      ) : (
+        <>
+          <div className="invite-card">
+            {c.book && <ClubBookCover book={c.book} width={84} />}
+            <div className="col" style={{ gap: 6, minWidth: 0 }}>
+              <span className="t-caption c-secondary">
+                {t('clubs.people', { count: c.members })}
+                {c.owner ? ` · ${t('clubs.discover.with', { name: c.owner.displayName })}` : ''}
+              </span>
+              {c.about && <p className="t-body c-secondary">{c.about}</p>}
+              <span className="row t-label" style={{ gap: 8 }}>
+                {c.joinPolicy === 'open' ? <Globe size={18} strokeWidth={2} aria-hidden /> : <Lock size={18} strokeWidth={2} aria-hidden />}
+                {t(c.joinPolicy === 'open' ? 'clubs.discover.open' : 'clubs.discover.closed')}
+              </span>
+            </div>
+          </div>
+          {c.book && (
+            <section className="col" style={{ gap: 8 }}>
+              <h3 className="t-label c-secondary">{t('clubs.books.now')}</h3>
+              <BookLine book={c.book} />
+            </section>
+          )}
+          {c.upcoming.length > 0 && (
+            <section className="col" style={{ gap: 8 }}>
+              <h3 className="t-label c-secondary">{t('clubs.books.next')}</h3>
+              {c.upcoming.map((b, i) => (
+                <BookLine key={`${b.title}-${i}`} book={b} />
+              ))}
+            </section>
+          )}
+          <p className="t-caption c-secondary" role="status">
+            {membership === 'pending' ? t('clubs.discover.pending') : membership === 'waitlisted' ? t('clubs.discover.waitlisted') : membership === 'active' ? '' : t('clubs.discover.afterJoin')}
+          </p>
+        </>
+      )}
       <ErrorLine error={error} />
     </Frame>
   )

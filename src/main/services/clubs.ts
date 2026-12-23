@@ -22,8 +22,11 @@ let getWindow: () => BrowserWindow | null = () => null
 
 // ---------- Chamadas ----------
 
-/** Só os caminhos dos clubes e dos avisos passam por aqui. */
-const ALLOWED_PATH = /^\/v1\/(clubs|notifications)(\/[A-Za-z0-9_-]+)*(\?[A-Za-z0-9_=&:.%-]*)?$/
+/**
+ * Só os caminhos dos clubes e dos avisos passam por aqui. Na busca, o espaço
+ * vem como "+" (URLSearchParams); o resto do texto já chega codificado com %.
+ */
+const ALLOWED_PATH = /^\/v1\/(clubs|notifications)(\/[A-Za-z0-9_-]+)*(\?[A-Za-z0-9_=&:.%+-]*)?$/
 const METHODS: ClubMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 
 export async function clubCall<T>(method: unknown, path: unknown, body?: unknown): Promise<ClubReply<T>> {

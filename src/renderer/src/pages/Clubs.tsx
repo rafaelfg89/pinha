@@ -1,10 +1,23 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, Ban, Bell, CalendarPlus, ChevronLeft, Copy, DoorOpen, ExternalLink, Flag, Menu, Minus, Plus, Trash2, UserPlus, Users, X } from 'lucide-react'
+import { ArrowRight, Ban, Bell, BookOpen, CalendarPlus, ChevronLeft, Compass, Copy, DoorOpen, ExternalLink, Flag, Menu, Minus, Plus, Settings2, ShoppingBag, Trash2, UserPlus, Users, X } from 'lucide-react'
 import { hostOf, type ClubDetail, type ClubSummary, type MeetingSummary, type Post, type Profile, type ReactionKind, type Stage } from '@shared/clubs'
 import { useApp } from '../app-context'
 import { useDialog, type MenuOption } from '../components/Dialog'
 import { ArtHero, ClubBookCover, MessageBubble, People, StageRow, stageState } from '../components/clubs'
-import { InviteDialog, JoinDialog, MeetingDialog, MembersDialog, NewClubDialog, NewMeetingDialog, ProfileDialog, ReportDialog } from '../components/ClubDialogs'
+import {
+  ClubBooksDialog,
+  ClubLinksDialog,
+  ClubSettingsDialog,
+  DiscoverDialog,
+  InviteDialog,
+  JoinDialog,
+  MeetingDialog,
+  MembersDialog,
+  NewClubDialog,
+  NewMeetingDialog,
+  ProfileDialog,
+  ReportDialog
+} from '../components/ClubDialogs'
 import { useAccount } from '../lib/account'
 import { getIntlLocale, useI18n } from '../i18n'
 import {
@@ -44,6 +57,10 @@ type Sheet =
   | { kind: 'newMeeting' }
   | { kind: 'report'; post: Post }
   | { kind: 'reportLink'; linkId: string }
+  | { kind: 'discover'; clubId?: string; join?: boolean }
+  | { kind: 'books' }
+  | { kind: 'links' }
+  | { kind: 'settings' }
 
 export interface ClubsRoute {
   clubId?: string
@@ -115,10 +132,15 @@ function SignedInClubs({ route, canCreate }: { route: ClubsRoute; canCreate: boo
                 </button>
               )}
             </div>
-            <button className="btn btn-secondary btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setSheet({ kind: 'join' })}>
-              <UserPlus strokeWidth={2} aria-hidden />
-              {t('clubs.haveInvite')}
-            </button>
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn btn-secondary btn-sm" onClick={() => setSheet({ kind: 'join' })}>
+                <UserPlus strokeWidth={2} aria-hidden />
+                {t('clubs.haveInvite')}
+              </button>
+              <button className="icon-btn outline discover-btn" aria-label={t('clubs.discover')} title={t('clubs.discover')} onClick={() => setSheet({ kind: 'discover' })}>
+                <Compass strokeWidth={2} />
+              </button>
+            </div>
             {clubs.error && !clubs.data ? (
               <ErrorCard error={clubs.error} onRetry={clubs.reload} />
             ) : !clubs.data ? (
@@ -143,6 +165,10 @@ function SignedInClubs({ route, canCreate }: { route: ClubsRoute; canCreate: boo
                   )}
                   <button className="btn btn-secondary" onClick={() => setSheet({ kind: 'join' })}>
                     {t('clubs.haveInvite')}
+                  </button>
+                  <button className="btn btn-secondary" onClick={() => setSheet({ kind: 'discover' })}>
+                    <Compass strokeWidth={2} aria-hidden />
+                    {t('clubs.discover')}
                   </button>
                 </ArtHero>
               )
@@ -176,6 +202,19 @@ function SignedInClubs({ route, canCreate }: { route: ClubsRoute; canCreate: boo
           }}
         />
       )}
+      {sheet?.kind === 'discover' && (
+        <DiscoverDialog
+          key={`${sheet.clubId ?? ''}:${sheet.join ? 1 : 0}`}
+          clubId={sheet.clubId}
+          autoJoin={sheet.join}
+          onClose={close}
+          onOpenClub={(clubId) => {
+            close()
+            openClub(clubId)
+          }}
+          needProfile={(clubId) => needProfile(() => setSheet({ kind: 'discover', clubId, join: true }))}
+        />
+      )}
       {sheet?.kind === 'new' && (
         <NewClubDialog
           onClose={close}
@@ -192,7 +231,7 @@ function SignedInClubs({ route, canCreate }: { route: ClubsRoute; canCreate: boo
 
 /** Janelas que dependem do clube aberto: convite, participantes, encontros e denúncia. */
 function ClubSheets({ clubId, sheet, onClose, onSheet }: { clubId?: string; sheet: Sheet | null; onClose: () => void; onSheet: (s: Sheet) => void }): ReactNode {
-  const needsClub = sheet && ['invite', 'members', 'meeting', 'newMeeting', 'report'].includes(sheet.kind)
+  const needsClub = sheet && ['invite', 'members', 'meeting', 'newMeeting', 'report', 'books', 'links', 'settings'].includes(sheet.kind)
   const club = useRemote(() => (clubId && needsClub ? getClub(clubId) : Promise.resolve(null)), `sheet:${clubId ?? ''}:${needsClub ? 1 : 0}`)
   const c = club.data
   if (!sheet || !clubId) return null
@@ -203,6 +242,9 @@ function ClubSheets({ clubId, sheet, onClose, onSheet }: { clubId?: string; shee
   if (sheet.kind === 'members') return <MembersDialog club={c} onClose={onClose} />
   if (sheet.kind === 'meeting') return <MeetingDialog club={c} meetingId={sheet.id} onClose={onClose} />
   if (sheet.kind === 'newMeeting') return <NewMeetingDialog club={c} onClose={onClose} onCreated={(id) => onSheet({ kind: 'meeting', id })} />
+  if (sheet.kind === 'books') return <ClubBooksDialog club={c} onClose={onClose} />
+  if (sheet.kind === 'links') return <ClubLinksDialog club={c} onClose={onClose} />
+  if (sheet.kind === 'settings') return <ClubSettingsDialog club={c} onClose={onClose} />
   return null
 }
 
@@ -256,10 +298,19 @@ function useClubMenu(club: ClubDetail | undefined, onSheet: (s: Sheet) => void):
   return useCallback(() => {
     if (!club) return
     const manager = club.me.role !== 'member'
+    const owner = club.me.role === 'owner'
     const options: MenuOption[] = [
       { id: 'invite', label: t('clubs.menu.invite'), icon: UserPlus },
       { id: 'people', label: t('clubs.menu.people'), icon: Users },
       ...(manager ? [{ id: 'meeting', label: t('clubs.menu.newMeeting'), icon: CalendarPlus }] : []),
+      // Livros, onde comprar e ajustes são de quem criou o clube (Figma › K25–K27).
+      ...(owner
+        ? [
+            { id: 'books', label: t('clubs.menu.books'), icon: BookOpen },
+            { id: 'links', label: t('clubs.menu.links'), icon: ShoppingBag },
+            { id: 'settings', label: t('clubs.menu.settings'), icon: Settings2 }
+          ]
+        : []),
       club.me.role === 'owner'
         ? { id: 'close', label: t('clubs.menu.close'), icon: X, destructive: true }
         : { id: 'leave', label: t('clubs.menu.leave'), icon: DoorOpen, destructive: true }
@@ -268,6 +319,9 @@ function useClubMenu(club: ClubDetail | undefined, onSheet: (s: Sheet) => void):
       if (id === 'invite') onSheet({ kind: 'invite' })
       if (id === 'people') onSheet({ kind: 'members' })
       if (id === 'meeting') onSheet({ kind: 'newMeeting' })
+      if (id === 'books') onSheet({ kind: 'books' })
+      if (id === 'links') onSheet({ kind: 'links' })
+      if (id === 'settings') onSheet({ kind: 'settings' })
       if (id === 'leave' || id === 'close') {
         const leave = id === 'leave'
         const yes = await dialog.confirm({

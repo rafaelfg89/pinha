@@ -190,6 +190,40 @@ const took = await call(adm, 'POST', `/v1/admin/reports/${linkReport.data?.id}/r
 const left = (await call(r1, 'GET', `/v1/clubs/${mineClub}`)).data?.book?.links ?? []
 expect('moderação tira o link do ar', { status: took.status }, () => took.status === 204 && left.length === 1 && left[0].store === 'Amazon', `(${left.length} link(s))`)
 expect('link tirado não volta', await call(h, 'PUT', `/v1/clubs/${mineClub}/book/links`, { links: [{ label: 'De novo', url: fakeStore, partnership: false }] }), (r) => r.code === 'BOOK_LINK_REMOVED')
+
+// Busca de clubes, fila de livros e ajustes (23/12): contas novas, porque o teto de escrita é por conta.
+const host2 = mint('--cloud')
+const h2 = host2.accessToken
+await call(h2, 'PUT', '/v1/clubs/profile', { displayName: 'Sonda da busca', avatar: 4, adultConfirmed: true, rulesAccepted: true })
+const findTag = `sonda${Date.now().toString(36)}`
+const base2 = { joinPolicy: 'open', book: sondaBook, stages: sondaStages }
+const shortCreate = await call(h2, 'POST', '/v1/clubs', { ...base2, name: `Encurtado ${findTag}`, links: [{ url: 'https://bit.ly/x' }] })
+expect('criar com link encurtado não cria nada', { status: shortCreate.status }, () => shortCreate.code === 'BOOK_LINK_SHORT' && sql(`select count(*) from club where name = 'Encurtado ${findTag}'`) === '0')
+const listedClub = (await call(h2, 'POST', '/v1/clubs', { ...base2, name: `Aberto ${findTag}`, listed: true, upcoming: [{ title: 'Vidas secas' }] })).data?.clubId
+const r2 = mint().accessToken
+await call(r2, 'PUT', '/v1/clubs/profile', { displayName: 'Sonda que procura', avatar: 5, adultConfirmed: true, rulesAccepted: true })
+const seen = async () => ((await call(r2, 'GET', `/v1/clubs/discover?q=${findTag}`)).data ?? []).some((c) => c.id === listedClub)
+const seenBefore = await seen()
+expect('clube esperando revisão não aparece na busca', { status: 200 }, () => !seenBefore)
+expect('cartão de clube fora da busca', await call(r2, 'GET', `/v1/clubs/${listedClub}/public`), denied)
+expect('entrar em clube fora da busca', await call(r2, 'POST', `/v1/clubs/${listedClub}/join`, {}), denied)
+expect('token do app aprova a busca', await call(r2, 'POST', `/v1/admin/clubs/${listedClub}/listing`, { approve: true }), (r) => r.status === 401)
+expect('participante muda os ajustes', await call(r2, 'PATCH', `/v1/clubs/${listedClub}`, { listed: false }), denied)
+expect('estranho mexe na fila de livros', await call(r2, 'PUT', `/v1/clubs/${listedClub}/books/upcoming`, { books: [] }), denied)
+expect('estranho começa o próximo livro', await call(r2, 'POST', `/v1/clubs/${listedClub}/books/next`, { chapters: 5, stages: sondaStages }), denied)
+expect('capa de origem desconhecida na fila', await call(h2, 'PUT', `/v1/clubs/${listedClub}/books/upcoming`, { books: [{ title: 'X', coverUrl: 'https://golpe.example/c.jpg' }] }), (r) => r.code === 'CLUB_BOOKS_INVALID')
+const approved = await call(adm, 'POST', `/v1/admin/clubs/${listedClub}/listing`, { approve: true })
+expect('revisão aprova pelo backoffice', { status: approved.status }, () => approved.status === 204 && sql(`select listing from club where id = '${listedClub}'`) === 'listed')
+const card = (await call(r2, 'GET', `/v1/clubs/${listedClub}/public`)).data ?? {}
+expect('cartão público sem conversa nem participantes', { status: 200 }, () => card.name === `Aberto ${findTag}` && !('people' in card) && !('stages' in card) && !('book' in card && card.book && 'links' in card.book))
+expect('busca com curinga do banco', await call(r2, 'GET', '/v1/clubs/discover?q=%25'), (r) => r.status === 200 && !(r.data ?? []).some((c) => c.id === listedClub))
+const joined2 = await call(r2, 'POST', `/v1/clubs/${listedClub}/join`, {})
+expect('clube aberto: entra na hora', { status: joined2.status }, () => joined2.data?.membership === 'active')
+expect('participante pede de novo a revisão', await call(r2, 'PATCH', `/v1/clubs/${listedClub}`, { name: 'Clube tomado' }), (r) => r.code === 'CLUB_OWNER_ONLY')
+await call(h2, 'PATCH', `/v1/clubs/${listedClub}`, { about: 'Agora com outro texto' })
+expect('mudar o sobre tira da busca até nova revisão', { status: 200 }, () => sql(`select listing from club where id = '${listedClub}'`) === 'pending')
+const seenAfter = await seen()
+expect('fora da busca enquanto espera a nova revisão', { status: 200 }, () => !seenAfter)
 expect('entrada local por túnel (repasse)', await call(null, 'POST', '/v1/admin/auth/dev', { email: 'admin@pinha.local' }, { 'x-forwarded-for': '203.0.113.9' }), (r) => r.status === 403)
 
 console.log(results.join('\n'))

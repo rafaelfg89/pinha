@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { Plus } from 'lucide-react-native'
+import { Compass, Plus } from 'lucide-react-native'
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import { Button } from '@/components/Button'
 import { ArtHero, ClubCard } from '@/components/clubs'
@@ -25,9 +25,15 @@ export default function ClubsScreen() {
   const canCreate = signedIn && account?.cloud.mode === 'full'
   const { data, error, loading, reload } = useRemote(() => (signedIn ? listClubs() : Promise.resolve([])), signedIn ? account!.id : 'out')
 
-  const create = canCreate ? (
-    <IconButton accessibilityLabel={t('clubs.create')} variant="tonal" background={c.ink} icon={<Plus size={24} color={c.onInk} />} onPress={() => router.push('/clubs/new')} />
-  ) : null
+  // A bússola leva à busca de clubes (Figma › K01); o "+" cria, só para quem assina.
+  const actions = (
+    <View style={styles.actions}>
+      <IconButton accessibilityLabel={t('clubs.discover.title')} variant="tonal" background={c.card} icon={<Compass size={24} color={c.textPrimary} />} onPress={() => router.push('/clubs/discover')} />
+      {canCreate ? (
+        <IconButton accessibilityLabel={t('clubs.create')} variant="tonal" background={c.ink} icon={<Plus size={24} color={c.onInk} />} onPress={() => router.push('/clubs/new')} />
+      ) : null}
+    </View>
+  )
 
   if (!signedIn) {
     return (
@@ -42,7 +48,7 @@ export default function ClubsScreen() {
   const clubs = data ?? []
   const note = clubs.length ? t('clubs.count', { count: clubs.length }) : undefined
   return (
-    <Screen title={t('clubs.title')} note={note} actions={create} maxWidth={READABLE_WIDTH}>
+    <Screen title={t('clubs.title')} note={note} actions={actions} maxWidth={READABLE_WIDTH}>
       {loading && !data ? <ActivityIndicator color={c.textSecondary} style={styles.loading} /> : null}
       {error && !data ? (
         <View style={styles.error}>
@@ -53,7 +59,8 @@ export default function ClubsScreen() {
       {data && clubs.length === 0 ? (
         <ArtHero art="readersOnBench" title={t('clubs.empty.title')} text={t('clubs.empty.text')}>
           {canCreate ? <Button label={t('clubs.createFirst')} onPress={() => router.push('/clubs/new')} /> : null}
-          <Button label={t('clubs.haveInvite')} variant={canCreate ? 'secondary' : 'primary'} arrow={false} onPress={() => router.push('/clubs/join')} />
+          <Button label={t('clubs.discover.title')} variant={canCreate ? 'secondary' : 'primary'} onPress={() => router.push('/clubs/discover')} />
+          <Button label={t('clubs.haveInvite')} variant="secondary" arrow={false} onPress={() => router.push('/clubs/join')} />
         </ArtHero>
       ) : null}
       {clubs.length ? (
@@ -71,4 +78,5 @@ export default function ClubsScreen() {
 const styles = StyleSheet.create({
   loading: { marginTop: 40 },
   error: { gap: 12, marginTop: 24 },
+  actions: { flexDirection: 'row', gap: 8 },
 })
