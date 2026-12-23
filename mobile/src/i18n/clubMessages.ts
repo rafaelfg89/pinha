@@ -64,6 +64,14 @@ const pt = {
   'clubs.close.confirm': 'Encerrar o clube',
 
   'clubs.invite.share': 'Vem ler comigo no clube "{club}" no Pinha Book: {link}\nSe o link não abrir, use o código {code} em Clubes › Tenho um convite.',
+  'clubs.invite.active': 'Convites que ainda valem',
+  'clubs.invite.activeItem': '{uses} de {max} usos · vale até {until}',
+  'clubs.invite.revoke': 'Revogar',
+  'clubs.invite.revokeA11y': 'Revogar o convite que vale até {until}',
+  'clubs.invite.revoked': 'Convite revogado. Quem tem esse código não entra mais.',
+  'clubs.invites.empty': 'Nenhum convite valendo agora. Para chamar alguém, use Convidar pessoas.',
+  'clubs.invites.revokeTitle': 'Revogar este convite?',
+  'clubs.invites.revokeText': 'Quem tem o código não entra mais. Quem já entrou continua no clube.',
   'clubs.invite.title': 'Você foi convidado para um clube',
   'clubs.invite.signIn': 'Entre na sua conta para ver o convite e participar.',
   'clubs.invite.from': 'Convite de {name}',
@@ -250,6 +258,8 @@ const pt = {
   'clubs.error.REPORT_OWN_POST': 'Essa mensagem é sua.',
   'clubs.error.BLOCK_SELF': 'Não dá para bloquear você mesmo.',
   'clubs.error.POST_UNDER_REVIEW': 'Esta mensagem está com a moderação e não pode ser apagada agora.',
+  'clubs.error.NAME_RESERVED': 'Esse nome lembra a equipe do Pinha Book. Escolha outro.',
+  'clubs.error.TEXT_NOT_ALLOWED': 'Essa palavra não cabe no clube. Escreva de outro jeito.',
 } as const
 
 export const clubMessages: Catalog<typeof pt> = {
@@ -315,6 +325,14 @@ export const clubMessages: Catalog<typeof pt> = {
     'clubs.close.confirm': 'Close the club',
 
     'clubs.invite.share': 'Come read with me in the "{club}" club on Pinha Book: {link}\nIf the link does not open, use the code {code} in Clubs › I have an invite.',
+    'clubs.invite.active': 'Invites still valid',
+    'clubs.invite.activeItem': '{uses} of {max} uses · valid until {until}',
+    'clubs.invite.revoke': 'Revoke',
+    'clubs.invite.revokeA11y': 'Revoke the invite valid until {until}',
+    'clubs.invite.revoked': 'Invite revoked. Whoever has that code can no longer join.',
+    'clubs.invites.empty': 'No invites valid right now. To bring someone in, use Invite people.',
+    'clubs.invites.revokeTitle': 'Revoke this invite?',
+    'clubs.invites.revokeText': 'Whoever has the code can no longer join. People who already joined stay in the club.',
     'clubs.invite.title': "You've been invited to a club",
     'clubs.invite.signIn': 'Sign in to your account to see the invite and join.',
     'clubs.invite.from': 'Invite from {name}',
@@ -501,6 +519,8 @@ export const clubMessages: Catalog<typeof pt> = {
     'clubs.error.REPORT_OWN_POST': 'That message is yours.',
     'clubs.error.BLOCK_SELF': "You can't block yourself.",
     'clubs.error.POST_UNDER_REVIEW': 'This message is with our moderators and cannot be deleted right now.',
+    'clubs.error.NAME_RESERVED': 'That name sounds like the Pinha Book team. Pick another one.',
+    'clubs.error.TEXT_NOT_ALLOWED': "That word doesn't belong in the club. Try saying it another way.",
   },
   es: {
     'tab.clubs': 'Clubes',
@@ -563,6 +583,14 @@ export const clubMessages: Catalog<typeof pt> = {
     'clubs.close.confirm': 'Cerrar el club',
 
     'clubs.invite.share': 'Ven a leer conmigo en el club "{club}" en Pinha Book: {link}\nSi el enlace no abre, usa el código {code} en Clubes › Tengo una invitación.',
+    'clubs.invite.active': 'Invitaciones que aún valen',
+    'clubs.invite.activeItem': '{uses} de {max} usos · vale hasta {until}',
+    'clubs.invite.revoke': 'Revocar',
+    'clubs.invite.revokeA11y': 'Revocar la invitación que vale hasta {until}',
+    'clubs.invite.revoked': 'Invitación revocada. Quien tenga ese código ya no entra.',
+    'clubs.invites.empty': 'No hay invitaciones vigentes ahora. Para llamar a alguien, usa Invitar personas.',
+    'clubs.invites.revokeTitle': '¿Revocar esta invitación?',
+    'clubs.invites.revokeText': 'Quien tenga el código ya no entra. Quien ya entró sigue en el club.',
     'clubs.invite.title': 'Te invitaron a un club',
     'clubs.invite.signIn': 'Inicia sesión en tu cuenta para ver la invitación y participar.',
     'clubs.invite.from': 'Invitación de {name}',
@@ -749,5 +777,7 @@ export const clubMessages: Catalog<typeof pt> = {
     'clubs.error.REPORT_OWN_POST': 'Ese mensaje es tuyo.',
     'clubs.error.BLOCK_SELF': 'No puedes bloquearte a ti mismo.',
     'clubs.error.POST_UNDER_REVIEW': 'Este mensaje está con la moderación y no se puede borrar ahora.',
+    'clubs.error.NAME_RESERVED': 'Ese nombre recuerda al equipo de Pinha Book. Elige otro.',
+    'clubs.error.TEXT_NOT_ALLOWED': 'Esa palabra no cabe en el club. Escríbelo de otra forma.',
   },
 }

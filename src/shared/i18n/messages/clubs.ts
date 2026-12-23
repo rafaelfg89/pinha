@@ -250,6 +250,8 @@ const pt = {
   'clubs.error.REPORT_OWN_POST': 'Essa mensagem é sua.',
   'clubs.error.BLOCK_SELF': 'Não dá para bloquear você mesmo.',
   'clubs.error.POST_UNDER_REVIEW': 'Esta mensagem está com a moderação e não pode ser apagada agora.',
+  'clubs.error.NAME_RESERVED': 'Esse nome lembra a equipe do Pinha Book. Escolha outro.',
+  'clubs.error.TEXT_NOT_ALLOWED': 'Essa palavra não cabe no clube. Escreva de outro jeito.',
 
   'clubs.pick': 'Escolha um clube para ver o livro, o cronograma e os encontros.',
   'clubs.dialog.close': 'Fechar',
@@ -543,6 +545,8 @@ export const clubs: Catalog<typeof pt> = {
     'clubs.error.REPORT_OWN_POST': 'That message is yours.',
     'clubs.error.BLOCK_SELF': "You can't block yourself.",
     'clubs.error.POST_UNDER_REVIEW': 'This message is with our moderators and cannot be deleted right now.',
+    'clubs.error.NAME_RESERVED': 'That name sounds like the Pinha Book team. Pick another one.',
+    'clubs.error.TEXT_NOT_ALLOWED': "That word doesn't belong in the club. Try saying it another way.",
 
     'clubs.pick': 'Pick a club to see the book, the schedule and the meetings.',
     'clubs.dialog.close': 'Close',
@@ -833,6 +837,8 @@ export const clubs: Catalog<typeof pt> = {
     'clubs.error.REPORT_OWN_POST': 'Ese mensaje es tuyo.',
     'clubs.error.BLOCK_SELF': 'No puedes bloquearte a ti mismo.',
     'clubs.error.POST_UNDER_REVIEW': 'Este mensaje está con la moderación y no se puede borrar ahora.',
+    'clubs.error.NAME_RESERVED': 'Ese nombre recuerda al equipo de Pinha Book. Elige otro.',
+    'clubs.error.TEXT_NOT_ALLOWED': 'Esa palabra no cabe en el club. Escríbelo de otra forma.',
 
     'clubs.pick': 'Elige un club para ver el libro, el cronograma y los encuentros.',
     'clubs.dialog.close': 'Cerrar',

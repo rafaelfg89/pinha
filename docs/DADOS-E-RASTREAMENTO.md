@@ -98,6 +98,7 @@ Não é analytics: é conteúdo e participação, e segue a regra da conta.
 | `push_token`, `notification_preference`, `notification` | token do Firebase com a língua do app, preferências, caixa de entrada (90 dias). O aviso leva ids, nunca o texto de uma mensagem | sai |
 | `club`, `club_book`, `club_stage`, `club_meeting`, `club_invite` | o clube e o que o dono configurou. Convite guarda só o hash do código | o clube do dono **se encerra** antes de a conta sumir |
 | `content_report` | denúncia: motivo, prazo de 2 dias úteis, decisão. Sem cópia da mensagem | fica, **sem dono** (`SET NULL`): é registro de moderação |
+| `club_link_click` | quem já clicou hoje em cada link de compra, só para contar um clique por pessoa, link e dia na métrica da parceria. Apagado depois de dois dias | sai |
 
 - A exportação de dados (`/v1/me/export`) inclui o perfil, as participações e as mensagens.
 - O backoffice vê os clubes e as denúncias pelo pseudônimo, nunca pelo nome escolhido. Ler a mensagem denunciada fica em `admin_audit`.

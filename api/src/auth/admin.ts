@@ -184,7 +184,7 @@ export async function adminAuthRoutes(app: FastifyInstance) {
     app.post('/v1/admin/auth/dev', async (req) => {
       // Com HOST=0.0.0.0 a API fica visível na rede local (para o celular):
       // a entrada sem senha, não.
-      if (!isLoopbackIp(req.ip)) throw notAllowed()
+      if (!fromThisMachine(req.ip, req.headers)) throw notAllowed()
       const { email } = z.object({ email: z.string().email() }).parse(req.body)
       req.adminAttemptEmail = email
       const row = await byEmail(email)
@@ -197,4 +197,18 @@ export async function adminAuthRoutes(app: FastifyInstance) {
     const a = currentAdmin(req)
     return ok({ id: a.id, name: a.name, email: a.email, role: a.role })
   })
+}
+
+/**
+ * Pedido feito do próprio computador, e não por um túnel nele. Um túnel de
+ * HTTP (ngrok, cloudflared) chega de 127.0.0.1, mas traz o nome público no Host
+ * ou um cabeçalho de repasse. Um túnel de TCP puro (ssh -R) não deixa rastro:
+ * contra ele vale o resto, ADMIN_DEV_LOGIN só em development e o e-mail na lista.
+ */
+export function fromThisMachine(ip: string, headers: Record<string, string | string[] | undefined>): boolean {
+  if (!isLoopbackIp(ip)) return false
+  const relayed = ['x-forwarded-for', 'x-forwarded-host', 'forwarded', 'via', 'x-real-ip', 'cf-connecting-ip', 'true-client-ip', 'x-client-ip']
+  if (relayed.some((h) => headers[h])) return false
+  const host = String(headers.host ?? '').toLowerCase().replace(/:\d+$/, '').replace(/^\[(.*)\]$/, '$1')
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1'
 }

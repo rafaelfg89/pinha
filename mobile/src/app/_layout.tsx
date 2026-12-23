@@ -163,6 +163,7 @@ export default function RootLayout() {
             <Stack.Screen name="clubs/[id]/meeting/[meetingId]" />
             <Stack.Screen name="clubs/[id]/meeting/new" />
             <Stack.Screen name="clubs/[id]/members" />
+            <Stack.Screen name="clubs/[id]/invites" />
             <Stack.Screen name="clubs/[id]/report/[postId]" options={{ presentation: 'modal' }} />
             <Stack.Screen name="clubs/new" options={{ presentation: 'modal' }} />
             <Stack.Screen name="clubs/profile" options={{ presentation: 'modal' }} />

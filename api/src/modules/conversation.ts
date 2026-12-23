@@ -13,13 +13,12 @@ import type { Database } from '../db/client.ts'
 import { accountBlock, clubBook, clubMember, clubPost, clubPostReaction, clubStage, contentReport, publicProfile } from '../db/schema.ts'
 import { addBusinessDays } from '../lib/businessDays.ts'
 import { errors } from '../lib/http.ts'
-import { requireMember, requireWritable } from './clubs.ts'
+import { requireMember, requireWritable, textNotAllowed } from './clubs.ts'
 import { notify } from './notifications.ts'
+import { hasHateTerm, looksLikeLink } from './textRules.ts'
 
 export type ReactionKind = 'agree' | 'love' | 'hmm'
 export type ReportReason = 'spoiler' | 'offense' | 'spam' | 'inappropriate' | 'other'
-
-const LINK = /(https?:\/\/|www\.)|\b[a-z0-9-]{2,}\.(com|net|org|br|io|me|ly|app|link|site|shop|store|info|co)(\/|\b)/i
 
 async function stageOfClub(db: Database, clubId: string, stageId: string) {
   const [row] = await db
@@ -120,9 +119,11 @@ export async function createPost(db: Database, accountId: string, clubId: string
   const body = input.body.trim()
   if (!body || body.length > 2000) throw errors.invalid('POST_LENGTH', 'Mensagem vazia ou longa demais', { userMessage: 'Escreva uma mensagem de até 2.000 letras.' })
   // Link na conversa é só de quem criou o clube (docs/CLUBES-DE-LEITURA.md), como os de onde comprar.
-  if (member.role !== 'owner' && LINK.test(body)) {
+  if (member.role !== 'owner' && looksLikeLink(body)) {
     throw errors.invalid('POST_LINKS_NOT_ALLOWED', 'Participante não manda link', { userMessage: 'Links ficam com quem cuida do clube. Conte com as suas palavras.' })
   }
+  // Ofensa de ódio não entra nem do dono; o resto da conversa fica com a denúncia.
+  if (hasHateTerm(body)) throw textNotAllowed()
   let replyAuthor: string | null = null
   if (input.replyToId) {
     const parent = await postOfClub(db, clubId, input.replyToId)
@@ -134,7 +135,9 @@ export async function createPost(db: Database, accountId: string, clubId: string
     if (replyAuthor && replyAuthor !== accountId) {
       // Quem bloqueou não recebe aviso de quem foi bloqueado.
       const [blocked] = await tx.select().from(accountBlock).where(and(eq(accountBlock.blockerId, replyAuthor), eq(accountBlock.blockedId, accountId))).limit(1)
-      if (!blocked) await notify(tx, [replyAuthor], 'reply', { clubId, payload: { stageId, postId: post!.id } })
+      // Quem saiu ou foi tirado do clube não recebe mais nada dele.
+      const [stillIn] = await tx.select({ id: clubMember.accountId }).from(clubMember).where(and(eq(clubMember.clubId, clubId), eq(clubMember.accountId, replyAuthor), eq(clubMember.status, 'active'))).limit(1)
+      if (!blocked && stillIn) await notify(tx, [replyAuthor], 'reply', { clubId, payload: { stageId, postId: post!.id } })
     }
     return { id: post!.id, createdAt: post!.createdAt.toISOString() }
   })

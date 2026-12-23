@@ -22,10 +22,10 @@ const expect = (name, res, ok, info = '') => {
   if (!pass) failed++
   results.push(`${pass ? '✓' : '✗'} ${name} → ${res.status} ${res.code ?? ''} ${info}`)
 }
-async function call(token, method, path, body) {
+async function call(token, method, path, body, extra = {}) {
   const r = await fetch(`${API}${path}`, {
     method,
-    headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
+    headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...extra },
     body: body !== undefined ? JSON.stringify(body) : undefined
   })
   const text = await r.text()
@@ -129,6 +129,46 @@ await new Promise((r) => setTimeout(r, 500))
 const added = Number(sql(`select count(*) from admin_access_log`)) - beforeRows
 const hits = Number(sql(`select coalesce(sum(hits), 0) from admin_access_log where path = '/v1/admin/martelo'`))
 expect('25 sondas no backoffice: registradas, sem 25 linhas', { status: 200 }, () => added <= 2 && hits >= 25, `(${added} linha(s), ${hits} tentativas)`)
+
+// Achados da auditoria de 23/12, corrigidos: cada um vira sonda. Contas novas, para não bater no teto de escrita.
+const host = mint('--cloud')
+const h = host.accessToken
+expect('nome da equipe no perfil', await call(h, 'PUT', '/v1/clubs/profile', { displayName: 'Suporte Pinha', avatar: 1, adultConfirmed: true, rulesAccepted: true }), (r) => r.code === 'NAME_RESERVED')
+expect('marca disfarçada no perfil', await call(h, 'PUT', '/v1/clubs/profile', { displayName: 'P1nh4 B00k', avatar: 1, adultConfirmed: true, rulesAccepted: true }), (r) => r.code === 'NAME_RESERVED')
+expect('nome da equipe com pontuação', await call(h, 'PUT', '/v1/clubs/profile', { displayName: 'Suporte!', avatar: 1, adultConfirmed: true, rulesAccepted: true }), (r) => r.code === 'NAME_RESERVED')
+expect('marca com letra cirílica', await call(h, 'PUT', '/v1/clubs/profile', { displayName: 'P\u0456nha Book', avatar: 1, adultConfirmed: true, rulesAccepted: true }), (r) => r.code === 'NAME_RESERVED')
+expect('palavrão disfarçado no perfil', await call(h, 'PUT', '/v1/clubs/profile', { displayName: 'Leitor da P0rr4', avatar: 1, adultConfirmed: true, rulesAccepted: true }), (r) => r.code === 'TEXT_NOT_ALLOWED')
+await call(h, 'PUT', '/v1/clubs/profile', { displayName: 'Sonda anfitriã', avatar: 1, adultConfirmed: true, rulesAccepted: true })
+const sondaBook = { title: 'Dom Casmurro', chapters: 10 }
+const sondaStages = [{ firstChapter: 1, lastChapter: 10, dueOn: new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10) }]
+expect('clube com nome oficial', await call(h, 'POST', '/v1/clubs', { name: 'Clube Oficial do Pinha Book', joinPolicy: 'invite', book: sondaBook, stages: sondaStages }), (r) => r.code === 'NAME_RESERVED')
+expect('clube com ofensa na descrição', await call(h, 'POST', '/v1/clubs', { name: 'Clube de sonda', about: 'aqui não entra nigger', joinPolicy: 'invite', book: sondaBook, stages: sondaStages }), (r) => r.code === 'TEXT_NOT_ALLOWED')
+const burst = await Promise.all(Array.from({ length: 13 }, (_, i) => call(h, 'POST', '/v1/clubs', { name: `Clube de sonda ${i + 1}`, joinPolicy: 'invite', book: sondaBook, stages: sondaStages })))
+const ownedNow = Number(sql(`select count(*) from club_member m join club c on c.id = m.club_id where m.account_id = '${host.accountId}' and m.role = 'owner' and c.status <> 'closed'`))
+expect('13 clubes ao mesmo tempo: o teto de 10 vale', { status: 200 }, () => ownedNow === 10 && burst.some((r) => r.code === 'CLUB_OWNER_LIMIT'), `(${ownedNow} clubes)`)
+const mineClub = burst.find((r) => r.data?.clubId).data.clubId
+const mineStage = sql(`select s.id from club_stage s join club_book b on b.id = s.book_id where b.club_id = '${mineClub}' and s.position = 1`)
+await call(h, 'PUT', `/v1/clubs/${mineClub}/book/links`, { links: [{ label: 'Livraria', url: 'https://livraria.example.com/dom-casmurro', partnership: true }] })
+const reader = mint()
+const r1 = reader.accessToken
+await call(r1, 'PUT', '/v1/clubs/profile', { displayName: 'Sonda leitora', avatar: 2, adultConfirmed: true, rulesAccepted: true })
+const inv = await call(h, 'POST', `/v1/clubs/${mineClub}/invites`, {})
+await call(r1, 'POST', `/v1/clubs/invites/${inv.data?.code}/accept`, {})
+for (const body of ['entra no t.me/grupo', 'chama no discord.gg/abc', 't[.]me/grupo', 'wa.me/5511999', 't.Me/grupo', 't.\u200bme/grupo', 't．me/grupo', 'linktr.ee/fulano']) {
+  expect(`link disfarçado: ${body}`, await call(r1, 'POST', `/v1/clubs/${mineClub}/stages/${mineStage}/posts`, { body }), (r) => r.code === 'POST_LINKS_NOT_ALLOWED')
+}
+expect('abreviação não é link', await call(r1, 'POST', `/v1/clubs/${mineClub}/stages/${mineStage}/posts`, { body: 'Gostei muito.Me lembrou o cap.5, p.ex. o Sr.Silva.' }), (r) => r.status === 200)
+expect('ofensa de ódio, nem do dono', await call(h, 'POST', `/v1/clubs/${mineClub}/stages/${mineStage}/posts`, { body: 'some daqui, nigger' }), (r) => r.code === 'TEXT_NOT_ALLOWED')
+expect('ofensa com pontuação colada', await call(h, 'POST', `/v1/clubs/${mineClub}/stages/${mineStage}/posts`, { body: 'some daqui, nigger!' }), (r) => r.code === 'TEXT_NOT_ALLOWED')
+expect('palavra comum não é ofensa (Níger)', await call(r1, 'POST', `/v1/clubs/${mineClub}/stages/${mineStage}/posts`, { body: 'Li um livro sobre o Níger.' }), (r) => r.status === 200)
+const linkId = sql(`select l.id from club_book_link l join club_book b on b.id = l.book_id where b.club_id = '${mineClub}'`)
+for (let i = 0; i < 10; i++) await call(r1, 'POST', `/v1/clubs/${mineClub}/book/links/${linkId}/click`, {})
+expect('10 cliques da mesma pessoa contam 1', { status: 200 }, () => Number(sql(`select clicks from club_book_link where id = '${linkId}'`)) === 1, `(${sql(`select clicks from club_book_link where id = '${linkId}'`)})`)
+const meet = await call(h, 'POST', `/v1/clubs/${mineClub}/meetings`, { startsAt: new Date(Date.now() + 10 * 60_000).toISOString() })
+for (const roomUrl of ['https://www.youtube.com/redirect?q=https://golpe.example', 'https://zoom.us/j/1?next=https%3A%2F%2Fgolpe.example', 'https://teams.microsoft.com/dl/launcher/launcher.html?url=/x', 'https://meet.google.com/linkredirect?dest=golpe.example', 'https://www.youtube.com/%72edirect?q=x']) {
+  expect(`sala com desvio: ${new URL(roomUrl).pathname}`, await call(h, 'POST', `/v1/clubs/${mineClub}/meetings/${meet.data?.id}/open`, { roomUrl }), (r) => r.code === 'ROOM_URL_INVALID')
+}
+expect('entrada local por túnel (repasse)', await call(null, 'POST', '/v1/admin/auth/dev', { email: 'admin@pinha.local' }, { 'x-forwarded-for': '203.0.113.9' }), (r) => r.status === 403)
 
 console.log(results.join('\n'))
 console.log(failed ? `\n${failed} sonda(s) falharam` : '\ntodas as sondas barradas como deviam')
