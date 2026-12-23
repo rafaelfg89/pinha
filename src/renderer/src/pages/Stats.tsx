@@ -1,4 +1,4 @@
-import { BookOpen, Clock, Flame, Languages, Target } from 'lucide-react'
+import { BookOpen, ChevronLeft, Clock, Flame, Languages, Target } from 'lucide-react'
 import type { Doc } from '@shared/types'
 import { useApp } from '../app-context'
 import { Progress } from '../components/BookCover'
@@ -61,6 +61,10 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
     <div className="screen">
       <div className="screen-head">
         <div className="titles">
+          <button className="back-link" onClick={() => go({ name: 'home' })}>
+            <ChevronLeft strokeWidth={2} aria-hidden />
+            {t('nav.home')}
+          </button>
           <h1 className="t-h1">{t('stats.title')}</h1>
           <span className="t-hand c-ember">{t('stats.weekRange', { from: fmt(monday), to: fmt(sunday) })}</span>
         </div>

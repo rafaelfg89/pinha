@@ -2705,3 +2705,551 @@ a.btn {
   gap: 16px;
   max-width: 720px;
 }
+
+/* ---------- Clubes de leitura (Figma › WK1, WK2) ---------- */
+.sidebar-note {
+  text-align: left;
+  border-radius: var(--radius-cut);
+}
+.sidebar-note:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 32px;
+  color: var(--text-secondary);
+  font: 500 14px/20px var(--font-ui);
+}
+.back-link svg {
+  width: 18px;
+  height: 18px;
+}
+.back-link:hover {
+  color: var(--text-primary);
+}
+
+.clubs-layout {
+  display: grid;
+  grid-template-columns: minmax(340px, 420px) minmax(0, 1fr);
+  gap: 32px;
+  padding: 24px 40px 24px 32px;
+  min-height: 100%;
+}
+.clubs-layout.talk {
+  height: 100%;
+  min-height: 0;
+  grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
+}
+.clubs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.clubs-layout.talk .clubs-list {
+  overflow: auto;
+  padding: 8px 4px 8px 0;
+}
+.clubs-list-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.clubs-list-head h1 {
+  flex: 1;
+}
+.clubs-detail {
+  min-width: 0;
+}
+.clubs-empty {
+  justify-content: center;
+}
+
+.club-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px;
+  text-align: left;
+  background: var(--surface-card);
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  box-shadow: var(--shadow-float);
+}
+.club-card:hover:not(:disabled) {
+  border-color: var(--line-soft);
+}
+.club-card.selected {
+  border-color: var(--line-strong);
+}
+.club-card:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.club-avatar {
+  display: block;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--surface-card);
+  background: var(--paper-sage);
+  object-fit: cover;
+}
+.club-people {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.club-people-faces {
+  display: inline-flex;
+}
+.club-people-faces .club-avatar + .club-avatar {
+  margin-left: -8px;
+}
+
+.club-view {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.club-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.club-about {
+  margin-top: -12px;
+  max-width: 720px;
+}
+.club-status {
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--ember-soft);
+  color: var(--ember-text);
+}
+.club-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+.club-book {
+  display: flex;
+  gap: 16px;
+  padding: 18px;
+  border-radius: 10px;
+}
+.club-meeting {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  border-radius: 10px;
+}
+.club-meeting .btn {
+  margin-top: auto;
+}
+.btn-ember {
+  background: var(--ember);
+  color: var(--text-on-ink);
+  font: 600 17px/24px var(--font-ui);
+}
+@media (prefers-color-scheme: dark) {
+  .btn-ember {
+    color: #161513;
+  }
+}
+.btn-ember:hover {
+  filter: brightness(1.06);
+}
+
+.stage-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 18px 12px 16px;
+  text-align: left;
+  border-radius: 10px;
+  background: var(--surface-paper-2);
+  border: 1.5px solid transparent;
+  color: var(--text-secondary);
+}
+.stage-row:hover {
+  border-color: var(--line-soft);
+}
+.stage-row.strong {
+  color: var(--text-primary);
+}
+.stage-row.current,
+.stage-row[aria-current='true'] {
+  background: var(--surface-card);
+  border-color: var(--line-strong);
+}
+.stage-title {
+  font: 600 16px/22px var(--font-ui);
+  color: var(--text-primary);
+}
+.stage-row.upcoming .stage-title {
+  color: var(--text-secondary);
+}
+.stage-badge {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-card);
+  border: 1px solid var(--line-soft);
+  color: var(--text-primary);
+  font: 600 15px/1 var(--font-ui);
+}
+.stage-badge svg {
+  width: 18px;
+  height: 18px;
+}
+.stage-row.done .stage-badge {
+  background: var(--paper-sage);
+  border-color: transparent;
+  color: var(--text-on-paper);
+}
+.stage-row.current .stage-badge {
+  background: var(--ember);
+  border-color: transparent;
+  color: #fffcf6;
+}
+.stage-chevron {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+/* Conversa da etapa */
+.talk-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  padding: 24px 28px;
+  border-radius: 24px;
+  background: var(--surface-paper-2);
+}
+.talk-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 12px;
+}
+.talk-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 8px 4px 16px 0;
+}
+.talk-locked {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: min(560px, 85%);
+}
+.message.mine {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+}
+.message-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.message.mine .message-body {
+  align-items: flex-end;
+}
+.message-role {
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--paper-butter);
+  color: var(--text-on-paper);
+  font: 500 13px/18px var(--font-ui);
+}
+.message-text {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--surface-card);
+  font: 400 16px/24px var(--font-ui);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.message.mine .message-text {
+  background: var(--surface-ink);
+  color: var(--text-on-ink);
+}
+.message-text.hidden {
+  font-style: italic;
+  color: var(--text-secondary);
+}
+.message-reactions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.reaction {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-full);
+  color: var(--text-primary);
+  font: 500 14px/20px var(--font-ui);
+}
+.reaction:hover:not(:disabled) {
+  background: var(--surface-card);
+}
+.reaction.on {
+  background: var(--surface-ink);
+  color: var(--text-on-ink);
+}
+.reaction:disabled {
+  cursor: default;
+}
+.reaction.more {
+  color: var(--text-secondary);
+  letter-spacing: 1px;
+}
+/* Reações sem ninguém e o botão de opções aparecem ao passar o mouse ou com o foco do teclado. */
+.reaction.zero,
+.reaction.more {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.message:hover .reaction.zero,
+.message:hover .reaction.more,
+.message:focus-within .reaction.zero,
+.message:focus-within .reaction.more {
+  opacity: 1;
+}
+.talk-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding-top: 12px;
+}
+.talk-input {
+  flex: 1;
+  min-height: 52px;
+  max-height: 160px;
+  padding: 14px 20px;
+  border-radius: 26px;
+  border: 1px solid var(--line-soft);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: 400 16px/24px var(--font-ui);
+  resize: none;
+  field-sizing: content;
+  outline: 0;
+}
+.talk-input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.talk-send {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-ink);
+  color: var(--text-on-ink);
+}
+.talk-send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.talk-send svg {
+  width: 22px;
+  height: 22px;
+}
+
+.club-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 520px;
+  margin: 24px auto;
+  text-align: center;
+}
+.club-hero .art {
+  width: 200px;
+  height: 200px;
+  object-fit: contain;
+  border-radius: 16px;
+}
+
+/* Janelas dos clubes */
+.dialog-card.club-dialog {
+  width: 560px;
+  max-height: calc(100vh - var(--titlebar-h) - 48px);
+  gap: 18px;
+}
+.dialog-card.club-dialog.wide {
+  width: 680px;
+}
+.club-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.club-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 6px 2px 2px;
+}
+.club-dialog .dialog-actions .btn-wide {
+  min-width: 220px;
+}
+.club-dialog fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.avatar-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.avatar-picker button {
+  border-radius: 50%;
+  padding: 3px;
+  border: 2px solid transparent;
+}
+.avatar-picker button.on {
+  border-color: var(--line-strong);
+}
+.avatar-picker img {
+  display: block;
+  border-radius: 50%;
+}
+.club-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-left: 20px;
+}
+.club-rules li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.check-row input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--surface-ink);
+}
+.invite-card {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+}
+.invite-code {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 20px;
+  border-radius: 10px;
+  background: var(--surface-paper-2);
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+.schedule-preview {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.schedule-preview li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-paper-2);
+}
+.schedule-preview li .t-caption {
+  margin-left: auto;
+}
+.member-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+.meeting-open {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--ember-soft);
+}
+.day-picker {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.day-picker button {
+  flex: none;
+  width: 56px;
+  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 10px;
+  border: 1px solid var(--line-soft);
+  color: var(--text-primary);
+}
+.day-picker button.on {
+  background: var(--surface-ink);
+  border-color: var(--surface-ink);
+  color: var(--text-on-ink);
+}
+.report-quote {
+  margin: 0;
+  padding: 12px 16px;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface-paper-2);
+  white-space: pre-wrap;
+}

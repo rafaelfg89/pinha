@@ -263,7 +263,7 @@ const profileText = await win.textContent('.profile-card')
 check('perfil com nome, e-mail e plano', profileText.includes('Clara') && profileText.includes('leitora@example.com') && profileText.includes('Conta gratuita'))
 await shot('settings-account')
 const categories = await win.$$eval('.settings-nav button', (b) => b.map((x) => x.textContent))
-check('ajustes separados por categoria, com a Pinha Cloud para quem tem conta', categories.length === 8 && categories.includes('Pinha Cloud'), categories.join(' | '))
+check('ajustes separados por categoria, com a Pinha Cloud e os avisos dos clubes para quem tem conta', categories.length === 9 && categories.includes('Pinha Cloud') && categories.includes('Clubes e avisos'), categories.join(' | '))
 for (const label of categories) {
   await win.click(`.settings-nav button:has-text("${label}")`)
   const text = await win.textContent('.settings-panel')
@@ -343,7 +343,7 @@ await win.click('.switch >> nth=1')
 await win.click('.switch >> nth=2')
 check('tudo desligado: o servidor é avisado', await until(() => called('POST /v1/me/analytics-consent').at(-1)?.body.granted === false))
 const quiet = server.events.length
-await win.click('.app-sidebar .nav-item:has-text("Estatísticas")')
+await win.click('.app-sidebar .sidebar-note')
 await win.waitForTimeout(500)
 check('tudo desligado: a fila fica vazia', queue().length === 0 && server.events.length === quiet)
 

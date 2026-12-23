@@ -158,7 +158,8 @@ await win.click('.segmented button:has-text("Páginas")')
 await win.waitForTimeout(300)
 await shot(win, '08-salvos-paginas')
 
-await nav(win, 'Estatísticas')
+// Estatísticas saíram da barra (Clubes no lugar): abrem pela nota de dias seguidos.
+await win.click('.app-sidebar .sidebar-note')
 await win.waitForSelector('.kpis')
 await shot(win, '09-estatisticas')
 

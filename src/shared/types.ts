@@ -2,6 +2,7 @@ import type { BoundaryKind, TimerClock, TimerPlan } from './timer'
 import type { ScreenName } from './telemetry'
 import type { BookMatch, Genre, LookupErrorCode } from './bookLookup'
 import type { SyncCollection } from './syncEngine'
+import type { ClubMethod, ClubReply, ClubTarget, MeetingReminders, ReminderMeeting } from './clubs'
 // Contrato entre main e renderer. Tudo que atravessa o IPC está tipado aqui.
 
 export interface ReadingPosition {
@@ -458,6 +459,18 @@ export interface FolioApi {
     /** Salva em JSON tudo o que o servidor tem. Falso se a pessoa desistiu de salvar. */
     exportData(): Promise<boolean>
   }
+  clubs: {
+    /** Chamada à API dos clubes com a conta (só caminhos /v1/clubs e /v1/notifications). */
+    call<T>(method: ClubMethod, path: string, body?: unknown): Promise<ClubReply<T>>
+    /** Capa do livro do clube como data URL, ou null. */
+    cover(url: string): Promise<string | null>
+    reminders(meetingId: string): Promise<MeetingReminders | null>
+    setReminders(meeting: ReminderMeeting, choice: MeetingReminders): Promise<MeetingReminders | null>
+    /** Alvo que abriu o app (link de convite), entregue uma vez. */
+    takePending(): Promise<ClubTarget | null>
+    openExternal(url: string): Promise<void>
+    copy(text: string): Promise<void>
+  }
   cloud: {
     get(): Promise<CloudState>
     /** Baixa um livro da nuvem e devolve o id dele, pronto para abrir. */
@@ -485,6 +498,10 @@ export interface FolioApi {
   onOpenDocument(cb: (documentId: string) => void): () => void
   /** Erro inesperado no processo principal: o app mostra um aviso próprio, nunca a caixa do sistema. */
   onAppError(cb: () => void): () => void
+  /** Um aviso dos clubes ou um link pede para abrir um clube, conversa, encontro ou convite. */
+  onClubOpen(cb: (target: ClubTarget) => void): () => void
+  /** Chegou aviso novo: as telas dos clubes leem de novo. */
+  onClubsChanged(cb: () => void): () => void
   /** A sessão ativa mudou (início, pausa, fim, troca de fase). */
   onSessionChange(cb: (session: ActiveSession | null) => void): () => void
   /** Troca de fase do pomodoro: o app toca o som e mostra o aviso. */

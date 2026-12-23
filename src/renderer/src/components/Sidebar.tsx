@@ -1,4 +1,4 @@
-import { Bookmark, ChartColumn, House, LibraryBig, Settings } from 'lucide-react'
+import { Bookmark, House, LibraryBig, Settings, Users } from 'lucide-react'
 import appIconUrl from '../assets/app-icon.png'
 import { useApp, type Route } from '../app-context'
 import { useQuery } from '../lib/store'
@@ -6,14 +6,15 @@ import { useI18n } from '../i18n'
 import { useAccount } from '../lib/account'
 import { Avatar } from './Avatar'
 
-type NavTarget = Exclude<Route['name'], 'reader' | 'paper' | 'paperNotes' | 'session' | 'finished' | 'signIn'>
+type NavTarget = Exclude<Route['name'], 'reader' | 'paper' | 'paperNotes' | 'session' | 'finished' | 'signIn' | 'stats'>
 
 // O leitor não tem item próprio: abrir um livro mantém "Biblioteca" ativa (Figma › DK2).
+// Clubes ocupam o lugar de Estatísticas, que abrem pelo cartão da semana no Início.
 const ITEMS: { name: NavTarget; label: string; icon: React.ReactNode }[] = [
   { name: 'home', label: 'nav.home', icon: <House strokeWidth={2} /> },
   { name: 'library', label: 'nav.library', icon: <LibraryBig strokeWidth={2} /> },
+  { name: 'clubs', label: 'nav.clubs', icon: <Users strokeWidth={2} /> },
   { name: 'saved', label: 'nav.saved', icon: <Bookmark strokeWidth={2} /> },
-  { name: 'stats', label: 'nav.stats', icon: <ChartColumn strokeWidth={2} /> },
   { name: 'settings', label: 'nav.settings', icon: <Settings strokeWidth={2} /> }
 ]
 
@@ -23,7 +24,11 @@ export function Sidebar(): React.ReactNode {
   const { t } = useI18n()
   const { data: stats } = useQuery('stats', () => window.folio.stats.summary())
   // Leitor, livro de papel, sessão, notas e concluídos moram dentro da Biblioteca.
-  const activeName: Route['name'] = ['reader', 'paper', 'paperNotes', 'session', 'finished'].includes(route.name) ? 'library' : route.name
+  const activeName: Route['name'] = ['reader', 'paper', 'paperNotes', 'session', 'finished'].includes(route.name)
+    ? 'library'
+    : route.name === 'stats'
+      ? 'home'
+      : route.name
   const streak = stats?.streak ?? 0
   const state = useAccount()
   const { data: settings } = useQuery('settings', () => window.folio.settings.get())
@@ -47,9 +52,9 @@ export function Sidebar(): React.ReactNode {
         </button>
       ))}
       <div className="grow" />
-      <p className="sidebar-note t-caption">
+      <button className="sidebar-note t-caption" onClick={() => go({ name: 'stats' })}>
         {streak >= 2 ? t('nav.streak', { count: streak }) : streak === 1 ? t('nav.streakToday') : t('nav.streakNone')}
-      </p>
+      </button>
       {/* A conta, no pé da barra. Enquanto a entrada não abre, o convite não aparece aqui. */}
       {state?.account ? (
         <button className="sidebar-account" aria-label={`${t('nav.account')}: ${name ?? ''}`} onClick={() => go({ name: 'settings', section: 'account' })}>

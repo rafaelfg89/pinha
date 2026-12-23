@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import { ArrowRight, BookA, Check, Cloud, FolderOpen, Goal, Info, LibraryBig, Monitor, Moon, Palette, ShieldCheck, Sun, UserRound, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Bell, BookA, Check, Cloud, FolderOpen, Goal, Info, LibraryBig, Monitor, Moon, Palette, ShieldCheck, Sun, UserRound, type LucideIcon } from 'lucide-react'
 import { LOCALES, intlLocale } from '@shared/i18n'
 import type { AccountState, LanguageSetting, Settings, ThemeSetting, TranslateTarget } from '@shared/types'
 import { useApp, type SettingsSection } from '../app-context'
@@ -12,10 +12,14 @@ import { useCloud } from '../lib/cloud'
 import { ipcErrorMessage, plural } from '../lib/format'
 import { invalidate, useQuery } from '../lib/store'
 import { useImport } from '../lib/useImport'
+import { clubErrorKey, getNoticePreferences, listBlocks, setNoticePreferences, unblockPerson, useRemote } from '../lib/clubs'
+import { ClubAvatar } from '../components/clubs'
+import type { NoticePreferences } from '@shared/clubs'
 
 const SECTIONS: { id: SettingsSection; icon: LucideIcon }[] = [
   { id: 'account', icon: UserRound },
   { id: 'cloud', icon: Cloud },
+  { id: 'notices', icon: Bell },
   { id: 'appearance', icon: Palette },
   { id: 'goals', icon: Goal },
   { id: 'dictionary', icon: BookA },
@@ -152,7 +156,7 @@ export function SettingsPage({ section: asked = 'account' }: { section?: Setting
 
   if (!form || !state) return <div className="screen" />
   // A Pinha Cloud é da conta: sem ninguém dentro, a seção não aparece.
-  const sections = SECTIONS.filter((s) => s.id !== 'cloud' || state.account)
+  const sections = SECTIONS.filter((s) => (s.id !== 'cloud' && s.id !== 'notices') || state.account)
   const section: SettingsSection = sections.some((s) => s.id === asked) ? asked : 'account'
 
   return (
@@ -180,6 +184,7 @@ export function SettingsPage({ section: asked = 'account' }: { section?: Setting
           <h2 className="t-h2">{t(`settings.section.${section}`)}</h2>
           {section === 'account' && <AccountSection state={state} form={form} save={save} />}
           {section === 'cloud' && <CloudSection state={state} />}
+          {section === 'notices' && <NoticesSection />}
           {section === 'appearance' && <AppearanceSection form={form} save={save} />}
           {section === 'goals' && <GoalsSection form={form} save={save} />}
           {section === 'dictionary' && <DictionarySection form={form} save={save} />}
@@ -514,6 +519,64 @@ function DictionarySection({ form, save }: SectionProps): ReactNode {
         </button>
       </Row>
     </Group>
+  )
+}
+
+/** Clubes e avisos (Figma › K18): que avisos chegam e quem está bloqueado. */
+function NoticesSection(): ReactNode {
+  const { t } = useI18n()
+  const { toast } = useApp()
+  const prefs = useRemote(getNoticePreferences, 'noticePrefs')
+  const blocks = useRemote(listBlocks, 'blocks')
+  const kinds: (keyof NoticePreferences)[] = ['meetings', 'roomOpen', 'messages', 'invites']
+
+  const change = async (key: keyof NoticePreferences, on: boolean): Promise<void> => {
+    const before = prefs.data
+    if (!before) return
+    prefs.setData({ ...before, [key]: on })
+    try {
+      prefs.setData(await setNoticePreferences({ [key]: on }))
+    } catch (err) {
+      prefs.setData(before)
+      toast({ message: t(clubErrorKey(err)) })
+    }
+  }
+
+  return (
+    <>
+      <Group title={t('clubs.notices.clubs')}>
+        {prefs.error && !prefs.data ? (
+          <Row title={t(clubErrorKey(prefs.error))} />
+        ) : (
+          kinds.map((k) => (
+            <SwitchRow key={k} title={t(`clubs.notices.${k}`)} desc={t(`clubs.notices.${k}.desc`)} on={!!prefs.data?.[k]} onChange={(on) => void change(k, on)} />
+          ))
+        )}
+      </Group>
+      <Group title={t('clubs.blocks.title')}>
+        {(blocks.data ?? []).length === 0 ? (
+          <Row title={t('clubs.blocks.none')} />
+        ) : (
+          blocks.data!.map((p) => (
+            <div key={p.publicId} className="set-row">
+              <ClubAvatar avatar={p.avatar} size={40} />
+              <span className="set-text t-body-strong">{p.displayName}</span>
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={() =>
+                  void unblockPerson(p.publicId).then(
+                    () => blocks.reload(),
+                    (err: unknown) => toast({ message: t(clubErrorKey(err)) })
+                  )
+                }
+              >
+                {t('clubs.blocks.unblock')}
+              </button>
+            </div>
+          ))
+        )}
+      </Group>
+    </>
   )
 }
 
