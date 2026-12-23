@@ -9,8 +9,8 @@ _Revisado no mesmo dia: **todo pagamento é na web, nada pelas lojas**. O site, 
 | Tema | Proposta |
 |---|---|
 | **Assinatura do app** | Um plano só: **R$ 59,90 por ano** (R$ 4,99 por mês) ou R$ 7,90 no mensal. Chama-se **Pinha Cloud**: guarda os livros na nuvem e dá o direito de criar clubes. Contratada no site |
-| **Quem cria clube** | Só assinante. **Participar é grátis**, com conta |
-| **Clube gratuito** | Aberto ou fechado. Sem custo até 100 pessoas; acima disso, as mesmas mensalidades do clube pago |
+| **Quem cria clube** | Só assinante, até 3 clubes. **Participar é grátis**, com conta |
+| **Clube gratuito** | Aberto ou fechado. Sem custo até 30 pessoas; acima disso, as mesmas mensalidades do clube pago |
 | **Clube pago** | Fechado. O criador define o preço. **Sem comissão** do Pinha Book |
 | **Mensalidade do clube pago** | Grátis até 50 pagantes; de 51 a 200, R$ 29,90; de 201 a 500, R$ 59,90; acima de 500, R$ 99,90 |
 | **Repasse** | O dinheiro cai direto na conta do criador, por um provedor de pagamento. **Nunca passa pela conta do Studio Araucária** |
@@ -27,10 +27,10 @@ _Revisado no mesmo dia: **todo pagamento é na web, nada pelas lojas**. O site, 
 | Aparece em "Descobrir" | Sim, após revisão | Só se o criador quiser, sem mostrar as conversas | Igual ao fechado |
 | Criador precisa assinar o app | Sim | Sim | Sim |
 | Participante precisa assinar | Não | Não | Não: paga só o clube |
-| Sem mensalidade até | 100 pessoas | 100 pessoas | 50 pagantes |
-| Mensalidade do clube | A partir de 101 pessoas | A partir de 101 pessoas | A partir de 51 pagantes |
+| Sem mensalidade até | 30 pessoas | 30 pessoas | 50 pagantes |
+| Mensalidade do clube | A partir de 31 pessoas | A partir de 31 pessoas | A partir de 51 pagantes |
 
-O limite de 100 nos gratuitos protege você: conversa e moderação têm custo. Quem quer crescer escolhe uma faixa (seção 9). Dá para liberar mais, caso a caso, para bibliotecas e escolas.
+O limite de 30 nos gratuitos (decidido em 23/12/2026; antes eram 100) protege você: um clube de leitura conversa bem até umas 30 pessoas, e a moderação cresce com o tamanho. Cada assinante cria até 3 clubes (antes eram 10). Quem quer crescer escolhe uma faixa (seção 9). Dá para liberar mais, caso a caso, para bibliotecas e escolas.
 
 **Papéis:** dono (um), moderadores (até cinco) e participantes.
 
@@ -202,12 +202,12 @@ Uma tabela só. O que muda é até onde vai o grátis:
 
 | Mensalidade | Clube gratuito (pessoas) | Clube pago (pagantes) | Peso no clube pago, a R$ 14,90 por participante |
 |---|---|---|---|
-| **Grátis** | até 100 | até 50 | 0% |
-| **R$ 29,90** | 101 a 200 | 51 a 200 | de 3,9% a 1,0% |
+| **Grátis** | até 30 | até 50 | 0% |
+| **R$ 29,90** | 31 a 200 | 51 a 200 | de 3,9% a 1,0% |
 | **R$ 59,90** | 201 a 500 | 201 a 500 | de 2,0% a 0,8% |
 | **R$ 99,90** | acima de 500 | acima de 500 | 1,3% ou menos |
 
-**No clube gratuito:** ao chegar a 100, ninguém sai e nada é cobrado sozinho. Novas pessoas ficam numa lista de espera até o dono escolher a faixa seguinte. Como esse clube não tem receita, a decisão é sempre dele.
+**No clube gratuito:** ao chegar a 30, ninguém sai e nada é cobrado sozinho. Novas pessoas ficam numa lista de espera até o dono escolher a faixa seguinte. Como esse clube não tem receita, a decisão é sempre dele.
 
 **No clube pago:**
 
@@ -282,7 +282,7 @@ Hoje o Pinha Book é um leitor individual. Com clubes, ele passa a ter **conteú
 **Aceitas pelo Rafael em 22/12/2026:**
 
 1. **Plano mensal** de R$ 7,90, ao lado do anual de R$ 59,90.
-2. **Clube gratuito acima de 100:** as mesmas mensalidades da seção 9, com lista de espera até o dono escolher a faixa.
+2. **Clube gratuito acima do limite:** as mesmas mensalidades da seção 9, com lista de espera até o dono escolher a faixa. (O limite era 100; virou 30 em 23/12.)
 3. **Preço do clube pago:** o criador escolhe, com mínimo de R$ 9,90. Mensal só no cartão; trimestral e anual também no Pix.
 4. **Mensalidade do clube pago:** contam só os pagantes em dia, e a cobrança começa depois de dois meses seguidos acima de 50.
 5. **Repasse:** subconta do Asaas para cada criador, só na fase do clube pago e depois de saber a taxa de criação.
@@ -302,6 +302,7 @@ Hoje o Pinha Book é um leitor individual. Com clubes, ele passa a ter **conteú
 16. **Links de compra para qualquer página**, com o criador responsável: botão com o nome da livraria reconhecida ou de quem criou o clube, endereço à vista, sem encurtador e com denúncia.
 17. **Busca de clubes junto com o criar clube**: a fase 4 vem agora, com revisão no backoffice antes de aparecer.
 18. **Fila de livros**: o clube tem o atual e a lista dos próximos, cada um com o cronograma feito quando chega a vez.
+19. **Clube incluído na Pinha Cloud: até 30 pessoas e até 3 clubes por assinante** (antes 100 pessoas e 10 clubes). Os valores das faixas acima de 30 no clube gratuito serão revistos quando a cobrança dos clubes for construída; até lá, lista de espera e liberação caso a caso para bibliotecas e escolas.
 
 **Ainda em aberto:** quais criadores convidar para o piloto, e as consultas ao advogado (idade, termos do criador, regras de convivência), ao contador (nota da mensalidade, reforma tributária) e à Amazon (página pública do clube como página do criador).
 

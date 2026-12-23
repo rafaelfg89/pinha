@@ -362,7 +362,7 @@ lista completa de rotas está no topo de [`src/routes/clubs.ts`](src/routes/club
 encontrado", igual a um id inventado; a exceção é o cartão público de um clube
 aprovado na busca, que nunca traz a conversa nem quem participa. Ninguém vê o id da conta de outra
 pessoa, só o `publicId` do perfil. Participante não manda link. O link da sala
-só aparece com a sala aberta. Até 100 pessoas sem custo; depois, lista de
+só aparece com a sala aberta. Até 30 pessoas sem custo e até 3 clubes por assinante; depois, lista de
 espera. Dono sem assinatura: 30 dias de aviso, depois só leitura.
 
 **Regras de texto** ([`src/modules/textRules.ts`](src/modules/textRules.ts)).

@@ -451,11 +451,13 @@ describe('dono e conta', () => {
     const p = await person('Duda')
     await grantCloud(p.id)
     const tries = await Promise.allSettled(
-      Array.from({ length: 13 }, (_, i) => createClub(db, p.id, { name: `Clube número ${i + 1}`, joinPolicy: 'invite', book: BOOK, stages: STAGES })),
+      Array.from({ length: 6 }, (_, i) => createClub(db, p.id, { name: `Clube número ${i + 1}`, joinPolicy: 'invite', book: BOOK, stages: STAGES })),
     )
     for (const t of tries) if (t.status === 'fulfilled') clubs.push(t.value.clubId)
     const owned = await db.select().from(clubMember).where(and(eq(clubMember.accountId, p.id), eq(clubMember.role, 'owner')))
-    assert.equal(owned.length, 10)
+    assert.equal(owned.length, 3)
+    // O clube incluído na Pinha Cloud vai até 30 pessoas (decisão de 23/12).
+    assert.equal((await db.select({ limit: club.memberLimit }).from(club).where(eq(club.id, owned[0]!.clubId)))[0]!.limit, 30)
     assert.ok(tries.some((t) => t.status === 'rejected' && code('CLUB_OWNER_LIMIT')(t.reason)))
   })
 
