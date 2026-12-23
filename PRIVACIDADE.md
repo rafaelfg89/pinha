@@ -64,6 +64,7 @@ Usamos esses dados com base no seu aceite, que você pode retirar a qualquer mom
 ## Onde ficam e por quanto tempo
 
 - Tudo fica no servidor do Pinha Book. Nenhuma outra empresa recebe esses dados para uso próprio. Se um dia isso mudar, avisamos e pedimos a sua permissão antes.
+- Alguns serviços trabalham para nós e recebem só o necessário para isso: o Firebase Cloud Messaging entrega os avisos, o Resend envia os e-mails e o Asaas cobra a assinatura, como descrito acima.
 - Guardamos os registros de livros, hábitos e uso do app por 12 meses. Depois, ficam só totais que não identificam ninguém.
 
 ## Como você controla
@@ -105,14 +106,15 @@ Se você entra num clube, guardamos na sua conta:
 - o perfil dos clubes: o nome e o desenho que você escolheu, e quando você confirmou ter 18 anos e combinou as regras de convivência;
 - de que clubes você participa e com que papel, o capítulo em que está, para não mostrar o que vem depois, e, se você ligar, o seu avanço para o clube ver;
 - as suas mensagens, reações e respostas, as presenças nos encontros, as pessoas que você bloqueou e os avisos que os clubes mandam para você;
-- as denúncias que você faz ou recebe, com o motivo e a decisão. A denúncia fica guardada como registro de moderação mesmo depois que as contas são excluídas, sem cópia da mensagem. Na denúncia de um link de compra, fica o endereço denunciado;
+- se você cria um clube, o nome, o sobre, os livros, o cronograma, os encontros e os links de compra, que aparecem para quem participa e, se você pedir, na busca;
+- as denúncias que você faz ou recebe, com o motivo e a decisão. A denúncia fica guardada como registro de moderação mesmo depois que as contas são excluídas, sem ligação com elas e sem cópia da mensagem. Uma mensagem denunciada fica guardada até a moderação decidir, mesmo que esteja oculta. Na denúncia de um link de compra, fica o endereço denunciado;
 - os cliques nos links de compra, para quem criou o clube saber quantas pessoas se interessaram. Quem clicou fica guardado só por dois dias, para contar um clique por pessoa e por dia.
 
 **Quem vê o quê.** As pessoas do clube veem o seu nome e desenho, as suas mensagens e reações e, se você ligar, o seu avanço. O seu e-mail e a sua conta nunca aparecem. Se quem criou o clube pedir que ele apareça na busca, aparecem nela o nome do clube, o sobre, os livros, quantas pessoas participam e o nome de quem criou. Na moderação, a equipe vê um apelido aleatório no lugar do seu nome, e só lê uma mensagem quando ela é denunciada. Cada leitura fica registrada.
 
-**Avisos.** Para mandar avisos ao celular, como sala aberta, resposta ou pedido para entrar, guardamos o código de avisos do aparelho e usamos o Firebase Cloud Messaging, do Google, que recebe esse código e o texto do aviso. Você escolhe os tipos de aviso em Ajustes › Clubes e avisos. Os lembretes de encontro são marcados no próprio aparelho, sem passar por nós.
+**Avisos.** Para mandar avisos ao celular, como sala aberta, resposta ou pedido para entrar, guardamos o código de avisos do aparelho e usamos o Firebase Cloud Messaging, do Google, que recebe esse código e um texto curto do aviso, com o nome do clube, nunca o conteúdo de uma mensagem. Você escolhe os tipos de aviso em Ajustes › Clubes e avisos, e o código sai do servidor quando você sai da conta naquele aparelho. Os lembretes de encontro são marcados no próprio aparelho, sem passar por nós.
 
-O que acontece nos clubes não entra nos dados de leitura e de uso descritos acima. As suas mensagens vêm junto no arquivo que você baixa em Ajustes › Privacidade. Se você excluir a conta, saem as suas mensagens e participações, e os clubes que você criou são encerrados.
+Os links de compra e as salas dos encontros levam a sites de outras empresas ou de quem criou o clube, que seguem as próprias políticas. O que acontece nos clubes não entra nos dados de leitura e de uso descritos acima. As suas mensagens vêm junto no arquivo que você baixa em Ajustes › Privacidade. Ao sair de um clube, as mensagens que você escreveu continuam na conversa; você pode apagá-las antes. Se você excluir a conta, saem as suas mensagens e participações, e os clubes que você criou são encerrados.
 
 ## Crianças
 
@@ -190,6 +192,7 @@ We use this data based on your acceptance, which you can withdraw at any time.
 ## Where it is kept and for how long
 
 - Everything is kept on the Pinha Book server. No other company receives this data for its own use. If that ever changes, we will tell you and ask for your permission first.
+- Some services work for us and receive only what they need for it: Firebase Cloud Messaging delivers notifications, Resend sends emails and Asaas handles subscription payments, as described above.
 - We keep the records of books, habits and app usage for 12 months. After that, only totals that identify no one remain.
 
 ## How you control it
@@ -231,14 +234,15 @@ If you join a club, we keep in your account:
 - your club profile: the name and drawing you chose, and when you confirmed you are 18 or over and agreed to the club guidelines;
 - which clubs you belong to and in what role, the chapter you are on, so we do not show what comes next, and, if you turn it on, your progress for the club to see;
 - your messages, reactions and replies, your meeting attendance, the people you blocked and the notifications clubs send you;
-- the reports you make or receive, with the reason and the decision. A report is kept as a moderation record even after the accounts are deleted, without a copy of the message. When a shopping link is reported, the reported address is kept;
+- if you create a club, its name, description, books, schedule, meetings and shopping links, which appear to members and, if you ask, in search;
+- the reports you make or receive, with the reason and the decision. A report is kept as a moderation record even after the accounts are deleted, unlinked from them and without a copy of the message. A reported message is kept until moderation decides, even if it is hidden. When a shopping link is reported, the reported address is kept;
 - clicks on shopping links, so the club creator knows how many people were interested. Who clicked is kept for two days only, to count one click per person per day.
 
 **Who sees what.** People in the club see your name and drawing, your messages and reactions and, if you turn it on, your progress. Your email and your account never appear. If the club creator asks for the club to appear in search, search shows the club name, description, books, how many people take part and the creator's name. In moderation, the team sees a random nickname instead of your name, and only reads a message when it is reported. Each reading is logged.
 
-**Notifications.** To send notifications to your phone, such as an open meeting room, a reply or a request to join, we keep your device's notification code and use Google's Firebase Cloud Messaging, which receives that code and the notification text. You choose the types of notification in Settings › Clubs and notifications. Meeting reminders are scheduled on the device itself, without going through us.
+**Notifications.** To send notifications to your phone, such as an open meeting room, a reply or a request to join, we keep your device's notification code and use Google's Firebase Cloud Messaging, which receives that code and a short notification text, with the club name, never the content of a message. You choose the types of notification in Settings › Clubs and notifications, and the code leaves the server when you sign out on that device. Meeting reminders are scheduled on the device itself, without going through us.
 
-What happens in clubs is not part of the reading and usage data described above. Your messages are included in the file you download in Settings › Privacy. If you delete your account, your messages and memberships go with it, and the clubs you created are closed.
+Shopping links and meeting rooms lead to websites of other companies or of the club creator, which follow their own policies. What happens in clubs is not part of the reading and usage data described above. Your messages are included in the file you download in Settings › Privacy. When you leave a club, the messages you wrote stay in the conversation; you can delete them first. If you delete your account, your messages and memberships go with it, and the clubs you created are closed.
 
 ## Children
 
@@ -316,6 +320,7 @@ Usamos estos datos con base en tu aceptación, que puedes retirar en cualquier m
 ## Dónde se guardan y por cuánto tiempo
 
 - Todo se guarda en el servidor de Pinha Book. Ninguna otra empresa recibe estos datos para su propio uso. Si algún día eso cambia, te avisaremos y pediremos tu permiso antes.
+- Algunos servicios trabajan para nosotros y reciben solo lo necesario para ello: Firebase Cloud Messaging entrega los avisos, Resend envía los correos y Asaas cobra la suscripción, como se describe arriba.
 - Guardamos los registros de libros, hábitos y uso de la app durante 12 meses. Después quedan solo totales que no identifican a nadie.
 
 ## Cómo los controlas
@@ -357,14 +362,15 @@ Si entras en un club, guardamos en tu cuenta:
 - el perfil de los clubes: el nombre y el dibujo que elegiste, y cuándo confirmaste que tienes 18 años y aceptaste las reglas de convivencia;
 - de qué clubes participas y con qué papel, el capítulo en que estás, para no mostrarte lo que viene después, y, si lo activas, tu avance para que el club lo vea;
 - tus mensajes, reacciones y respuestas, tu asistencia a los encuentros, las personas que bloqueaste y los avisos que los clubes te envían;
-- las denuncias que haces o recibes, con el motivo y la decisión. La denuncia se guarda como registro de moderación incluso después de que se eliminen las cuentas, sin copia del mensaje. En la denuncia de un enlace de compra, queda la dirección denunciada;
+- si creas un club, el nombre, la descripción, los libros, el cronograma, los encuentros y los enlaces de compra, que aparecen para quien participa y, si lo pides, en la búsqueda;
+- las denuncias que haces o recibes, con el motivo y la decisión. La denuncia se guarda como registro de moderación incluso después de que se eliminen las cuentas, sin vínculo con ellas y sin copia del mensaje. Un mensaje denunciado se guarda hasta que la moderación decida, aunque esté oculto. En la denuncia de un enlace de compra, queda la dirección denunciada;
 - los clics en los enlaces de compra, para que quien creó el club sepa cuántas personas se interesaron. Quién hizo clic se guarda solo dos días, para contar un clic por persona y por día.
 
 **Quién ve qué.** Las personas del club ven tu nombre y dibujo, tus mensajes y reacciones y, si lo activas, tu avance. Tu correo y tu cuenta nunca aparecen. Si quien creó el club pide que aparezca en la búsqueda, en ella aparecen el nombre del club, la descripción, los libros, cuántas personas participan y el nombre de quien lo creó. En la moderación, el equipo ve un apodo aleatorio en lugar de tu nombre, y solo lee un mensaje cuando es denunciado. Cada lectura queda registrada.
 
-**Avisos.** Para enviar avisos al celular, como sala abierta, respuesta o pedido para entrar, guardamos el código de avisos del dispositivo y usamos Firebase Cloud Messaging, de Google, que recibe ese código y el texto del aviso. Eliges los tipos de aviso en Ajustes › Clubes y avisos. Los recordatorios de encuentros se programan en el propio dispositivo, sin pasar por nosotros.
+**Avisos.** Para enviar avisos al celular, como sala abierta, respuesta o pedido para entrar, guardamos el código de avisos del dispositivo y usamos Firebase Cloud Messaging, de Google, que recibe ese código y un texto corto del aviso, con el nombre del club, nunca el contenido de un mensaje. Eliges los tipos de aviso en Ajustes › Clubes y avisos, y el código sale del servidor cuando cierras sesión en ese dispositivo. Los recordatorios de encuentros se programan en el propio dispositivo, sin pasar por nosotros.
 
-Lo que pasa en los clubes no forma parte de los datos de lectura y de uso descritos arriba. Tus mensajes vienen en el archivo que descargas en Ajustes › Privacidad. Si eliminas la cuenta, se van tus mensajes y participaciones, y los clubes que creaste se cierran.
+Los enlaces de compra y las salas de los encuentros llevan a sitios de otras empresas o de quien creó el club, que siguen sus propias políticas. Lo que pasa en los clubes no forma parte de los datos de lectura y de uso descritos arriba. Tus mensajes vienen en el archivo que descargas en Ajustes › Privacidad. Al salir de un club, los mensajes que escribiste se quedan en la conversación; puedes borrarlos antes. Si eliminas la cuenta, se van tus mensajes y participaciones, y los clubes que creaste se cierran.
 
 ## Niños
 
