@@ -32,6 +32,8 @@ GOOGLE_CLIENT_IDS=172176408721-vvttqcm3iroc5h10dvmrr75a9fj7lfm6.apps.googleuserc
 STORAGE_DIR=/home/${username}/domains/${domain}/storage
 # Cobranca: no ar, so o Asaas de producao (chave $aact_prod_, entre aspas simples).
 ASAAS_ENVIRONMENT=production
+# Quem entra no backoffice: o seu e-mail (outros, separados por virgula). Sem isto a API nao sobe.
+ADMIN_EMAILS=
 `,
 )
-console.log(`${FILE} criado. Falta preencher a DATABASE_URL.`)
+console.log(`${FILE} criado. Falta preencher a DATABASE_URL e o ADMIN_EMAILS.`)

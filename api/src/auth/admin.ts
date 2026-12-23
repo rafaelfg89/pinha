@@ -12,6 +12,15 @@
  * E a lista é conferida **a cada requisição**: quem perde o acesso no meio do
  * dia perde agora, e não quando o token vencer.
  *
+ * 4. **Duas chaves.** Além da linha ativa em `admin_account`, o e-mail precisa
+ *    estar em `ADMIN_EMAILS` (variável do servidor). Uma linha a mais no banco
+ *    não abre a porta; tirar o e-mail da variável fecha na hora. Quem está na
+ *    variável e ainda não tem linha entra como administrador na primeira vez.
+ * 5. **E-mail verificado pelo Google.** Sem isso, o e-mail do token não prova nada.
+ *
+ * Toda tentativa, aceita ou não, vai para `admin_access_log` (ver
+ * `modules/adminAccess.ts`): a recusa guarda o e-mail que tentou, cifrado.
+ *
  * O documento de dados falava em passkey. Ficou Google, como no Bardofolk:
  * a mesma ferramenta, sem uma biblioteca de WebAuthn a mais para manter. A
  * troca para passkey cabe aqui sem mexer em rota nenhuma além desta.
@@ -68,6 +77,20 @@ async function issue(row: typeof adminAccount.$inferSelect, ip: string) {
   }
 }
 
+let testEmails: string[] | null = null
+
+/** Troca a lista do servidor nos testes. Fora de NODE_ENV=test, recusa. */
+export function useTestAdminEmails(list: string[] | null): void {
+  if (env.NODE_ENV !== 'test') throw new Error('useTestAdminEmails só existe nos testes')
+  testEmails = list?.map((e) => e.toLowerCase()) ?? null
+}
+
+/** O e-mail está na lista do servidor? Sem lista (só em desenvolvimento), vale a do banco. */
+export function emailAllowed(email: string): boolean {
+  const list = testEmails ?? env.ADMIN_EMAILS
+  return list.length === 0 || list.includes(email.toLowerCase())
+}
+
 async function byEmail(email: string) {
   const [row] = await db
     .select()
@@ -96,15 +119,31 @@ export function requireAdmin(role: AdminRole = 'analyst') {
     }
 
     const [row] = await db.select().from(adminAccount).where(eq(adminAccount.id, sub)).limit(1)
-    if (!row || !row.active) throw notAllowed()
+    if (!row || !row.active || !emailAllowed(row.email)) throw notAllowed()
+    // Já se sabe quem é: o registro de acesso mostra o nome mesmo se o papel não bastar.
+    req.admin = { id: row.id, role: row.role, email: row.email, name: row.name, ip: req.ip }
     if (role === 'admin' && row.role !== 'admin') {
       throw errors.forbidden('ADMIN_ROLE_REQUIRED', 'Ação só para administradores', {
         userMessage: 'Só administradores podem fazer isso.',
       })
     }
-
-    req.admin = { id: row.id, role: row.role, email: row.email, name: row.name, ip: req.ip }
   }
+}
+
+/** Emite o token e marca o pedido com quem entrou, para o registro de acesso. */
+async function enter(req: FastifyRequest, row: typeof adminAccount.$inferSelect) {
+  const session = await issue(row, req.ip)
+  req.admin = { id: row.id, role: row.role, email: row.email, name: row.name, ip: req.ip }
+  return session
+}
+
+async function bootstrap(email: string) {
+  const [row] = await db
+    .insert(adminAccount)
+    .values({ email: email.toLowerCase(), name: (email.split('@')[0] ?? email).slice(0, 80), role: 'admin' })
+    .onConflictDoNothing()
+    .returning()
+  return row ?? (await byEmail(email))
 }
 
 export function currentAdmin(req: FastifyRequest): AdminActor {
@@ -118,13 +157,20 @@ export async function adminAuthRoutes(app: FastifyInstance) {
     if (env.GOOGLE_BACKOFFICE_CLIENT_IDS.length === 0) throw notAllowed()
 
     const profile = await verifyGoogle(idToken, { audiences: env.GOOGLE_BACKOFFICE_CLIENT_IDS })
-    const row = profile.email ? await byEmail(profile.email) : undefined
-    if (!row || !row.active) {
+    if (profile.email) req.adminAttemptEmail = profile.email
+    if (!profile.email || !profile.emailVerified || !emailAllowed(profile.email)) {
       // A recusa é sempre a mesma: não conta a quem tenta se o e-mail existe na lista.
       req.log.warn('entrada no backoffice recusada')
       throw notAllowed()
     }
-    return ok(await issue(row, req.ip))
+    let row = await byEmail(profile.email)
+    // Na variável e sem linha: a primeira entrada cria a conta de administrador.
+    if (!row && (testEmails ?? env.ADMIN_EMAILS).length > 0) row = await bootstrap(profile.email)
+    if (!row || !row.active) {
+      req.log.warn('entrada no backoffice recusada')
+      throw notAllowed()
+    }
+    return ok(await enter(req, row))
   })
 
   /**
@@ -140,9 +186,10 @@ export async function adminAuthRoutes(app: FastifyInstance) {
       // a entrada sem senha, não.
       if (!isLoopbackIp(req.ip)) throw notAllowed()
       const { email } = z.object({ email: z.string().email() }).parse(req.body)
+      req.adminAttemptEmail = email
       const row = await byEmail(email)
-      if (!row || !row.active) throw notAllowed()
-      return ok(await issue(row, req.ip))
+      if (!row || !row.active || !emailAllowed(email)) throw notAllowed()
+      return ok(await enter(req, row))
     })
   }
 

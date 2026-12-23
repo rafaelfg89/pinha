@@ -249,6 +249,7 @@ const pt = {
   'clubs.error.MEETING_OVER': 'Este encontro já aconteceu.',
   'clubs.error.REPORT_OWN_POST': 'Essa mensagem é sua.',
   'clubs.error.BLOCK_SELF': 'Não dá para bloquear você mesmo.',
+  'clubs.error.POST_UNDER_REVIEW': 'Esta mensagem está com a moderação e não pode ser apagada agora.',
 } as const
 
 export const clubMessages: Catalog<typeof pt> = {
@@ -499,6 +500,7 @@ export const clubMessages: Catalog<typeof pt> = {
     'clubs.error.MEETING_OVER': 'This meeting already happened.',
     'clubs.error.REPORT_OWN_POST': 'That message is yours.',
     'clubs.error.BLOCK_SELF': "You can't block yourself.",
+    'clubs.error.POST_UNDER_REVIEW': 'This message is with our moderators and cannot be deleted right now.',
   },
   es: {
     'tab.clubs': 'Clubes',
@@ -746,5 +748,6 @@ export const clubMessages: Catalog<typeof pt> = {
     'clubs.error.MEETING_OVER': 'Este encuentro ya pasó.',
     'clubs.error.REPORT_OWN_POST': 'Ese mensaje es tuyo.',
     'clubs.error.BLOCK_SELF': 'No puedes bloquearte a ti mismo.',
+    'clubs.error.POST_UNDER_REVIEW': 'Este mensaje está con la moderación y no se puede borrar ahora.',
   },
 }

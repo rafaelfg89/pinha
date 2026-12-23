@@ -121,6 +121,12 @@ const envShape = z.object({
   GOOGLE_DESKTOP_CLIENT_SECRET: z.string().optional(),
   /** Client ID da web do backoffice. Outro aplicativo, para outra audience. */
   GOOGLE_BACKOFFICE_CLIENT_IDS: list,
+  /**
+   * Os únicos e-mails que entram no backoffice, além de estarem ativos em
+   * `admin_account`. Duas chaves: a lista do banco sozinha não abre a porta.
+   * Em produção é obrigatória; vazia em desenvolvimento, vale só a do banco.
+   */
+  ADMIN_EMAILS: list.transform((v) => v.map((s) => s.toLowerCase())),
 
   // -------------------------------------------------------------------- Apple
 
@@ -297,6 +303,13 @@ const parsed = envShape
       } else if (!isLocalUrl(value.PUBLIC_API_URL)) {
         fail('ADMIN_DEV_LOGIN', 'só com PUBLIC_API_URL em localhost: esta API parece publicada')
       }
+    }
+
+    if (value.NODE_ENV === 'production' && value.ADMIN_EMAILS.length === 0) {
+      fail('ADMIN_EMAILS', 'diga quais e-mails entram no backoffice (separados por vírgula)')
+    }
+    if (value.ADMIN_EMAILS.some((e) => !z.string().email().safeParse(e).success)) {
+      fail('ADMIN_EMAILS', 'um dos e-mails da lista do backoffice não é um e-mail')
     }
 
     if (value.WEB_DEV_LOGIN && (value.NODE_ENV === 'production' || !isLocalUrl(value.PUBLIC_API_URL))) {

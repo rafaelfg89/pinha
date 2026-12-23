@@ -194,13 +194,35 @@ export async function scheduleMeetingReminders(
  * Para onde leva o toque num aviso dos clubes. Os do servidor trazem `kind` e
  * ids; os lembretes, a `url`. Devolve null quando o aviso não é dos clubes.
  */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const id = (v: unknown): string | null => (typeof v === 'string' && UUID.test(v) ? v : null)
+
 export function clubRouteFor(data: Record<string, unknown> | undefined): string | null {
   if (!data) return null
   const url = data.url
-  if (typeof url === 'string' && url.startsWith('pinhabook://clubs/')) return `/${url.slice('pinhabook://'.length)}`
-  const clubId = typeof data.clubId === 'string' ? data.clubId : null
+  // Só os caminhos que os lembretes daqui montam: clube e encontro, com ids no formato certo.
+  if (typeof url === 'string') {
+    const m = /^pinhabook:\/\/clubs\/([0-9a-f-]{36})(?:\/meeting\/([0-9a-f-]{36}))?$/i.exec(url)
+    if (m && id(m[1]) && (!m[2] || id(m[2]))) return m[2] ? `/clubs/${m[1]}/meeting/${m[2]}` : `/clubs/${m[1]}`
+    return null
+  }
+  const clubId = id(data.clubId)
   if (!clubId) return typeof data.kind === 'string' ? '/clubs' : null
-  if (data.kind === 'room_open' && typeof data.meetingId === 'string') return `/clubs/${clubId}/meeting/${data.meetingId}`
-  if (data.kind === 'reply' && typeof data.stageId === 'string') return `/clubs/${clubId}/stage/${data.stageId}`
+  if (data.kind === 'room_open' && id(data.meetingId)) return `/clubs/${clubId}/meeting/${data.meetingId}`
+  if (data.kind === 'reply' && id(data.stageId)) return `/clubs/${clubId}/stage/${data.stageId}`
   return `/clubs/${clubId}`
+}
+
+/**
+ * Ao sair da conta, por qualquer caminho (botão, sessão vencida, termos recusados): o aparelho
+ * para de receber os avisos dela e os lembretes de encontro saem da agenda. Invalidar o token no
+ * próprio aparelho vale mesmo sem internet: o servidor descarta o token que o Google recusar.
+ */
+export async function forgetLocally(): Promise<void> {
+  const all = readReminders()
+  for (const r of Object.values(all)) {
+    for (const nid of r.ids) await Notifications.cancelScheduledNotificationAsync(nid).catch(() => {})
+  }
+  writeReminders({})
+  if (Platform.OS === 'android') await Notifications.unregisterForNotificationsAsync().catch(() => {})
 }

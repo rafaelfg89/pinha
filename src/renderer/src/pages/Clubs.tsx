@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, Ban, Bell, CalendarPlus, ChevronLeft, Copy, DoorOpen, ExternalLink, Flag, Menu, Minus, Plus, Trash2, UserPlus, Users, X } from 'lucide-react'
-import type { ClubDetail, ClubSummary, MeetingSummary, Post, Profile, ReactionKind, Stage } from '@shared/clubs'
+import { hostOf, type ClubDetail, type ClubSummary, type MeetingSummary, type Post, type Profile, type ReactionKind, type Stage } from '@shared/clubs'
 import { useApp } from '../app-context'
 import { useDialog, type MenuOption } from '../components/Dialog'
 import { ArtHero, ClubBookCover, MessageBubble, People, StageRow, stageState } from '../components/clubs'
@@ -401,9 +401,11 @@ function ClubView({ clubId, onSheet }: { clubId: string; onSheet: (s: Sheet) => 
           <h2 className="t-h3">{t('clubs.buy')}</h2>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             {book.links.map((l) => (
-              <button key={l.id} className="btn btn-secondary btn-sm" onClick={() => void window.folio.clubs.openExternal(l.url)}>
+              <button key={l.id} className="btn btn-secondary btn-sm" title={l.url} onClick={() => void window.folio.clubs.openExternal(l.url, 'link')}>
                 <ExternalLink strokeWidth={2} aria-hidden />
                 {l.label}
+                {/* O domínio à vista: o nome do botão quem escreve é o clube, o endereço não engana. */}
+                <span className="t-caption c-secondary">{hostOf(l.url)}</span>
                 {l.partnership && <span className="t-caption c-secondary">· {t('clubs.buy.partner')}</span>}
               </button>
             ))}

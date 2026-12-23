@@ -137,12 +137,106 @@ export const fetchOverview = (days: Days) => callApi<Overview>(`/v1/admin/overvi
 export const fetchRetention = (weeks: number) => callApi<Retention>(`/v1/admin/retention?weeks=${weeks}`)
 export const fetchUsers = (search: string, page: number) =>
   callApi<UserList>(`/v1/admin/users?${new URLSearchParams({ search, page: String(page) })}`)
-export const fetchUser = (id: string) => callApi<UserDetail>(`/v1/admin/users/${id}`)
-export const exportUser = (id: string, pseudonym: string) => downloadJson(`/v1/admin/users/${id}/export`, `${pseudonym}.json`)
+export const fetchUser = (id: string) => callApi<UserDetail>(`/v1/admin/users/${encodeURIComponent(id)}`)
+export const exportUser = (id: string, pseudonym: string) => downloadJson(`/v1/admin/users/${encodeURIComponent(id)}/export`, `${pseudonym}.json`)
 export const deleteUser = (id: string, reason: string) =>
-  callApi<{ pseudonym: string }>(`/v1/admin/users/${id}`, { method: 'DELETE', payload: { reason } })
+  callApi<{ pseudonym: string }>(`/v1/admin/users/${encodeURIComponent(id)}`, { method: 'DELETE', payload: { reason } })
 export const fetchHealth = (days: Days) => callApi<Health>(`/v1/admin/health?days=${days}`)
 export const fetchSubscriptions = () => callApi<Subscriptions>('/v1/admin/subscriptions')
 export const fetchReading = (days: Days) => callApi<Reading>(`/v1/admin/reading?days=${days}`)
 export const fetchPrivacy = () => callApi<PrivacyOverview>('/v1/admin/privacy')
 export const fetchAudit = () => callApi<AuditRow[]>('/v1/admin/audit')
+
+// ------------------------------------------------------------ clubes (BK1, BK2)
+// Espelham `api/src/modules/moderation.ts` e `api/src/modules/adminAccess.ts`.
+
+export type ReportReason = 'spoiler' | 'offense' | 'spam' | 'inappropriate' | 'other'
+export type ReportAction = 'hide_post' | 'warn' | 'remove_member' | 'suspend_club' | 'dismiss'
+
+export type ReportRow = {
+  id: string
+  club: string | null
+  reason: ReportReason
+  reported: string | null
+  reportsAgainst: number
+  status: 'open' | 'resolved' | 'dismissed'
+  action: ReportAction | null
+  dueAt: string
+  overdue: boolean
+  createdAt: string
+}
+
+export type ReportDetail = {
+  id: string
+  club: string | null
+  clubId: string | null
+  clubStatus: string | null
+  reason: ReportReason
+  note: string | null
+  status: ReportRow['status']
+  action: ReportAction | null
+  dueAt: string
+  reported: string | null
+  reporter: string | null
+  previousReports: number
+  post: { body: string; createdAt: string; hidden: boolean } | null
+  context: Array<{ author: string | null; body: string; createdAt: string }>
+}
+
+export type ClubRow = {
+  id: string
+  name: string
+  joinPolicy: 'invite' | 'approval'
+  status: 'active' | 'read_only' | 'suspended' | 'closed'
+  owner: string | null
+  members: number
+  memberLimit: number
+  posts30d: number
+  openReports: number
+  createdAt: string
+}
+
+export type ClubActivity =
+  | { kind: 'meeting_scheduled' | 'meeting_held'; at: string; startsAt: string; stage: { first: number; last: number } | null }
+  | { kind: 'report_received'; at: string; reason: ReportReason; status: string }
+  | { kind: 'member_joined'; at: string; who: string | null; status: string }
+
+export type ClubAdmin = {
+  id: string
+  name: string
+  status: ClubRow['status']
+  joinPolicy: ClubRow['joinPolicy']
+  createdAt: string
+  owner: string | null
+  members: number
+  memberLimit: number
+  book: { title: string; author: string | null; stage: number | null; stages: number } | null
+  openReports: number
+  activity: ClubActivity[]
+}
+
+export type AccessOutcome = 'ok' | 'login' | 'login_denied' | 'denied' | 'not_found' | 'error'
+export type AccessEntry = {
+  id: number
+  at: string
+  outcome: AccessOutcome
+  method: string
+  path: string
+  status: number
+  code: string | null
+  admin: string | null
+  email: string | null
+  ip: string | null
+  userAgent: string | null
+}
+
+export const fetchReports = (status: 'open' | 'closed') => callApi<ReportRow[]>(`/v1/admin/reports?status=${status}`)
+export const fetchReport = (id: string) => callApi<ReportDetail>(`/v1/admin/reports/${encodeURIComponent(id)}`)
+export const resolveReport = (id: string, action: ReportAction, note?: string) =>
+  callApi<void>(`/v1/admin/reports/${encodeURIComponent(id)}/resolve`, { method: 'POST', payload: { action, note: note || null } })
+export const fetchClubs = () => callApi<ClubRow[]>('/v1/admin/clubs')
+export const fetchClub = (id: string) => callApi<ClubAdmin>(`/v1/admin/clubs/${encodeURIComponent(id)}`)
+export const setClubSuspended = (id: string, suspended: boolean, reason: string) =>
+  callApi<void>(`/v1/admin/clubs/${encodeURIComponent(id)}/suspension`, { method: 'POST', payload: { suspended, reason } })
+export const fetchAccess = (outcome?: AccessOutcome | 'attempts') =>
+  callApi<{ entries: AccessEntry[]; deniedLastDay: number }>(`/v1/admin/access${outcome ? `?outcome=${outcome}` : ''}`)

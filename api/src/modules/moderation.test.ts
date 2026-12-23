@@ -10,7 +10,7 @@ import { createServer } from '../server.ts'
 import { cleanupAccounts, device, googleToken, grantCloud, installProviderKeys, makeAccount, trackAccount } from '../test/helpers.ts'
 import { acceptInvite, clubDetail, createClub, createInvite, saveProfile } from './clubs.ts'
 import { createPost, listPosts, reportPost } from './conversation.ts'
-import { listClubs, listReports, reportDetail, resolveReport } from './moderation.ts'
+import { clubForAdmin, listClubs, listReports, reportDetail, resolveReport, setClubSuspended } from './moderation.ts'
 
 const code = (c: string) => (e: unknown) => e instanceof DomainError && e.code === c
 const clubs: string[] = []
@@ -109,6 +109,37 @@ describe('moderação', () => {
     assert.equal(row.members, 2)
     assert.equal(row.openReports, 1)
     assert.match(row.owner!, /^T-/)
+  })
+})
+
+describe('clube no backoffice', () => {
+  it('mostra o clube e a atividade por pseudônimo, sem mensagem nem nome público, e deixa rastro', async () => {
+    const s = await scene()
+    const c = await clubForAdmin(db, admin, s.clubId)
+    assert.equal(c.name, 'Sala de Estar')
+    assert.equal(c.members, 2)
+    assert.equal(c.book!.title, 'O alienista')
+    assert.equal(c.openReports, 1)
+    assert.match(c.owner ?? '', /^[LT]-/, 'o dono aparece por pseudônimo')
+    assert.ok(c.activity.some((a) => a.kind === 'report_received'))
+    assert.ok(c.activity.some((a) => a.kind === 'member_joined' && /^[LT]-/.test(a.who ?? '')))
+    const text = JSON.stringify(c)
+    assert.ok(!text.includes('fora do tom'), 'o detalhe do clube mostrou uma mensagem')
+    assert.ok(!text.includes('Duda') && !text.includes('Marina'), 'o detalhe do clube mostrou um nome público')
+    const trail = await db.select().from(adminAudit).where(and(eq(adminAudit.adminId, admin.id), eq(adminAudit.action, 'club.view')))
+    assert.ok(trail.some((t) => t.target === s.clubId))
+  })
+})
+
+describe('suspensão', () => {
+  it('reativar só desfaz a suspensão, e clube de dono sem assinatura volta a só leitura', async () => {
+    const s = await scene()
+    await assert.rejects(setClubSuspended(db, admin, s.clubId, false, 'sem suspensão'), code('CLUB_NOT_SUSPENDED'))
+    await setClubSuspended(db, admin, s.clubId, true, 'teste')
+    await db.update(club).set({ ownerLapsedAt: new Date(Date.now() - 40 * 86_400_000) }).where(eq(club.id, s.clubId))
+    await setClubSuspended(db, admin, s.clubId, false, 'teste')
+    const [c] = await db.select().from(club).where(eq(club.id, s.clubId))
+    assert.equal(c!.status, 'read_only')
   })
 })
 

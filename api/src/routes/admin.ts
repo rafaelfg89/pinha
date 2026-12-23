@@ -20,6 +20,8 @@
  *   GET    /v1/admin/reports/:id           mensagem e contexto       (admin, rastro)
  *   POST   /v1/admin/reports/:id/resolve   { action, note? }         (admin, rastro)
  *   GET    /v1/admin/clubs                 clubes, sem conteúdo      (admin)
+ *   GET    /v1/admin/clubs/:id             clube e atividade         (admin, rastro)
+ *   GET    /v1/admin/access?outcome        registro de acesso ao backoffice (admin)
  *   POST   /v1/admin/clubs/:id/suspension  { suspended, reason }     (admin, rastro)
  */
 
@@ -28,13 +30,14 @@ import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '../db/client.ts'
 import { account, adminAccount } from '../db/schema.ts'
-import { currentAdmin, requireAdmin } from '../auth/admin.ts'
+import { currentAdmin, emailAllowed, requireAdmin } from '../auth/admin.ts'
 import { errors, ok } from '../lib/http.ts'
 import { deleteAccount, exportAccount } from '../modules/account.ts'
 import { readAuditTrail, recordAdminAudit } from '../modules/audit.ts'
 import { health, listUsers, overview, privacyOverview, reading, retention, subscriptions, userDetail } from '../modules/metrics.ts'
 import { privacyRequest } from '../db/schema.ts'
-import { listClubs, listReports, reportDetail, resolveReport, setClubSuspended } from '../modules/moderation.ts'
+import { clubForAdmin, listClubs, listReports, reportDetail, resolveReport, setClubSuspended } from '../modules/moderation.ts'
+import { readAccessLog, recentDenied } from '../modules/adminAccess.ts'
 
 const days = z.object({ days: z.coerce.number().int().refine((d) => [7, 30, 90].includes(d)).default(30) })
 const idParam = z.object({ id: z.string().uuid() })
@@ -156,6 +159,10 @@ export async function adminRoutes(app: FastifyInstance) {
         role: z.enum(['admin', 'analyst']),
       })
       .parse(req.body)
+    // Convite fora da lista do servidor não entraria: melhor dizer agora.
+    if (!emailAllowed(body.email)) {
+      throw errors.forbidden('ADMIN_EMAIL_NOT_ALLOWED', 'E-mail fora de ADMIN_EMAILS', { userMessage: 'Este e-mail ainda não pode entrar no backoffice.' })
+    }
     const actor = currentAdmin(req)
     const created = await db.transaction(async (tx) => {
       const [row] = await tx
@@ -221,6 +228,21 @@ export async function adminRoutes(app: FastifyInstance) {
   })
 
   app.get('/v1/admin/clubs', admin, async () => ok(await listClubs(db)))
+
+  app.get('/v1/admin/clubs/:id', admin, async (req) => {
+    const actor = currentAdmin(req)
+    return ok(await clubForAdmin(db, { id: actor.id, ip: actor.ip }, idParam.parse(req.params).id))
+  })
+
+  // ----------------------------------------------------- quem bateu na porta
+
+  app.get('/v1/admin/access', admin, async (req) => {
+    const { outcome } = z
+      .object({ outcome: z.enum(['ok', 'login', 'login_denied', 'denied', 'not_found', 'error', 'attempts']).optional() })
+      .parse(req.query)
+    const [entries, deniedLastDay] = await Promise.all([readAccessLog(db, { outcome }), recentDenied(db)])
+    return ok({ entries, deniedLastDay })
+  })
 
   app.post('/v1/admin/clubs/:id/suspension', admin, async (req, reply) => {
     const actor = currentAdmin(req)

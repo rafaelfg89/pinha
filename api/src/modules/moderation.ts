@@ -12,10 +12,11 @@
 
 import { and, asc, count, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
-import { account, club, clubMember, clubPost, contentReport } from '../db/schema.ts'
+import { account, club, clubBook, clubMeeting, clubMember, clubPost, clubStage, contentReport } from '../db/schema.ts'
 import { errors } from '../lib/http.ts'
 import { recordAdminAudit } from './audit.ts'
 import { notify } from './notifications.ts'
+import { OWNER_GRACE_DAYS } from './clubs.ts'
 
 type Admin = { id: string; ip?: string }
 export type ReportAction = 'hide_post' | 'warn' | 'remove_member' | 'suspend_club' | 'dismiss'
@@ -180,7 +181,66 @@ export async function setClubSuspended(db: Database, admin: Admin, clubId: strin
   await db.transaction(async (tx) => {
     const [c] = await tx.select().from(club).where(eq(club.id, clubId)).limit(1).for('update')
     if (!c || c.status === 'closed') throw errors.notFound('Clube', 'CLUB_NOT_FOUND')
-    await tx.update(club).set({ status: suspended ? 'suspended' : 'active' }).where(eq(club.id, clubId))
+    // Reativar só desfaz a suspensão: um clube só de leitura (dono sem assinatura) volta a só leitura.
+    if (!suspended && c.status !== 'suspended') throw errors.conflict('CLUB_NOT_SUSPENDED', 'O clube não está suspenso')
+    const lapsed = c.ownerLapsedAt && Date.now() - c.ownerLapsedAt.getTime() > OWNER_GRACE_DAYS * 86_400_000
+    await tx.update(club).set({ status: suspended ? 'suspended' : lapsed ? 'read_only' : 'active' }).where(eq(club.id, clubId))
     await recordAdminAudit(tx, admin, { action: suspended ? 'club.suspend' : 'club.unsuspend', targetType: 'club', target: clubId, detail: { reason: reason.slice(0, 300) } })
   })
+}
+
+export type ClubActivity =
+  | { kind: 'meeting_scheduled' | 'meeting_held'; at: string; startsAt: string; stage: { first: number; last: number } | null; going?: number }
+  | { kind: 'report_received'; at: string; reason: string; status: string }
+  | { kind: 'member_joined'; at: string; who: string | null; status: string }
+
+/**
+ * O clube para o backoffice (Figma › BK2): o que é, o livro e a etapa, e a
+ * atividade recente — encontros, denúncias e entradas, por pseudônimo. Nenhuma
+ * mensagem: o conteúdo só abre pela denúncia, que deixa rastro. Abrir deixa
+ * rastro também, porque mostra quem entrou no clube.
+ */
+export async function clubForAdmin(db: Database, admin: Admin, clubId: string) {
+  const [c] = await db.select().from(club).where(eq(club.id, clubId)).limit(1)
+  if (!c) throw errors.notFound('Clube', 'CLUB_NOT_FOUND')
+  const [book] = await db.select().from(clubBook).where(and(eq(clubBook.clubId, clubId), eq(clubBook.current, true))).limit(1)
+  const stages = book ? await db.select().from(clubStage).where(eq(clubStage.bookId, book.id)).orderBy(asc(clubStage.position)) : []
+  const today = new Date().toISOString().slice(0, 10)
+  const current = stages.find((s) => s.dueOn >= today) ?? stages.at(-1) ?? null
+  const [members, meetings, reports] = await Promise.all([
+    db.select().from(clubMember).where(eq(clubMember.clubId, clubId)).orderBy(desc(clubMember.joinedAt)).limit(20),
+    db.select().from(clubMeeting).where(and(eq(clubMeeting.clubId, clubId), sql`${clubMeeting.cancelledAt} is null`)).orderBy(desc(clubMeeting.createdAt)).limit(10),
+    db.select().from(contentReport).where(eq(contentReport.clubId, clubId)).orderBy(desc(contentReport.createdAt)).limit(10),
+  ])
+  const owner = members.find((m) => m.role === 'owner')
+  const names = await pseudonyms(db, [owner?.accountId ?? null, ...members.map((m) => m.accountId)])
+  const [{ active }] = (await db.select({ active: count() }).from(clubMember).where(and(eq(clubMember.clubId, clubId), eq(clubMember.status, 'active')))) as [{ active: number }]
+  const stageOf = (id: string | null) => {
+    const s = id ? stages.find((x) => x.id === id) : undefined
+    return s ? { first: s.firstChapter, last: s.lastChapter } : null
+  }
+  const activity: ClubActivity[] = [
+    ...meetings.flatMap((m): ClubActivity[] => [
+      { kind: 'meeting_scheduled', at: m.createdAt.toISOString(), startsAt: m.startsAt.toISOString(), stage: stageOf(m.stageId) },
+      ...(m.openedAt ? [{ kind: 'meeting_held' as const, at: (m.closedAt ?? m.openedAt).toISOString(), startsAt: m.startsAt.toISOString(), stage: stageOf(m.stageId) }] : []),
+    ]),
+    ...reports.map((r): ClubActivity => ({ kind: 'report_received', at: r.createdAt.toISOString(), reason: r.reason, status: r.status })),
+    ...members.filter((m) => m.role !== 'owner').map((m): ClubActivity => ({ kind: 'member_joined', at: m.joinedAt.toISOString(), who: names.get(m.accountId) ?? null, status: m.status })),
+  ]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 12)
+  await recordAdminAudit(db, admin, { action: 'club.view', targetType: 'club', target: c.id })
+  return {
+    id: c.id,
+    name: c.name,
+    status: c.status,
+    joinPolicy: c.joinPolicy,
+    createdAt: c.createdAt.toISOString(),
+    owner: owner ? names.get(owner.accountId) ?? null : null,
+    members: active,
+    memberLimit: c.memberLimit,
+    book: book ? { title: book.title, author: book.author, stage: current ? current.position : null, stages: stages.length } : null,
+    openReports: reports.filter((r) => r.status === 'open').length,
+    activity,
+  }
 }

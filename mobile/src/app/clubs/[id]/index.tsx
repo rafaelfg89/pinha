@@ -11,7 +11,7 @@ import { StateView } from '@/components/StateView'
 import { useToast } from '@/components/Toast'
 import { ProgressBar } from '@/components/ui'
 import { useRemote } from '@/components/useRemote'
-import { closeClub, clubErrorKey, createInvite, getClub, inviteLink, leaveClub, listMeetings, updateMe } from '@/data/clubs'
+import { closeClub, clubErrorKey, createInvite, getClub, inviteLink, leaveClub, listMeetings, safeExternalUrl, updateMe } from '@/data/clubs'
 import { intlLocale, useI18n } from '@/i18n'
 import { READABLE_WIDTH, useWindowLayout } from '@/theme/layout'
 import { minTouch, radius, type } from '@/theme/tokens'
@@ -172,7 +172,10 @@ export default function ClubScreen() {
                   <Pressable
                     key={l.id}
                     accessibilityRole="link"
-                    onPress={() => void Linking.openURL(l.url)}
+                    onPress={() => {
+                      const url = safeExternalUrl(l.url)
+                      if (url) void Linking.openURL(url)
+                    }}
                     style={({ pressed }) => [styles.link, { backgroundColor: c.card, opacity: pressed ? 0.85 : 1 }]}
                   >
                     <ShoppingBag size={20} color={c.textPrimary} />

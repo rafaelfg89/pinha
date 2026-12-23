@@ -152,6 +152,8 @@ function clearLocal(): void {
   Storage.removeItemSync(NEW_ACCOUNT_KEY)
   setAccount(null)
   void GoogleSignIn?.signOut().catch(() => {})
+  // Import tardio: clubNotices lê a sessão daqui, e o ciclo de módulos quebraria a abertura.
+  void import('./clubNotices').then(m => m.forgetLocally()).catch(() => {})
 }
 
 /** Ao abrir o app: recupera a sessão do cofre. Sem ela (outro aparelho, backup), é só entrar de novo. */

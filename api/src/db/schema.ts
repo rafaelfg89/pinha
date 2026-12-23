@@ -668,6 +668,44 @@ export const adminAudit = pgTable(
   (t) => [index('admin_audit_at').on(t.at), index('admin_audit_admin').on(t.adminId)],
 )
 
+/**
+ * Todo pedido ao backoffice, aceito ou não: quem entrou, quem tentou entrar e
+ * foi recusado, quem chamou com token vencido ou inválido, quem sondou um
+ * caminho que não existe. É o que responde "alguém tentou entrar?".
+ *
+ * `emailEncrypted` só existe na tentativa de entrada de quem não está na
+ * lista (o e-mail que o Google confirmou, cifrado como o das contas): quem
+ * entrou já é `adminId`. `path` é o caminho da rota, sem ids nem consulta.
+ * Fica 12 meses (`jobs`), como os eventos.
+ */
+export const adminAccessLog = pgTable(
+  'admin_access_log',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    at: createdAt(),
+    /** `ok`, `login`, `login_denied`, `denied` (sem token, token inválido, fora da lista, sem papel), `not_found`, `error`. */
+    outcome: text().notNull(),
+    method: text().notNull(),
+    path: text().notNull(),
+    status: integer().notNull(),
+    /** O código do erro devolvido, quando houve (ADMIN_NOT_ALLOWED, ADMIN_TOKEN_INVALID…). */
+    code: text(),
+    // A equipe sai por desativação, não por exclusão; o set null só existe para a exclusão não travar.
+    adminId: uuid().references(() => adminAccount.id, { onDelete: 'set null' }),
+    emailEncrypted: text(),
+    ip: text(),
+    userAgent: text(),
+    /**
+     * Repetições da mesma recusa sem conta (mesmo IP, caminho, desfecho e código, em 10 minutos)
+     * somam aqui em vez de virar linhas novas: quem martela a porta continua registrado, sem
+     * conseguir encher o banco.
+     */
+    hits: integer().notNull().default(1),
+    lastAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('admin_access_log_at').on(t.at), index('admin_access_log_outcome').on(t.outcome, t.at), index('admin_access_log_ip').on(t.ip, t.lastAt)],
+)
+
 export const privacyRequestKindEnum = pgEnum('privacy_request_kind', ['export', 'delete'])
 
 /**

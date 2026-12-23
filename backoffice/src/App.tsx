@@ -9,6 +9,9 @@ import { Health } from './screens/Health.tsx'
 import { Subscriptions } from './screens/Subscriptions.tsx'
 import { Privacy } from './screens/Privacy.tsx'
 import { Reading } from './screens/Reading.tsx'
+import { Reports } from './screens/Reports.tsx'
+import { Clubs } from './screens/Clubs.tsx'
+import { Access } from './screens/Access.tsx'
 import { hasSession, me, onSessionLost, type Admin } from './lib/session.ts'
 
 export function App() {
@@ -36,6 +39,13 @@ export function App() {
           <Route path="subscriptions" element={<Subscriptions />} />
           <Route path="reading" element={<Reading />} />
           <Route path="privacy" element={<Privacy />} />
+          {admin.role === 'admin' && (
+            <>
+              <Route path="reports" element={<Reports />} />
+              <Route path="clubs" element={<Clubs />} />
+              <Route path="access" element={<Access />} />
+            </>
+          )}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

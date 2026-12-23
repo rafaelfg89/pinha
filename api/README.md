@@ -62,7 +62,8 @@ diferente em cada um, precisam levar 429. A Apple é opcional: sem nenhuma vari�
 responde `APPLE_NOT_CONFIGURED`; com alguma, a chave de revogação é obrigatória.
 
 O backoffice local entra sem Google com `ADMIN_DEV_LOGIN=true` (o
-`env:local` já liga) e o e-mail `admin@pinha.local` do seed. Essa porta só é
+`env:local` já liga) e o e-mail `admin@pinha.local` do seed (que precisa estar
+em `ADMIN_EMAILS`, se ela estiver preenchida). Essa porta só é
 registrada com a variável e `NODE_ENV` development ou test, só atende quem chama
 do próprio computador, e o processo recusa subir com ela em produção ou com
 `PUBLIC_API_URL` fora de localhost. Nunca monte o `.env` do servidor a partir
@@ -386,9 +387,31 @@ malformado é **422**. Ao revogar, mande um lote sem `anonId` com um único
 `/v1/admin/*`, com token próprio (`aud: backoffice`). Ver
 [`../backoffice/README.md`](../backoffice/README.md). Em `GET /v1/admin/audit`,
 o analista recebe só `id, at, action, targetType, target, adminName`; `ip`,
-`adminEmail` e `detail` vêm só para o papel `admin`. A moderação dos clubes
-(`/v1/admin/reports`, `/v1/admin/clubs`) é só do papel `admin`: a fila não
-mostra texto, e abrir a mensagem denunciada ou decidir deixa rastro.
+`adminEmail` e `detail` vêm só para o papel `admin`.
+ A moderação dos clubes
+(`/v1/admin/reports`, `/v1/admin/clubs`, `/v1/admin/clubs/:id`) é só do papel
+`admin`: a fila não mostra texto, e abrir a mensagem denunciada, abrir um clube
+ou decidir deixa rastro.
+
+**Quem entra.** Duas chaves: o e-mail precisa estar ativo em `admin_account`
+**e** em `ADMIN_EMAILS` (obrigatória em produção), e o Google precisa ter
+verificado o e-mail. As duas são conferidas a cada pedido: tirar o e-mail da
+variável corta quem já está dentro. Quem está na variável e ainda não tem
+linha entra como administrador na primeira vez; convidar alguém fora dela é
+recusado (`ADMIN_EMAIL_NOT_ALLOWED`).
+
+**Registro de acesso (`admin_access_log`).** Todo pedido a `/v1/admin/*` vira
+uma linha, aceito ou não: entrada, entrada recusada (com o e-mail que o Google
+confirmou, cifrado como o das contas), token ausente, inválido ou vencido, sem
+papel, caminho inexistente, teto de pedidos. Guarda o caminho da rota (sem ids
+nem consulta), o status, o código do erro, o IP e o navegador, por 12 meses.
+`GET /v1/admin/access` (só `admin`) alimenta a tela Acessos.
+
+**Testes contra a API de verdade.** `scripts/dev-session.ts` emite conta e
+sessão de app pelo próprio servidor (só em development e com a API em
+localhost). `npm run probe:clubs` usa essas contas para tentar o que não pode
+nos clubes, nos avisos e no backoffice, e passa quando a API barra; o app do
+Windows tem `npm run test:e2e:clubs-api` na raiz.
 
 ## Decisões
 

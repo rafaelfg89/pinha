@@ -13,6 +13,7 @@
 import type { FastifyBaseLogger } from 'fastify'
 import type { Database } from '../db/client.ts'
 import { dropExpiredPartitions, ensurePartitions, rollupDay } from '../analytics/retention.ts'
+import { purgeOldAccessLog } from '../modules/adminAccess.ts'
 import { purgeExpiredFlows } from '../auth/webFlow.ts'
 import { processAppleRevocations } from '../modules/account.ts'
 import { collectBlobs, purgeStaleUploads } from '../modules/cloudFiles.ts'
@@ -69,6 +70,7 @@ export async function runHourly(db: Database, log: FastifyBaseLogger): Promise<v
     ['avisos pendentes', () => deliverPushes(db)],
     ['avisos antigos', () => purgeOldNotifications(db)],
     ['lápides', () => purgeTombstones(db)],
+    ['registro de acesso do backoffice', () => purgeOldAccessLog(db)],
     ['sessões mortas', () => purgeDeadSessions(db)],
     ['fluxos de login', () => purgeExpiredFlows(db)],
   ]

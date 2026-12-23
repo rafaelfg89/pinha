@@ -1,13 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router'
 import { Check, X } from 'lucide-react-native'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Button } from '@/components/Button'
 import { IconButton } from '@/components/IconButton'
 import { useToast } from '@/components/Toast'
 import { Toggle } from '@/components/ui'
-import { blockPerson, clubErrorKey, reportPost, unblockPerson, type ReportReason } from '@/data/clubs'
+import { blockPerson, clubErrorKey, listPosts, reportPost, unblockPerson, type ReportReason } from '@/data/clubs'
 import { useI18n } from '@/i18n'
 import { READABLE_WIDTH, useWindowLayout } from '@/theme/layout'
 import { radius, type } from '@/theme/tokens'
@@ -17,7 +17,7 @@ const REASONS: ReportReason[] = ['spoiler', 'offense', 'spam', 'inappropriate', 
 
 // Figma "Clubes de leitura" › K16 Denunciar mensagem e K17 Denúncia enviada.
 export default function ReportScreen() {
-  const { id, postId, name, publicId } = useLocalSearchParams<{ id: string; postId: string; name?: string; publicId?: string }>()
+  const { id, postId, stageId } = useLocalSearchParams<{ id: string; postId: string; stageId?: string }>()
   const { t } = useI18n()
   const { c } = useTheme()
   const { gutter } = useWindowLayout()
@@ -26,6 +26,23 @@ export default function ReportScreen() {
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
   const [blocked, setBlocked] = useState(false)
+  // Quem escreveu vem do servidor, nunca do link: um link montado mostraria um nome e bloquearia outra pessoa.
+  const [author, setAuthor] = useState<{ name: string; publicId: string } | null>(null)
+  useEffect(() => {
+    if (!stageId) return
+    let alive = true
+    listPosts(id, stageId, { reveal: true })
+      .then(page => {
+        const post = page.posts.find(p => p.id === postId)
+        if (alive && post && !post.mine) setAuthor({ name: post.author.displayName, publicId: post.author.publicId })
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [id, postId, stageId])
+  const name = author?.name
+  const publicId = author?.publicId
 
   const send = async () => {
     if (!reason) return

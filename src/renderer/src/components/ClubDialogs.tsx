@@ -33,12 +33,14 @@ import {
   dayLabel,
   declineMember,
   getMeeting,
+  listInvites,
   listMembers,
   meetingLabel,
   openRoom,
   previewInvite,
   removeMember,
   reportPost,
+  revokeInvite,
   rsvp,
   saveProfile,
   useRemote,
@@ -318,6 +320,17 @@ export function InviteDialog({ club, onClose }: { club: ClubDetail; onClose: () 
   const { t } = useI18n()
   const { toast } = useApp()
   const invite = useRemote(() => createInvite(club.id), `newInvite:${club.id}`)
+  // Depois do convite novo: a lista inclui ele, e um código que vazou dá para revogar daqui.
+  const active = useRemote(() => (invite.data ? listInvites(club.id) : Promise.resolve([])), `invites:${club.id}:${invite.data?.code ?? ''}`)
+  const revoke = async (inviteId: string): Promise<void> => {
+    try {
+      await revokeInvite(club.id, inviteId)
+      toast({ message: t('clubs.invite.revoked') })
+      active.reload()
+    } catch (err) {
+      toast({ message: t(clubErrorKey(err)) })
+    }
+  }
   const code = invite.data?.code
   const message = code ? t('clubs.invite.share', { club: club.name, link: inviteLink(code), code }) : ''
   return (
@@ -347,6 +360,24 @@ export function InviteDialog({ club, onClose }: { club: ClubDetail; onClose: () 
             {code ?? '············'}
           </span>
         </div>
+      )}
+      {(active.data?.length ?? 0) > 0 && (
+        <section className="col" style={{ gap: 4 }}>
+          <h3 className="t-label c-secondary">{t('clubs.invite.active')}</h3>
+          {active.data!.map((i) => {
+            const until = dayLabel(i.expiresAt, getIntlLocale())
+            return (
+              <div key={i.id} className="member-row">
+                <span className="t-body" style={{ flex: 1 }}>
+                  {t('clubs.invite.activeItem', { uses: i.uses, max: i.maxUses, until })}
+                </span>
+                <button className="btn btn-secondary btn-sm" aria-label={t('clubs.invite.revokeA11y', { until })} onClick={() => void revoke(i.id)}>
+                  {t('clubs.invite.revoke')}
+                </button>
+              </div>
+            )
+          })}
+        </section>
       )}
     </Frame>
   )
@@ -653,7 +684,7 @@ export function MeetingDialog({ club, meetingId, onClose }: { club: ClubDetail; 
               <img className="art" src={meetingArt} alt="" width={96} height={96} />
               <div className="col" style={{ gap: 8, flex: 1 }}>
                 <span className="t-h3">{t('clubs.meeting.openNow')}</span>
-                <button className="btn btn-primary" onClick={() => void window.folio.clubs.openExternal(m.roomUrl!)}>
+                <button className="btn btn-primary" onClick={() => void window.folio.clubs.openExternal(m.roomUrl!, 'room')}>
                   <ExternalLink strokeWidth={2} aria-hidden />
                   {t('clubs.meeting.enter')}
                 </button>
@@ -665,10 +696,10 @@ export function MeetingDialog({ club, meetingId, onClose }: { club: ClubDetail; 
 
           {m.state !== 'closed' && m.state !== 'cancelled' && (
             <div className="segmented" role="radiogroup" aria-label={t('clubs.meeting.title')}>
-              <button role="radio" aria-checked={m.myRsvp === true} className={m.myRsvp === true ? 'on' : ''} disabled={busy} onClick={() => answer(true)}>
+              <button role="radio" aria-checked={m.myRsvp === true} className={m.myRsvp === true ? 'on' : ''} aria-busy={busy} onClick={() => !busy && answer(true)}>
                 {t('clubs.meeting.yes')}
               </button>
-              <button role="radio" aria-checked={m.myRsvp === false} className={m.myRsvp === false ? 'on' : ''} disabled={busy} onClick={() => answer(false)}>
+              <button role="radio" aria-checked={m.myRsvp === false} className={m.myRsvp === false ? 'on' : ''} aria-busy={busy} onClick={() => !busy && answer(false)}>
                 {t('clubs.meeting.no')}
               </button>
             </div>

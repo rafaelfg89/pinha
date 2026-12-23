@@ -66,13 +66,19 @@ ${https ? '  Header always set Strict-Transport-Security "max-age=31536000"\n' :
 
 export default defineConfig(({ mode }) => {
   const apiUrl = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_').VITE_API_URL ?? 'http://localhost:3340'
+  // Build de produção sem a API em https publicaria uma CSP e um painel falando com localhost:
+  // o token do Google e o de administrador iriam para o que estivesse escutando ali.
+  if (mode === 'production' && !apiUrl.startsWith('https://')) {
+    throw new Error('VITE_API_URL precisa ser o endereço https da API para o build do backoffice')
+  }
   return {
     /*
-      `host: true` escuta nas duas pilhas, como no Bardofolk: sem isto o Vite
-      subia só em `[::1]` e `http://127.0.0.1:5174` não conectava.
+      Só na própria máquina (127.0.0.1): `host: true` abria o painel para a
+      rede inteira. Sem `host`, o Vite subia só em `[::1]` e
+      `http://127.0.0.1:5174` não conectava; com o endereço escrito, conecta.
       Porta 5174 porque a 5173 é do backoffice do Bardofolk.
     */
-    server: { host: true, port: 5174, strictPort: true },
+    server: { host: '127.0.0.1', port: 5174, strictPort: true },
     plugins: [react(), securityHeaders(apiUrl)],
   }
 })
