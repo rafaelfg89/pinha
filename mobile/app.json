@@ -128,6 +128,12 @@
       "eas": {
         "projectId": "c617c762-108c-435e-afa9-8158724f715f"
       }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/c617c762-108c-435e-afa9-8158724f715f"
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
     }
   }
 }
