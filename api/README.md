@@ -348,6 +348,7 @@ lista completa de rotas está no topo de [`src/routes/clubs.ts`](src/routes/club
 | `POST /v1/clubs` | criar: só com Pinha Cloud viva (`CLUB_CREATE_REQUIRES_CLOUD`, 402). Livro, capítulos e etapas contínuas |
 | `GET /v1/clubs` · `GET /v1/clubs/:id` | meus clubes · o clube, o livro e o cronograma |
 | `POST /v1/clubs/:id/invites` · `POST /v1/clubs/invites/:code/accept` | convite (código aparece uma vez) · entrar: na hora, com aprovação ou na lista de espera |
+| `GET /v1/clubs/:id/invites` · `DELETE /v1/clubs/:id/invites/:inviteId` | convites que ainda valem (sem o código) · revogar; só quem cuida |
 | `GET\|POST /v1/clubs/:id/stages/:stageId/posts` | a conversa da etapa. À frente do capítulo da pessoa volta `locked: true`, até `?reveal=true` |
 | `POST /v1/clubs/:id/meetings/:meetingId/open` | `{ roomUrl }` (Meet, Zoom, Teams ou YouTube) e avisa o clube |
 | `GET /v1/notifications` · `PUT /v1/notifications/preferences` · `POST /v1/push-tokens` | caixa de entrada (o Windows lê daqui) · avisos por tipo · token do Firebase com a língua do app |
@@ -357,6 +358,17 @@ encontrado", igual a um id inventado. Ninguém vê o id da conta de outra
 pessoa, só o `publicId` do perfil. Participante não manda link. O link da sala
 só aparece com a sala aberta. Até 100 pessoas sem custo; depois, lista de
 espera. Dono sem assinatura: 30 dias de aviso, depois só leitura.
+
+**Regras de texto** ([`src/modules/textRules.ts`](src/modules/textRules.ts)).
+Nomes (perfil, clube, rótulo de loja) não parecem link, não usam a marca nem
+termos da equipe (`NAME_RESERVED`) e não têm palavrão nem ofensa
+(`TEXT_NOT_ALLOWED`), mesmo disfarçados (`P1nh4`, `p o r r a`). Mensagens,
+descrição e recado de encontro barram só ofensa de ódio, inclusive do dono;
+xingamento e citação ficam com a denúncia. O detector de link pega domínio
+sem `https` (`t.me/grupo`, `discord.gg`) e ponto disfarçado (`t[.]me`), sem
+barrar abreviação (`cap.5`, `p.ex.`) nem ponto sem espaço (`muito.Me`). A sala
+de encontro recusa página de desvio do serviço e parâmetro com outro endereço.
+O clique em link de compra conta uma vez por pessoa, link e dia.
 
 **Avisos:** lembretes de encontro são agendados pelo app no próprio aparelho.
 Daqui sai só o que acontece agora (sala aberta, resposta, pedido para entrar,

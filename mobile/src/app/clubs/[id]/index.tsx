@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router'
-import { CalendarPlus, ChevronLeft, LogOut, Minus, MoreHorizontal, Plus, Share2, ShoppingBag, Trash2, UserRound } from 'lucide-react-native'
+import { CalendarPlus, ChevronLeft, KeyRound, LogOut, Minus, MoreHorizontal, Plus, Share2, ShoppingBag, Trash2, UserRound } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
 import { ActivityIndicator, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -71,7 +71,7 @@ export default function ClubScreen() {
 
   const menu = async () => {
     const options = [
-      ...(manager ? [{ id: 'invite', label: t('clubs.menu.invite'), icon: Share2 }] : []),
+      ...(manager ? [{ id: 'invite', label: t('clubs.menu.invite'), icon: Share2 }, { id: 'invites', label: t('clubs.invite.active'), icon: KeyRound }] : []),
       { id: 'people', label: t('clubs.menu.people'), icon: UserRound },
       ...(manager ? [{ id: 'meeting', label: t('clubs.menu.newMeeting'), icon: CalendarPlus }] : []),
       d.me.role === 'owner'
@@ -80,6 +80,7 @@ export default function ClubScreen() {
     ]
     const choice = await dialog.options({ title: d.name, options })
     if (choice === 'invite') await invite()
+    if (choice === 'invites') router.push({ pathname: '/clubs/[id]/invites', params: { id } })
     if (choice === 'people') router.push({ pathname: '/clubs/[id]/members', params: { id } })
     if (choice === 'meeting') router.push({ pathname: '/clubs/[id]/meeting/new', params: { id } })
     if (choice === 'leave' && (await dialog.confirm({ title: t('clubs.leave.title'), message: t('clubs.leave.text'), confirm: t('clubs.leave.confirm'), kind: 'destructive' }))) {

@@ -16,7 +16,7 @@ import { decrypt } from '../lib/crypto.ts'
 import { outcomeOf } from '../modules/adminAccess.ts'
 import { createServer } from '../server.ts'
 import { googleToken, installProviderKeys } from '../test/helpers.ts'
-import { useTestAdminEmails } from './admin.ts'
+import { fromThisMachine, useTestAdminEmails } from './admin.ts'
 
 let app: FastifyInstance
 const stamp = Date.now()
@@ -207,5 +207,18 @@ describe('backoffice: quem entra e o registro de quem tentou', () => {
     assert.equal(outcomeOf('/v1/admin/overview', 429), 'denied')
     assert.equal(outcomeOf('/v1/admin/overview', 500), 'error')
     assert.equal(outcomeOf('/v1/admin/overview', 204), 'ok')
+  })
+
+  it('auditoria 23/12: entrada de desenvolvimento só do próprio computador, nunca por túnel', () => {
+    assert.ok(fromThisMachine('127.0.0.1', { host: '127.0.0.1:3341' }))
+    assert.ok(fromThisMachine('::1', { host: '[::1]:3341' }))
+    assert.ok(fromThisMachine('127.0.0.1', { host: 'localhost:3341' }))
+    assert.ok(!fromThisMachine('192.168.0.10', { host: '127.0.0.1:3341' }))
+    assert.ok(!fromThisMachine('127.0.0.1', { host: 'abc123.ngrok-free.app' }))
+    assert.ok(!fromThisMachine('127.0.0.1', { host: 'localhost:3341', 'x-forwarded-for': '203.0.113.9' }))
+    assert.ok(!fromThisMachine('127.0.0.1', { host: '127.0.0.1', forwarded: 'for=203.0.113.9' }))
+    assert.ok(!fromThisMachine('127.0.0.1', { host: 'localhost', via: '1.1 tunnel' }))
+    assert.ok(!fromThisMachine('127.0.0.1', { host: 'localhost', 'cf-connecting-ip': '203.0.113.9' }))
+    assert.ok(!fromThisMachine('127.0.0.1', {}))
   })
 })

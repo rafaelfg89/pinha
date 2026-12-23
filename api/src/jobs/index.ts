@@ -21,7 +21,7 @@ import { reconcileBilling, sendRenewalNotices } from '../modules/billing.ts'
 import { sendAccountNotices } from '../modules/accountMail.ts'
 import { purgeDeadSessions, purgeLapsedClouds } from '../modules/lifecycle.ts'
 import { purgeTombstones } from '../modules/sync.ts'
-import { checkClubOwners } from '../modules/clubs.ts'
+import { checkClubOwners, purgeOldLinkClicks } from '../modules/clubs.ts'
 import { closeForgottenRooms } from '../modules/meetings.ts'
 import { deliverPushes, purgeOldNotifications } from '../modules/notifications.ts'
 import { listUploadKeys, removeUpload } from '../storage/blobStore.ts'
@@ -69,6 +69,7 @@ export async function runHourly(db: Database, log: FastifyBaseLogger): Promise<v
     ['salas esquecidas abertas', () => closeForgottenRooms(db)],
     ['avisos pendentes', () => deliverPushes(db)],
     ['avisos antigos', () => purgeOldNotifications(db)],
+    ['cliques de ontem nos links de compra', () => purgeOldLinkClicks(db)],
     ['lápides', () => purgeTombstones(db)],
     ['registro de acesso do backoffice', () => purgeOldAccessLog(db)],
     ['sessões mortas', () => purgeDeadSessions(db)],

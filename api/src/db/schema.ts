@@ -867,6 +867,25 @@ export const clubBookLink = pgTable(
   (t) => [index('club_book_link_book').on(t.bookId)],
 )
 
+/**
+ * Quem já clicou hoje em cada link de compra: um clique por conta, link e dia
+ * conta na parceria, para a métrica não inflar com cliques em laço. Só serve
+ * para deduplicar, e sai depois de dois dias (jobs).
+ */
+export const clubLinkClick = pgTable(
+  'club_link_click',
+  {
+    linkId: uuid()
+      .notNull()
+      .references(() => clubBookLink.id, { onDelete: 'cascade' }),
+    accountId: uuid()
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    day: date().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.linkId, t.accountId, t.day] }), index('club_link_click_day').on(t.day)],
+)
+
 /** O cronograma, por capítulo e não por página: a página muda de uma edição para outra. */
 export const clubStage = pgTable(
   'club_stage',

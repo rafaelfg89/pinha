@@ -3,8 +3,9 @@ import { after, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { and, eq, inArray } from 'drizzle-orm'
 import { closeConnection, db } from '../db/client.ts'
-import { club, clubInvite, clubMeeting, clubMember, clubPost, contentReport, notification, notificationPreference, pushToken } from '../db/schema.ts'
+import { club, clubBookLink, clubInvite, clubLinkClick, clubMeeting, clubMember, clubPost, contentReport, notification, notificationPreference, pushToken } from '../db/schema.ts'
 import { DomainError } from '../lib/http.ts'
+import { localDay } from '../lib/localDay.ts'
 import { cleanupAccounts, deleteAccountRow, grantCloud, makeAccount } from '../test/helpers.ts'
 import { deleteAccount } from './account.ts'
 import {
@@ -12,10 +13,12 @@ import {
   approveMember,
   checkClubOwners,
   clubDetail,
+  countLinkClick,
   createClub,
   createInvite,
   listInvites,
   listMembers,
+  leaveClub,
   listMyClubs,
   previewInvite,
   removeMember,
@@ -25,7 +28,7 @@ import {
   updateMyMembership,
 } from './clubs.ts'
 import { blockPerson, createPost, deleteOwnPost, listPosts, reportPost, toggleReaction } from './conversation.ts'
-import { closeRoom, createMeeting, meetingDetail, openRoom, rsvp } from './meetings.ts'
+import { closeRoom, createMeeting, meetingDetail, openRoom, roomUrl, rsvp } from './meetings.ts'
 import { MAX_PUSH_TOKENS, registerPushToken, setPreferences } from './notifications.ts'
 
 const code = (c: string) => (e: unknown) => e instanceof DomainError && e.code === c
@@ -329,7 +332,7 @@ describe('dono e conta', () => {
 
   it('auditoria 22/12: links só de quem criou, sem domínio disfarçado', async () => {
     const o = await owner()
-    const m = await joined(o.clubId, o.id, 'Moderadora')
+    const m = await joined(o.clubId, o.id, 'Bia')
     await db.update(clubMember).set({ role: 'moderator' }).where(and(eq(clubMember.clubId, o.clubId), eq(clubMember.accountId, m.id)))
     const [first] = await stages(o.clubId, o.id)
     await assert.rejects(createPost(db, m.id, o.clubId, first!.id, { body: 'compre em loja.com' }), code('POST_LINKS_NOT_ALLOWED'))
@@ -372,6 +375,92 @@ describe('dono e conta', () => {
     const mine = await db.select().from(pushToken).where(eq(pushToken.accountId, p.id))
     assert.equal(mine.length, MAX_PUSH_TOKENS)
     assert.ok(!mine.some((t) => t.token.endsWith('-000')), 'o mais antigo saiu')
+  })
+
+  it('auditoria 23/12: nomes sem marca, equipe nem ofensa', async () => {
+    const id = await makeAccount()
+    const save = (displayName: string) => saveProfile(db, id, { displayName, avatar: 1, adultConfirmed: true, rulesAccepted: true })
+    await assert.rejects(save('Suporte Pinha'), code('NAME_RESERVED'))
+    await assert.rejects(save('Equipe 0fic1al'), code('NAME_RESERVED'))
+    await assert.rejects(save('Leitor da P0rr4'), code('TEXT_NOT_ALLOWED'))
+    await save('Ana do Pinhão')
+    await grantCloud(id)
+    const make = (name: string, about?: string) => createClub(db, id, { name, about, joinPolicy: 'invite', book: BOOK, stages: STAGES })
+    await assert.rejects(make('Clube Oficial do Pinha Book'), code('NAME_RESERVED'))
+    await assert.rejects(make('Clube da merda'), code('TEXT_NOT_ALLOWED'))
+    await assert.rejects(make('Clube das Quintas', 'Aqui não entra nigger'), code('TEXT_NOT_ALLOWED'))
+    const { clubId } = await make('Pinhão e Café')
+    clubs.push(clubId)
+    await assert.rejects(setBookLinks(db, id, clubId, [{ label: 'Loja de merda', url: 'https://loja.com.br/livro', partnership: false }]), code('TEXT_NOT_ALLOWED'))
+    await setBookLinks(db, id, clubId, [{ label: 'Loja oficial da editora', url: 'https://loja.com.br/livro', partnership: false }])
+  })
+
+  it('auditoria 23/12: link disfarçado na conversa não passa; ofensa de ódio nem do dono', async () => {
+    const o = await owner()
+    const a = await joined(o.clubId, o.id)
+    const [first] = await stages(o.clubId, o.id)
+    for (const body of ['entra no t.me/grupo', 'chama no discord.gg/abc', 'x.com/fulano', 'wa.me/5511999', 't[.]me/grupo']) {
+      await assert.rejects(createPost(db, a.id, o.clubId, first!.id, { body }), code('POST_LINKS_NOT_ALLOWED'), body)
+    }
+    await createPost(db, a.id, o.clubId, first!.id, { body: 'Gostei muito.Me lembrou o cap.5, p.ex. o Sr.Silva. Que porra de final!' })
+    await assert.rejects(createPost(db, o.id, o.clubId, first!.id, { body: 'some daqui, nigger' }), code('TEXT_NOT_ALLOWED'))
+    await createPost(db, o.id, o.clubId, first!.id, { body: 'O livro está em t.me/editora' })
+  })
+
+  it('auditoria 23/12: clique conta uma vez por pessoa, link e dia', async () => {
+    const o = await owner()
+    const a = await joined(o.clubId, o.id)
+    await setBookLinks(db, o.id, o.clubId, [{ label: 'Livraria', url: 'https://livraria.com.br/dom-casmurro', partnership: true }])
+    const [link] = (await clubDetail(db, a.id, o.clubId)).book!.links
+    for (let i = 0; i < 5; i++) await countLinkClick(db, a.id, o.clubId, link!.id)
+    await countLinkClick(db, o.id, o.clubId, link!.id)
+    const [row] = await db.select().from(clubBookLink).where(eq(clubBookLink.id, link!.id))
+    assert.equal(row!.clicks, 2)
+    // Ontem não conta para hoje.
+    await db.update(clubLinkClick).set({ day: localDay(new Date(Date.now() - DAY)) }).where(eq(clubLinkClick.accountId, a.id))
+    await countLinkClick(db, a.id, o.clubId, link!.id)
+    const [again] = await db.select().from(clubBookLink).where(eq(clubBookLink.id, link!.id))
+    assert.equal(again!.clicks, 3)
+  })
+
+  it('auditoria 23/12: teto de clubes vale com pedidos ao mesmo tempo', async () => {
+    const p = await person('Duda')
+    await grantCloud(p.id)
+    const tries = await Promise.allSettled(
+      Array.from({ length: 13 }, (_, i) => createClub(db, p.id, { name: `Clube número ${i + 1}`, joinPolicy: 'invite', book: BOOK, stages: STAGES })),
+    )
+    for (const t of tries) if (t.status === 'fulfilled') clubs.push(t.value.clubId)
+    const owned = await db.select().from(clubMember).where(and(eq(clubMember.accountId, p.id), eq(clubMember.role, 'owner')))
+    assert.equal(owned.length, 10)
+    assert.ok(tries.some((t) => t.status === 'rejected' && code('CLUB_OWNER_LIMIT')(t.reason)))
+  })
+
+  it('auditoria 23/12: quem saiu do clube não recebe aviso de resposta', async () => {
+    const o = await owner()
+    const a = await joined(o.clubId, o.id)
+    const [first] = await stages(o.clubId, o.id)
+    const post = await createPost(db, a.id, o.clubId, first!.id, { body: 'Até a próxima!' })
+    await leaveClub(db, a.id, o.clubId)
+    await createPost(db, o.id, o.clubId, first!.id, { body: 'Tchau!', replyToId: post.id })
+    const got = await db.select().from(notification).where(and(eq(notification.accountId, a.id), eq(notification.kind, 'reply')))
+    assert.equal(got.length, 0)
+  })
+
+  it('auditoria 23/12: sala é a sala, sem página de desvio', () => {
+    assert.ok(roomUrl('https://meet.google.com/abc-defg-hij'))
+    assert.ok(roomUrl('https://us02web.zoom.us/j/123456?pwd=abc'))
+    assert.ok(roomUrl('https://www.youtube.com/watch?v=abc123'))
+    assert.equal(roomUrl('https://www.youtube.com/redirect?q=https://golpe.example'), null)
+    assert.equal(roomUrl('https://teams.microsoft.com/dl/launcher/launcher.html?url=/x'), null)
+    assert.equal(roomUrl('https://zoom.us/j/1?next=https%3A%2F%2Fgolpe.example'), null)
+    assert.equal(roomUrl('https://meet.google.com/x?continue=//golpe.example'), null)
+    // Revisão de 23/12: desvio sem esquema, caminho codificado e barra invertida.
+    assert.equal(roomUrl('https://meet.google.com/linkredirect?dest=golpe.example'), null)
+    assert.equal(roomUrl('https://www.youtube.com/%72edirect?q=x'), null)
+    assert.equal(roomUrl('https://zoom.us/j/1?next=/\\golpe.example'), null)
+    assert.equal(roomUrl('https://zoom.us/j/1?next=https:golpe.example'), null)
+    assert.ok(roomUrl('https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc%40thread.v2/0?context=%7b%22Tid%22%3a%22x%22%7d'))
+    assert.ok(roomUrl('https://meet.google.com/abc-defg-hij?authuser=fulana@gmail.com'))
   })
 
   it('excluir a conta do dono encerra o clube; a denúncia fica, sem dono', async () => {

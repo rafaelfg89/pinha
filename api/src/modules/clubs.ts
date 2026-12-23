@@ -15,13 +15,14 @@
  */
 
 import { createHash, randomBytes } from 'node:crypto'
-import { and, asc, count, desc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import type { Database, Transaction } from '../db/client.ts'
-import { account, club, clubBook, clubBookLink, clubInvite, clubMeeting, clubMember, clubStage, publicProfile } from '../db/schema.ts'
+import { account, club, clubBook, clubBookLink, clubInvite, clubLinkClick, clubMeeting, clubMember, clubStage, publicProfile } from '../db/schema.ts'
 import { DomainError, errors } from '../lib/http.ts'
 import { localDay } from '../lib/localDay.ts'
 import { cloudAccess } from './entitlements.ts'
 import { notify } from './notifications.ts'
+import { hasHateTerm, hasOffensiveTerm, nameProblem } from './textRules.ts'
 
 export type Club = typeof club.$inferSelect
 export type Member = typeof clubMember.$inferSelect
@@ -102,8 +103,21 @@ async function managersOf(db: Database | Transaction, clubId: string): Promise<s
 
 // Sem caractere de controle, de direção (bidi) nem de largura zero: eles escondem ou invertem o nome na tela.
 const nameShape = (v: string) => v.replace(/[\p{Cc}\p{Cf}]/gu, '').trim().replace(/\s+/g, ' ')
-/** Nome que parece link: vai para o aviso no celular de todo mundo, então não pode levar a lugar nenhum. */
-const LOOKS_LIKE_LINK = /https?:|www\.|@|\b[a-z0-9-]+\.(com|net|org|br|io|me|ly|app|link|site|shop|store|info|co|xyz|gg)(\/|\b)/i
+
+/**
+ * Nome vai para o aviso no celular de todo mundo: não pode levar a lugar
+ * nenhum, nem parecer da equipe, nem ofender (modules/textRules.ts).
+ * `invalid` é o erro de formato de cada nome, que já cobre o link.
+ */
+function checkName(name: string, invalid: () => Error) {
+  const problem = nameProblem(name)
+  if (problem === 'link') throw invalid()
+  if (problem === 'reserved') throw errors.invalid('NAME_RESERVED', 'Nome com termo da marca ou da equipe', { userMessage: 'Esse nome lembra a equipe do Pinha Book. Escolha outro.' })
+  if (problem === 'offensive') throw textNotAllowed()
+}
+
+export const textNotAllowed = () =>
+  errors.invalid('TEXT_NOT_ALLOWED', 'Termo ofensivo', { userMessage: 'Essa palavra não cabe no clube. Escreva de outro jeito.' })
 
 export async function getProfile(db: Database | Transaction, accountId: string) {
   const [row] = await db
@@ -124,9 +138,9 @@ export async function saveProfile(
   input: { displayName: string; avatar: number; adultConfirmed: boolean; rulesAccepted: boolean },
 ) {
   const displayName = nameShape(input.displayName)
-  if (displayName.length < 2 || displayName.length > 30 || LOOKS_LIKE_LINK.test(displayName)) {
-    throw errors.invalid('PROFILE_NAME_INVALID', 'Nome público fora do padrão', { userMessage: 'Escolha um nome de 2 a 30 letras, sem links.' })
-  }
+  const badName = () => errors.invalid('PROFILE_NAME_INVALID', 'Nome público fora do padrão', { userMessage: 'Escolha um nome de 2 a 30 letras, sem links.' })
+  if (displayName.length < 2 || displayName.length > 30) throw badName()
+  checkName(displayName, badName)
   if (!Number.isInteger(input.avatar) || input.avatar < 1 || input.avatar > 6) {
     throw errors.invalid('PROFILE_AVATAR_INVALID', 'Avatar inexistente')
   }
@@ -189,20 +203,23 @@ export async function createClub(
   }
   await requireProfile(db, accountId)
   const name = nameShape(input.name)
-  if (name.length < 3 || name.length > 60 || LOOKS_LIKE_LINK.test(name)) {
-    throw errors.invalid('CLUB_NAME_INVALID', 'Nome do clube', { userMessage: 'Dê ao clube um nome de 3 a 60 letras, sem links.' })
-  }
+  const badName = () => errors.invalid('CLUB_NAME_INVALID', 'Nome do clube', { userMessage: 'Dê ao clube um nome de 3 a 60 letras, sem links.' })
+  if (name.length < 3 || name.length > 60) throw badName()
+  checkName(name, badName)
   const about = input.about ? input.about.trim().slice(0, 280) : null
+  if (about && hasHateTerm(about)) throw textNotAllowed()
   checkBook(input.book, input.stages)
 
-  const [{ owned }] = (await db
-    .select({ owned: count() })
-    .from(clubMember)
-    .innerJoin(club, eq(club.id, clubMember.clubId))
-    .where(and(eq(clubMember.accountId, accountId), eq(clubMember.role, 'owner'), ne(club.status, 'closed')))) as [{ owned: number }]
-  if (owned >= MAX_OWNED_CLUBS) throw errors.conflict('CLUB_OWNER_LIMIT', 'Clubes demais', { userMessage: `Você já cuida de ${MAX_OWNED_CLUBS} clubes.` })
-
   return db.transaction(async (tx) => {
+    // A trava por conta faz dois pedidos ao mesmo tempo contarem um depois do outro:
+    // sem ela, os dois viam o mesmo total e o teto de clubes passava.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'club-owner:' + accountId}))`)
+    const [{ owned }] = (await tx
+      .select({ owned: count() })
+      .from(clubMember)
+      .innerJoin(club, eq(club.id, clubMember.clubId))
+      .where(and(eq(clubMember.accountId, accountId), eq(clubMember.role, 'owner'), ne(club.status, 'closed')))) as [{ owned: number }]
+    if (owned >= MAX_OWNED_CLUBS) throw errors.conflict('CLUB_OWNER_LIMIT', 'Clubes demais', { userMessage: `Você já cuida de ${MAX_OWNED_CLUBS} clubes.` })
     const [c] = await tx.insert(club).values({ name, about, joinPolicy: input.joinPolicy }).returning({ id: club.id })
     await tx.insert(clubMember).values({ clubId: c!.id, accountId, role: 'owner' })
     const [b] = await tx
@@ -531,6 +548,7 @@ export async function setBookLinks(db: Database, accountId: string, clubId: stri
     if (url && new URL(url).hostname.split('.').some((p) => p.startsWith('xn--'))) throw errors.invalid('BOOK_LINK_INVALID', 'Domínio com caracteres disfarçados', { userMessage: 'Use o endereço normal da loja.' })
     const label = nameShape(l.label)
     if (!url || !label || label.length > 40) throw errors.invalid('BOOK_LINK_INVALID', 'Link inválido', { userMessage: 'Use um endereço que comece com https://.' })
+    if (hasOffensiveTerm(label)) throw textNotAllowed()
     return { label, url, partnership: l.partnership }
   })
   const reading = await currentBook(db, clubId)
@@ -543,13 +561,36 @@ export async function setBookLinks(db: Database, accountId: string, clubId: stri
   return { affiliateWarning }
 }
 
-/** Conta o clique, sem link intermediário: o app abre o endereço direto no navegador. */
+/**
+ * Conta o clique, sem link intermediário: o app abre o endereço direto no
+ * navegador. Um por conta, link e dia: clicar de novo abre a loja, mas não soma.
+ */
 export async function countLinkClick(db: Database, accountId: string, clubId: string, linkId: string) {
   await requireMember(db, accountId, clubId)
-  await db
-    .update(clubBookLink)
-    .set({ clicks: sql`${clubBookLink.clicks} + 1` })
-    .where(and(eq(clubBookLink.id, linkId), sql`${clubBookLink.bookId} in (select id from club_book where club_id = ${clubId})`))
+  await db.transaction(async (tx) => {
+    // Trava o link: se quem criou trocar os links agora, o clique espera e não vira erro 500.
+    const [link] = await tx
+      .select({ id: clubBookLink.id })
+      .from(clubBookLink)
+      .innerJoin(clubBook, eq(clubBook.id, clubBookLink.bookId))
+      .where(and(eq(clubBookLink.id, linkId), eq(clubBook.clubId, clubId)))
+      .limit(1)
+      .for('update', { of: clubBookLink })
+    if (!link) return
+    // O dia de quem lê no Brasil, como o resto do app; o do banco vira às 21h.
+    const first = await tx
+      .insert(clubLinkClick)
+      .values({ linkId, accountId, day: localDay(new Date()) })
+      .onConflictDoNothing()
+      .returning({ linkId: clubLinkClick.linkId })
+    if (first.length) await tx.update(clubBookLink).set({ clicks: sql`${clubBookLink.clicks} + 1` }).where(eq(clubBookLink.id, linkId))
+  })
+}
+
+/** O registro de quem clicou só serve para o dia: some depois de dois. */
+export async function purgeOldLinkClicks(db: Database): Promise<number> {
+  const gone = await db.delete(clubLinkClick).where(lt(clubLinkClick.day, localDay(new Date(Date.now() - 2 * 86_400_000)))).returning({ linkId: clubLinkClick.linkId })
+  return gone.length
 }
 
 // ------------------------------------------------------- dono sem assinatura

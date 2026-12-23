@@ -11,11 +11,48 @@ import { and, asc, count, eq, gt, isNotNull, isNull, lt } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
 import { clubMeeting, clubMeetingRsvp, clubMember, clubStage, clubBook, publicProfile } from '../db/schema.ts'
 import { errors } from '../lib/http.ts'
-import { requireManager, requireMember, requireWritable, safeHttpsUrl } from './clubs.ts'
+import { requireManager, requireMember, requireWritable, safeHttpsUrl, textNotAllowed } from './clubs.ts'
 import { notify } from './notifications.ts'
+import { hasHateTerm, looksLikeLink } from './textRules.ts'
 
 const ROOM_HOSTS = ['meet.google.com', 'zoom.us', 'teams.microsoft.com', 'teams.live.com', 'youtube.com', 'youtu.be']
 const MINUTE = 60_000
+
+/**
+ * A sala tem de ser a sala, não um desvio: páginas de redirecionamento dos
+ * próprios serviços (youtube.com/redirect, o lançador do Teams) e qualquer
+ * parâmetro que carregue outro endereço levariam o link de confiança para
+ * fora. O app confere de novo antes de abrir.
+ */
+export function roomUrl(value: string): string | null {
+  const href = safeHttpsUrl(value, ROOM_HOSTS)
+  if (!href) return null
+  const url = new URL(href)
+  let path: string
+  try {
+    path = decodeURIComponent(url.pathname)
+  } catch {
+    return null
+  }
+  if (/^\/+(redirect|attribution_link|linkredirect|url|dl\/launcher|signin|login|logout)\b/i.test(path)) return null
+  for (const raw of url.searchParams.values()) {
+    const v = raw.replace(/[\p{Cf}\s]/gu, '')
+    // Endereço inteiro, caminho de outro host ou domínio solto num parâmetro é desvio.
+    if (/\/\/|\\|\/\\|^[a-z][\w+.-]*:/i.test(v) || /^[\w-]+(\.[\w-]+)+(\/|$)/.test(v)) return null
+  }
+  return href
+}
+
+/** O recado do encontro aparece para todos: link só do dono, como na conversa, e nada de ofensa. */
+function meetingNote(note: string | null | undefined, role: string): string | null {
+  const clean = note?.trim().slice(0, 200) || null
+  if (!clean) return null
+  if (role !== 'owner' && looksLikeLink(clean)) {
+    throw errors.invalid('POST_LINKS_NOT_ALLOWED', 'Recado com link', { userMessage: 'Links ficam com quem criou o clube.' })
+  }
+  if (hasHateTerm(clean)) throw textNotAllowed()
+  return clean
+}
 /** Dá para abrir a sala um pouco antes, para receber quem chega cedo. */
 const OPEN_EARLY_MS = 30 * MINUTE
 
@@ -33,8 +70,9 @@ export async function createMeeting(
   clubId: string,
   input: { startsAt: string; durationMinutes?: number; stageId?: string | null; note?: string | null },
 ) {
-  const { club: c } = await requireManager(db, accountId, clubId)
+  const { club: c, member } = await requireManager(db, accountId, clubId)
   requireWritable(c)
+  const note = meetingNote(input.note, member.role)
   const startsAt = new Date(input.startsAt)
   if (Number.isNaN(startsAt.getTime()) || startsAt.getTime() < Date.now() || startsAt.getTime() > Date.now() + 366 * 86_400_000) {
     throw errors.invalid('MEETING_TIME_INVALID', 'Data do encontro', { userMessage: 'Escolha uma data a partir de agora.' })
@@ -46,7 +84,7 @@ export async function createMeeting(
   }
   const [m] = await db
     .insert(clubMeeting)
-    .values({ clubId, startsAt, endsAt: new Date(startsAt.getTime() + minutes * MINUTE), stageId: input.stageId ?? null, note: input.note?.trim().slice(0, 200) || null, createdBy: accountId })
+    .values({ clubId, startsAt, endsAt: new Date(startsAt.getTime() + minutes * MINUTE), stageId: input.stageId ?? null, note, createdBy: accountId })
     .returning({ id: clubMeeting.id })
   return { id: m!.id }
 }
@@ -110,19 +148,20 @@ export async function rsvp(db: Database, accountId: string, clubId: string, meet
  * no aparelho de todos.
  */
 export async function openRoom(db: Database, accountId: string, clubId: string, meetingId: string, input: { roomUrl: string; note?: string | null }) {
-  const { club: c } = await requireManager(db, accountId, clubId)
+  const { club: c, member } = await requireManager(db, accountId, clubId)
   requireWritable(c)
+  const note = meetingNote(input.note, member.role)
   const m = await meetingOfClub(db, clubId, meetingId)
   if (m.cancelledAt || m.closedAt) throw errors.conflict('MEETING_OVER', 'Encontro encerrado', { userMessage: 'Este encontro já aconteceu.' })
   const now = Date.now()
   if (now < m.startsAt.getTime() - OPEN_EARLY_MS || now > m.endsAt.getTime()) {
     throw errors.conflict('MEETING_NOT_NOW', 'Fora do horário do encontro', { userMessage: 'A sala abre perto da hora do encontro.' })
   }
-  const roomUrl = safeHttpsUrl(input.roomUrl, ROOM_HOSTS)
-  if (!roomUrl) throw errors.invalid('ROOM_URL_INVALID', 'Link de sala desconhecido', { userMessage: 'Use o link do Meet, Zoom, Teams ou YouTube.' })
+  const room = roomUrl(input.roomUrl)
+  if (!room) throw errors.invalid('ROOM_URL_INVALID', 'Link de sala desconhecido', { userMessage: 'Use o link do Meet, Zoom, Teams ou YouTube.' })
   const wasOpen = Boolean(m.openedAt)
   await db.transaction(async (tx) => {
-    await tx.update(clubMeeting).set({ roomUrl, openedAt: m.openedAt ?? new Date(), note: input.note?.trim().slice(0, 200) || m.note }).where(eq(clubMeeting.id, meetingId))
+    await tx.update(clubMeeting).set({ roomUrl: room, openedAt: m.openedAt ?? new Date(), note: note ?? m.note }).where(eq(clubMeeting.id, meetingId))
     // Trocar o link com a sala já aberta não avisa todo mundo de novo.
     if (!wasOpen) {
       const members = await tx.select({ id: clubMember.accountId }).from(clubMember).where(and(eq(clubMember.clubId, clubId), eq(clubMember.status, 'active')))

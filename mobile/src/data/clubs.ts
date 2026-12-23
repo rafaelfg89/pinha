@@ -162,6 +162,16 @@ export const removeMember = (id: string, publicId: string) => call<void>('DELETE
 // ---------- Convites ----------
 
 export const createInvite = (id: string) => call<{ code: string; expiresAt: string }>('POST', `/v1/clubs/${enc(id)}/invites`, {})
+export interface ActiveInvite {
+  id: string
+  createdAt: string
+  expiresAt: string
+  uses: number
+  maxUses: number
+}
+/** Convites que ainda valem, só para quem cuida. O código não volta: o servidor guarda só o hash. */
+export const listInvites = (id: string) => call<ActiveInvite[]>('GET', `/v1/clubs/${enc(id)}/invites`)
+export const revokeInvite = (id: string, inviteId: string) => call<void>('DELETE', `/v1/clubs/${enc(id)}/invites/${enc(inviteId)}`)
 export const previewInvite = (code: string) => call<InvitePreview>('GET', `/v1/clubs/invites/${enc(code)}`)
 export const acceptInvite = (code: string) => call<{ clubId: string; membership: Membership }>('POST', `/v1/clubs/invites/${enc(code)}/accept`, {})
 
@@ -216,6 +226,7 @@ export function clubErrorKey(err: unknown): string {
     'POST_LINKS_NOT_ALLOWED', 'POST_LENGTH', 'PROFILE_NAME_INVALID', 'PROFILE_REQUIRED', 'CLUBS_ADULTS_ONLY', 'CLUB_RULES_REQUIRED',
     'CLUB_CREATE_REQUIRES_CLOUD', 'CLUB_NAME_INVALID', 'CLUB_SCHEDULE_INVALID', 'CLUB_OWNER_LIMIT', 'CLUB_OWNER_CANNOT_LEAVE',
     'MEETING_NOT_NOW', 'ROOM_URL_INVALID', 'MEETING_TIME_INVALID', 'MEETING_OVER', 'REPORT_OWN_POST', 'BLOCK_SELF', 'POST_UNDER_REVIEW',
+    'NAME_RESERVED', 'TEXT_NOT_ALLOWED',
   ]
   return known.includes(err.code) ? `clubs.error.${err.code}` : 'clubs.error.generic'
 }
@@ -269,4 +280,28 @@ export function safeExternalUrl(value: string, hosts?: string[]): string | null 
   } catch {
     return null
   }
+}
+
+/**
+ * A sala tem de ser a sala: sem página de desvio do próprio serviço
+ * (youtube.com/redirect, o lançador do Teams) nem parâmetro que carregue
+ * outro endereço. Mesma regra do servidor (api/src/modules/meetings.ts).
+ */
+export function safeRoomUrl(value: string): string | null {
+  const href = safeExternalUrl(value, ROOM_HOSTS)
+  if (!href) return null
+  const url = new URL(href)
+  let path: string
+  try {
+    path = decodeURIComponent(url.pathname)
+  } catch {
+    return null
+  }
+  if (/^\/+(redirect|attribution_link|linkredirect|url|dl\/launcher|signin|login|logout)\b/i.test(path)) return null
+  for (const raw of url.searchParams.values()) {
+    const v = raw.replace(/[\p{Cf}\s]/gu, '')
+    // Endereço inteiro, caminho de outro host ou domínio solto num parâmetro é desvio.
+    if (/\/\/|\\|\/\\|^[a-z][\w+.-]*:/i.test(v) || /^[\w-]+(\.[\w-]+)+(\/|$)/.test(v)) return null
+  }
+  return href
 }
