@@ -100,7 +100,10 @@ async function managersOf(db: Database | Transaction, clubId: string): Promise<s
 
 // ---------------------------------------------------------------- perfil
 
-const nameShape = (v: string) => v.trim().replace(/\s+/g, ' ')
+// Sem caractere de controle, de direção (bidi) nem de largura zero: eles escondem ou invertem o nome na tela.
+const nameShape = (v: string) => v.replace(/[\p{Cc}\p{Cf}]/gu, '').trim().replace(/\s+/g, ' ')
+/** Nome que parece link: vai para o aviso no celular de todo mundo, então não pode levar a lugar nenhum. */
+const LOOKS_LIKE_LINK = /https?:|www\.|@|\b[a-z0-9-]+\.(com|net|org|br|io|me|ly|app|link|site|shop|store|info|co|xyz|gg)(\/|\b)/i
 
 export async function getProfile(db: Database | Transaction, accountId: string) {
   const [row] = await db
@@ -121,7 +124,7 @@ export async function saveProfile(
   input: { displayName: string; avatar: number; adultConfirmed: boolean; rulesAccepted: boolean },
 ) {
   const displayName = nameShape(input.displayName)
-  if (displayName.length < 2 || displayName.length > 30 || /https?:|www\.|@/i.test(displayName)) {
+  if (displayName.length < 2 || displayName.length > 30 || LOOKS_LIKE_LINK.test(displayName)) {
     throw errors.invalid('PROFILE_NAME_INVALID', 'Nome público fora do padrão', { userMessage: 'Escolha um nome de 2 a 30 letras, sem links.' })
   }
   if (!Number.isInteger(input.avatar) || input.avatar < 1 || input.avatar > 6) {
@@ -167,7 +170,9 @@ function checkBook(book: BookInput, stages: StageInput[]) {
     if (s.firstChapter !== previousLast + 1 || s.lastChapter < s.firstChapter || s.lastChapter > book.chapters) {
       throw bad('Etapas fora de ordem', 'Cada etapa começa no capítulo seguinte ao da anterior.')
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(s.dueOn) || s.dueOn <= previousDue) throw bad('Datas fora de ordem', 'As datas das etapas precisam seguir em frente.')
+    // Data que existe de verdade: "2026-02-31" passava pelo formato e derrubava o banco com 500.
+    const real = /^\d{4}-\d{2}-\d{2}$/.test(s.dueOn) && new Date(`${s.dueOn}T12:00:00Z`).toISOString().slice(0, 10) === s.dueOn
+    if (!real || s.dueOn <= previousDue) throw bad('Datas fora de ordem', 'As datas das etapas precisam seguir em frente.')
     previousLast = s.lastChapter
     previousDue = s.dueOn
   }
@@ -184,7 +189,9 @@ export async function createClub(
   }
   await requireProfile(db, accountId)
   const name = nameShape(input.name)
-  if (name.length < 3 || name.length > 60) throw errors.invalid('CLUB_NAME_INVALID', 'Nome do clube', { userMessage: 'Dê ao clube um nome de 3 a 60 letras.' })
+  if (name.length < 3 || name.length > 60 || LOOKS_LIKE_LINK.test(name)) {
+    throw errors.invalid('CLUB_NAME_INVALID', 'Nome do clube', { userMessage: 'Dê ao clube um nome de 3 a 60 letras, sem links.' })
+  }
   const about = input.about ? input.about.trim().slice(0, 280) : null
   checkBook(input.book, input.stages)
 
@@ -334,6 +341,8 @@ export async function listMembers(db: Database, accountId: string, clubId: strin
     .innerJoin(publicProfile, eq(publicProfile.accountId, clubMember.accountId))
     .where(and(eq(clubMember.clubId, clubId), inArray(clubMember.status, me.role === 'member' ? ['active'] : ['active', 'pending', 'waitlisted'])))
     .orderBy(asc(clubMember.joinedAt))
+    // Pedidos e lista de espera não têm teto: a lista para a tela tem.
+    .limit(500)
   return rows.map(({ shareProgress, progressChapter, ...r }) => ({ ...r, progressChapter: shareProgress ? progressChapter : null }))
 }
 
@@ -346,6 +355,31 @@ export async function createInvite(db: Database, accountId: string, clubId: stri
   const expiresAt = new Date(Date.now() + Math.min(Math.max(input.days ?? INVITE_DAYS, 1), 30) * DAY)
   await db.insert(clubInvite).values({ clubId, codeHash: hashCode(code), createdBy: accountId, maxUses: Math.min(Math.max(input.maxUses ?? 25, 1), 100), expiresAt })
   return { code, expiresAt: expiresAt.toISOString() }
+}
+
+/** Os convites que ainda valem, para quem cuida revogar um que vazou. O código não volta: só o hash fica guardado. */
+export async function listInvites(db: Database, accountId: string, clubId: string) {
+  await requireManager(db, accountId, clubId)
+  const rows = await db
+    .select()
+    .from(clubInvite)
+    .where(and(eq(clubInvite.clubId, clubId), isNull(clubInvite.revokedAt), gt(clubInvite.expiresAt, new Date())))
+    .orderBy(desc(clubInvite.createdAt))
+    .limit(50)
+  return rows
+    .filter((r) => r.uses < r.maxUses)
+    .map((r) => ({ id: r.id, createdAt: r.createdAt.toISOString(), expiresAt: r.expiresAt.toISOString(), uses: r.uses, maxUses: r.maxUses }))
+}
+
+/** Revoga um convite: quem tem o código não entra mais. Quem já entrou continua. */
+export async function revokeInvite(db: Database, accountId: string, clubId: string, inviteId: string) {
+  await requireManager(db, accountId, clubId)
+  const done = await db
+    .update(clubInvite)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(clubInvite.id, inviteId), eq(clubInvite.clubId, clubId), isNull(clubInvite.revokedAt)))
+    .returning({ id: clubInvite.id })
+  if (done.length === 0) throw inviteInvalid()
 }
 
 /** Convite vencido, esgotado ou de clube encerrado: a mesma resposta, sem dizer qual. */
@@ -486,12 +520,16 @@ export async function leaveClub(db: Database, accountId: string, clubId: string)
  * paga clique vindo de app, e o certo é apontar para a página do criador.
  */
 export async function setBookLinks(db: Database, accountId: string, clubId: string, links: Array<{ label: string; url: string; partnership: boolean }>) {
-  const { club: c } = await requireManager(db, accountId, clubId)
+  // Só quem criou: os links de parceria são a comissão dele (docs/CLUBES-DE-LEITURA.md).
+  const { club: c, member } = await requireManager(db, accountId, clubId)
+  if (member.role !== 'owner') throw errors.forbidden('CLUB_OWNER_ONLY', 'Só o dono põe onde comprar', { userMessage: 'Só quem criou o clube pode mudar onde comprar.' })
   requireWritable(c)
   if (links.length > 3) throw errors.invalid('BOOK_LINKS_LIMIT', 'Até três links', { userMessage: 'Coloque até três lugares para comprar.' })
   const clean = links.map((l) => {
     const url = safeHttpsUrl(l.url)
-    const label = l.label.trim()
+    // Domínio em punycode (xn--) é o disfarce clássico de uma loja falsa com letra parecida.
+    if (url && new URL(url).hostname.split('.').some((p) => p.startsWith('xn--'))) throw errors.invalid('BOOK_LINK_INVALID', 'Domínio com caracteres disfarçados', { userMessage: 'Use o endereço normal da loja.' })
+    const label = nameShape(l.label)
     if (!url || !label || label.length > 40) throw errors.invalid('BOOK_LINK_INVALID', 'Link inválido', { userMessage: 'Use um endereço que comece com https://.' })
     return { label, url, partnership: l.partnership }
   })

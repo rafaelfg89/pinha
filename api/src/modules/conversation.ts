@@ -119,7 +119,8 @@ export async function createPost(db: Database, accountId: string, clubId: string
   await stageOfClub(db, clubId, stageId)
   const body = input.body.trim()
   if (!body || body.length > 2000) throw errors.invalid('POST_LENGTH', 'Mensagem vazia ou longa demais', { userMessage: 'Escreva uma mensagem de até 2.000 letras.' })
-  if (member.role === 'member' && LINK.test(body)) {
+  // Link na conversa é só de quem criou o clube (docs/CLUBES-DE-LEITURA.md), como os de onde comprar.
+  if (member.role !== 'owner' && LINK.test(body)) {
     throw errors.invalid('POST_LINKS_NOT_ALLOWED', 'Participante não manda link', { userMessage: 'Links ficam com quem cuida do clube. Conte com as suas palavras.' })
   }
   let replyAuthor: string | null = null
@@ -144,6 +145,11 @@ export async function deleteOwnPost(db: Database, accountId: string, clubId: str
   await requireMember(db, accountId, clubId)
   const post = await postOfClub(db, clubId, postId)
   if (post.authorId !== accountId) throw errors.forbidden('POST_NOT_YOURS', 'Mensagem de outra pessoa')
+  // Denunciada ou já oculta, a mensagem é prova: o autor não apaga o que a moderação precisa ler.
+  const [open] = await db.select({ id: contentReport.id }).from(contentReport).where(and(eq(contentReport.postId, postId), eq(contentReport.status, 'open'))).limit(1)
+  if (post.hiddenAt || open) {
+    throw errors.conflict('POST_UNDER_REVIEW', 'Mensagem com a moderação', { userMessage: 'Esta mensagem está com a moderação e não pode ser apagada agora.' })
+  }
   await db.delete(clubPost).where(eq(clubPost.id, postId))
 }
 

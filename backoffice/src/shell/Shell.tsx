@@ -9,14 +9,18 @@ import { endSession } from '../lib/session.ts'
 import { forgetAccount } from '../lib/google.ts'
 import './Shell.css'
 
-const NAV = [
+// Denúncias, clubes e acessos abrem conteúdo ou dado de segurança: só administrador.
+const NAV: Array<{ to: string; label: string; code: string; adminOnly?: boolean }> = [
   { to: '/', label: 'Visão geral', code: 'B01' },
   { to: '/retention', label: 'Retenção e funis', code: 'B02' },
   { to: '/users', label: 'Usuários', code: 'B03' },
+  { to: '/reports', label: 'Denúncias', code: 'BK1', adminOnly: true },
+  { to: '/clubs', label: 'Clubes', code: 'BK2', adminOnly: true },
   { to: '/health', label: 'Saúde do app', code: 'B04' },
   { to: '/subscriptions', label: 'Assinaturas', code: 'B05' },
   { to: '/privacy', label: 'Privacidade e dados', code: 'B06' },
   { to: '/reading', label: 'Leitura', code: 'B07' },
+  { to: '/access', label: 'Acessos', code: 'B08', adminOnly: true },
 ]
 
 export function Shell(props: { admin: Admin }) {
@@ -31,7 +35,7 @@ export function Shell(props: { admin: Admin }) {
           </div>
         </div>
         <nav aria-label="Telas">
-          {NAV.map((item) => (
+          {NAV.filter((item) => !item.adminOnly || props.admin.role === 'admin').map((item) => (
             <NavLink key={item.to} to={item.to} end={item.to === '/'} className="shell__link">
               <span className="shell__code">{item.code}</span>
               {item.label}

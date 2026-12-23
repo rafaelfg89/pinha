@@ -30,6 +30,7 @@ const PRODUCTION = {
   PUBLIC_API_URL: 'https://api.example.com',
   CORS_ORIGINS: 'https://backoffice.example.com',
   GOOGLE_CLIENT_IDS: 'web.apps.googleusercontent.com',
+  ADMIN_EMAILS: 'dono@example.com',
 }
 
 function boot(vars: Record<string, string>) {
@@ -49,6 +50,16 @@ describe('env: travas da partida', () => {
   it('sobe em development com a configuração mínima', () => {
     const r = boot({ NODE_ENV: 'development' })
     assert.equal(r.code, 0, r.stderr)
+  })
+
+  it('em produção, o backoffice precisa da lista de e-mails (sem ela, ninguém sabe quem entra)', () => {
+    const { ADMIN_EMAILS: _, ...withoutList } = PRODUCTION
+    const r = boot(withoutList)
+    assert.equal(r.code, 1)
+    assert.match(r.stderr, /ADMIN_EMAILS/)
+    const bad = boot({ ...PRODUCTION, ADMIN_EMAILS: 'dono@example.com,não-é-email' })
+    assert.equal(bad.code, 1)
+    assert.match(bad.stderr, /ADMIN_EMAILS/)
   })
 
   it('não sobe sem NODE_ENV (antes o padrão era development e desligava as travas)', () => {

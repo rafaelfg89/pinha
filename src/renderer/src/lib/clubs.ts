@@ -62,6 +62,9 @@ export const removeMember = (id: string, publicId: string): Promise<void> => cal
 
 export const createInvite = (id: string): Promise<{ code: string; expiresAt: string }> => call('POST', `/v1/clubs/${enc(id)}/invites`, {})
 export const previewInvite = (code: string): Promise<InvitePreview> => call('GET', `/v1/clubs/invites/${enc(code)}`)
+export const listInvites = (id: string): Promise<{ id: string; createdAt: string; expiresAt: string; uses: number; maxUses: number }[]> =>
+  call('GET', `/v1/clubs/${enc(id)}/invites`)
+export const revokeInvite = (id: string, inviteId: string): Promise<void> => call('DELETE', `/v1/clubs/${enc(id)}/invites/${enc(inviteId)}`)
 export const acceptInvite = (code: string): Promise<{ clubId: string; membership: Membership }> =>
   call('POST', `/v1/clubs/invites/${enc(code)}/accept`, {})
 

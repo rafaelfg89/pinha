@@ -171,6 +171,25 @@ export function Modal({ labelledBy, describedBy, role = 'dialog', className = ''
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Um botão que fica desativado enquanto espera a resposta solta o foco para a página: o Esc
+  // ainda precisa fechar a moldura de cima, e o Tab precisa voltar para dentro dela.
+  useEffect(() => {
+    const veil = veilRef.current
+    if (!veil) return
+    const onKey = (e: KeyboardEvent): void => {
+      if (stack.at(-1) !== veil || veil.contains(document.activeElement)) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onCloseRef.current()
+      } else if (e.key === 'Tab') {
+        e.preventDefault()
+        cardRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
+
   const keyDown = (e: React.KeyboardEvent): void => {
     // Atalhos das telas de trás (setas do leitor, Esc da busca) não valem enquanto o diálogo está aberto.
     e.stopPropagation()

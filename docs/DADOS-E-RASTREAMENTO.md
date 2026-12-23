@@ -80,6 +80,7 @@ O schema completo está em [`api/src/db/schema.ts`](../api/src/db/schema.ts). Pa
 | `terms_acceptance` | que versão dos termos cada conta aceitou, e quando |
 | `analytics_rejection` | `(day, reason, event_name) → count`: eventos recusados, sem o conteúdo |
 | `admin_audit` | `at`, administrador, `action`, alvo (pseudônimo), IP, detalhe sem dado pessoal |
+| `admin_access_log` | todo pedido ao backoffice, aceito ou recusado: quando, desfecho, rota, status, código do erro, administrador, IP, navegador e, só na entrada recusada, o e-mail que tentou (cifrado). 12 meses |
 | `privacy_request` | pedidos de exportação e exclusão atendidos (app, backoffice ou retenção), pelo pseudônimo |
 
 - **Retenção:** eventos brutos por **12 meses**. O laço de hora em hora recalcula `daily_metrics` dos últimos três dias (evento chega atrasado da fila offline) e apaga a partição do mês inteiro depois de 12 meses — antes, garante o agregado dela.
@@ -110,7 +111,7 @@ Não é analytics: é conteúdo e participação, e segue a regra da conta.
 
 ## 7. Backoffice
 
-Sete telas. As seis primeiras estão no Figma, na página **08 · Backoffice**; a de Leitura ainda não:
+Dez telas. As seis primeiras estão no Figma, na página **08 · Backoffice**; Denúncias e Clubes estão na página **Clubes de leitura** (BK1, BK2); Leitura e Acessos ainda não:
 
 | Tela | O que mostra |
 |---|---|
@@ -121,11 +122,14 @@ Sete telas. As seis primeiras estão no Figma, na página **08 · Backoffice**; 
 | **Assinaturas** | assinantes por loja, receita recorrente, motivos de cancelamento |
 | **Leitura** (B07) | tempo médio por dia lido, dias lidos, livros por conta, concluídos no ano e livros mais lidos. Médias só a partir de 5 contas, título só com 5 leitores ou mais, e nunca ligado a uma conta |
 | **Privacidade e dados** | lista fechada, pedidos LGPD, registro de auditoria |
+| **Denúncias** (BK1) | fila por prazo de 2 dias úteis, sem texto; ao abrir, a mensagem e as três anteriores da etapa, por pseudônimo, e a decisão (ocultar, advertir, remover do clube, suspender o clube, arquivar). Só administrador, sempre auditado |
+| **Clubes** (BK2) | clubes por nome, tipo, dono (pseudônimo), tamanho, mensagens em 30 dias e denúncias abertas; ao abrir, livro, etapa e atividade (encontros, denúncias, entradas), nunca mensagem; suspender e reativar com motivo. Só administrador, sempre auditado |
+| **Acessos** (B08) | quem entrou e quem tentou: entradas, entradas recusadas (com o e-mail que tentou), tokens inválidos, pedidos sem permissão, caminhos inexistentes, com IP e navegador, e o total de recusas nas últimas 24 horas. Só administrador |
 
 **Como ficou (as mesmas ferramentas do Bardofolk):**
 - React 19 + Vite, site estático próprio (`backoffice/`), lendo só `/v1/admin/*` da API (Fastify).
 - Consultas SQL diretas (`api/src/modules/metrics.ts`).
-- Login de administrador **com Google e lista fechada** (`admin_account`), sessão de 8 horas sem renovação. Papéis: `admin` (abre, exporta, exclui) e `analista` (só números agregados). No registro de auditoria, o analista vê data, nome de quem agiu, ação e alvo (pseudônimo); IP, e-mail da equipe e o detalhe (como o motivo de uma exclusão) saem só para `admin`, também na API. A passkey ficou para depois: cabe no mesmo ponto sem mexer nas telas.
+- Login de administrador **com Google e duas listas fechadas**: `admin_account` e a variável `ADMIN_EMAILS` do servidor (por enquanto, só o e-mail do dono do produto), com e-mail verificado pelo Google; sessão de 8 horas sem renovação. Todo pedido, inclusive o recusado, fica em `admin_access_log`. Papéis: `admin` (abre, exporta, exclui) e `analista` (só números agregados). No registro de auditoria, o analista vê data, nome de quem agiu, ação e alvo (pseudônimo); IP, e-mail da equipe e o detalhe (como o motivo de uma exclusão) saem só para `admin`, também na API. A passkey ficou para depois: cabe no mesmo ponto sem mexer nas telas.
 - Toda ação sensível (entrar, abrir o detalhe de um usuário, exportar, excluir, mudar a equipe) vai para `admin_audit`.
 
 ## 8. Onde roda (decisão pendente)

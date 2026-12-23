@@ -215,7 +215,7 @@ export function clubErrorKey(err: unknown): string {
     'CLUB_NOT_FOUND', 'CLUB_MANAGER_ONLY', 'CLUB_OWNER_ONLY', 'CLUB_READ_ONLY', 'CLUB_SUSPENDED', 'CLUB_FULL', 'INVITE_INVALID',
     'POST_LINKS_NOT_ALLOWED', 'POST_LENGTH', 'PROFILE_NAME_INVALID', 'PROFILE_REQUIRED', 'CLUBS_ADULTS_ONLY', 'CLUB_RULES_REQUIRED',
     'CLUB_CREATE_REQUIRES_CLOUD', 'CLUB_NAME_INVALID', 'CLUB_SCHEDULE_INVALID', 'CLUB_OWNER_LIMIT', 'CLUB_OWNER_CANNOT_LEAVE',
-    'MEETING_NOT_NOW', 'ROOM_URL_INVALID', 'MEETING_TIME_INVALID', 'MEETING_OVER', 'REPORT_OWN_POST', 'BLOCK_SELF',
+    'MEETING_NOT_NOW', 'ROOM_URL_INVALID', 'MEETING_TIME_INVALID', 'MEETING_OVER', 'REPORT_OWN_POST', 'BLOCK_SELF', 'POST_UNDER_REVIEW',
   ]
   return known.includes(err.code) ? `clubs.error.${err.code}` : 'clubs.error.generic'
 }
@@ -245,4 +245,28 @@ export function splitSchedule(chapters: number, count: number, start: Date, ever
     first = last + 1
   }
   return out
+}
+
+// ---------- Links que abrem fora do app ----------
+
+/** Salas aceitas, as mesmas do servidor (api/src/modules/meetings.ts). */
+export const ROOM_HOSTS = ['meet.google.com', 'zoom.us', 'teams.microsoft.com', 'teams.live.com', 'youtube.com', 'youtu.be']
+
+/**
+ * O endereço só sai do app se for https de um domínio de verdade: sem usuário e senha, sem IP,
+ * sem localhost, sem punycode e, com `hosts`, só daquela lista. O servidor já confere; esta é a
+ * segunda barreira, para dado antigo ou uma regressão lá não virar um `intent:` aqui.
+ */
+export function safeExternalUrl(value: string, hosts?: string[]): string | null {
+  try {
+    const url = new URL(value)
+    const host = url.hostname.toLowerCase()
+    if (url.protocol !== 'https:' || url.username || url.password) return null
+    if (/^[\d.]+$/.test(host) || host.includes(':') || !host.includes('.') || host === 'localhost') return null
+    if (host.split('.').some(p => p.startsWith('xn--'))) return null
+    if (hosts && !hosts.some(h => host === h || host.endsWith('.' + h))) return null
+    return url.href
+  } catch {
+    return null
+  }
 }

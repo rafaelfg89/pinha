@@ -19,6 +19,8 @@ const RULES = ['spoilers', 'respect', 'links', 'report'] as const
 // Nos clubes a pessoa aparece só com o nome que escolher e um avatar
 // ilustrado; o e-mail e a foto da conta nunca aparecem. `next` é para onde
 // seguir depois (criar clube, aceitar convite).
+const SAFE_NEXT = /^\/clubs\/invite\/[A-Za-z0-9_-]{10,20}$/
+
 export default function ClubProfileScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>()
   const { t } = useI18n()
@@ -55,7 +57,8 @@ export default function ClubProfileScreen() {
     setSaving(true)
     try {
       await saveProfile(name, avatar)
-      if (next) router.replace(next as Href)
+      // Só volta para um convite do próprio app: `next` vem do link e poderia apontar para um site.
+      if (next && SAFE_NEXT.test(next)) router.replace(next as Href)
       else router.back()
     } catch (e) {
       toast({ message: t(clubErrorKey(e)) })

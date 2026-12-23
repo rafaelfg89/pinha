@@ -468,7 +468,8 @@ export interface FolioApi {
     setReminders(meeting: ReminderMeeting, choice: MeetingReminders): Promise<MeetingReminders | null>
     /** Alvo que abriu o app (link de convite), entregue uma vez. */
     takePending(): Promise<ClubTarget | null>
-    openExternal(url: string): Promise<void>
+    /** Abre no navegador; `room` aceita só os serviços de chamada da lista. */
+    openExternal(url: string, kind?: 'room' | 'link'): Promise<void>
     copy(text: string): Promise<void>
   }
   cloud: {

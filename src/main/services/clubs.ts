@@ -57,17 +57,46 @@ function trustedCover(url: string): boolean {
   }
 }
 
+/** Lê o corpo até o teto; passou dele, desiste sem guardar o resto na memória. */
+async function readCapped(res: Response, max: number): Promise<Buffer | null> {
+  const reader = res.body?.getReader()
+  if (!reader) return null
+  const parts: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > max) {
+      await reader.cancel().catch(() => {})
+      return null
+    }
+    parts.push(value)
+  }
+  return Buffer.concat(parts)
+}
+
 /** A capa do livro do clube como data URL (a tela não busca nada fora do app). */
 export async function clubCover(url: unknown): Promise<string | null> {
   if (typeof url !== 'string' || !trustedCover(url)) return null
   if (covers.has(url)) return covers.get(url)!
   let result: string | null = null
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) })
-    const type = /^image\/(jpeg|png|webp|gif)\b/.exec(res.headers.get('content-type') ?? '')?.[0]
-    if (res.ok && type && trustedCover(res.url || url)) {
-      const bytes = Buffer.from(await res.arrayBuffer())
-      if (bytes.length && bytes.length <= MAX_COVER_BYTES) result = `data:${type};base64,${bytes.toString('base64')}`
+    // Cada salto conferido: um redirecionamento não leva o processo principal para a rede local.
+    let target = url
+    let res: Response | null = null
+    for (let hop = 0; hop < 4; hop++) {
+      res = await fetch(target, { redirect: 'manual', signal: AbortSignal.timeout(10_000) })
+      const next = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
+      if (!next) break
+      target = new URL(next, target).href
+      if (!trustedCover(target)) return null
+      res = null
+    }
+    const type = /^image\/(jpeg|png|webp|gif)\b/.exec(res?.headers.get('content-type') ?? '')?.[0]
+    if (res?.ok && type && Number(res.headers.get('content-length') ?? 0) <= MAX_COVER_BYTES) {
+      const bytes = await readCapped(res, MAX_COVER_BYTES)
+      if (bytes?.length) result = `data:${type};base64,${bytes.toString('base64')}`
     }
   } catch {
     return null // sem internet: tenta de novo na próxima vez
@@ -202,6 +231,8 @@ const QUARTER = 15 * 60_000
 let reminderTimer: ReturnType<typeof setInterval> | null = null
 
 interface StoredReminder extends ReminderMeeting, MeetingReminders {
+  /** De quem é o lembrete: com outra conta (ou ninguém) no computador, ele não aparece. */
+  accountId: string
   /** Lembretes que já saíram. */
   fired: ('day' | 'quarter')[]
 }
@@ -221,12 +252,13 @@ function writeReminders(all: Record<string, StoredReminder>): void {
 export function getReminders(meetingId: unknown): MeetingReminders | null {
   if (typeof meetingId !== 'string') return null
   const r = readReminders()[meetingId]
+  if (r && r.accountId !== currentAccount) return null
   return r ? { dayBefore: r.dayBefore, quarterBefore: r.quarterBefore } : null
 }
 
 /** Guarda (ou tira, com os dois desligados) os lembretes de um encontro. */
 export function setReminders(meeting: ReminderMeeting, choice: MeetingReminders): MeetingReminders | null {
-  if (!meeting || typeof meeting.id !== 'string' || Number.isNaN(Date.parse(meeting.startsAt))) return null
+  if (!meeting || typeof meeting.id !== 'string' || Number.isNaN(Date.parse(meeting.startsAt)) || !currentAccount) return null
   const all = readReminders()
   if (!choice?.dayBefore && !choice?.quarterBefore) {
     delete all[meeting.id]
@@ -236,6 +268,7 @@ export function setReminders(meeting: ReminderMeeting, choice: MeetingReminders)
   const before = all[meeting.id]
   all[meeting.id] = {
     id: meeting.id,
+    accountId: currentAccount,
     clubId: String(meeting.clubId),
     clubName: String(meeting.clubName).slice(0, 80),
     startsAt: meeting.startsAt,
@@ -253,6 +286,14 @@ function checkReminders(): void {
   const now = Date.now()
   let changed = false
   for (const [id, r] of Object.entries(all)) {
+    // Lembrete de outra conta (ou de uma versão sem dono): sai sem avisar ninguém.
+    if (r.accountId !== currentAccount) {
+      if (!r.accountId || !currentAccount) {
+        delete all[id]
+        changed = true
+      }
+      continue
+    }
     const start = Date.parse(r.startsAt)
     if (now > start) {
       delete all[id]

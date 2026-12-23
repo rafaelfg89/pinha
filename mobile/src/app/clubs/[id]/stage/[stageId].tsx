@@ -93,7 +93,7 @@ export default function StageScreen() {
       }, fail)
     }
     if (choice === 'report') {
-      router.push({ pathname: '/clubs/[id]/report/[postId]', params: { id, postId: post.id, name, publicId: post.author.publicId } })
+      router.push({ pathname: '/clubs/[id]/report/[postId]', params: { id, postId: post.id, stageId } })
     }
   }
 

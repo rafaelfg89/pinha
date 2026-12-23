@@ -15,6 +15,8 @@
  *   DELETE /v1/clubs/:id/members/:publicId           tirar do clube
  *   PUT    /v1/clubs/:id/members/:publicId/moderator { moderator }   (dono)
  *   POST   /v1/clubs/:id/invites                     → { code, expiresAt }
+ *   GET    /v1/clubs/:id/invites                     convites que ainda valem (quem cuida)
+ *   DELETE /v1/clubs/:id/invites/:inviteId           revogar um convite (quem cuida)
  *   GET    /v1/clubs/invites/:code                   o que o convite mostra
  *   POST   /v1/clubs/invites/:code/accept            entrar
  *   PUT    /v1/clubs/:id/book/links                  onde comprar (até 3)
@@ -56,10 +58,12 @@ import {
   declineMember,
   getProfile,
   leaveClub,
+  listInvites,
   listMembers,
   listMyClubs,
   previewInvite,
   removeMember,
+  revokeInvite,
   saveProfile,
   setBookLinks,
   setModerator,
@@ -144,11 +148,6 @@ export async function clubRoutes(app: FastifyInstance) {
     const body = z.object({ links: z.array(z.object({ label: z.string().max(60), url: z.string().max(500), partnership: z.boolean().default(false) })).max(5) }).parse(req.body)
     return ok(await setBookLinks(db, me(req), clubParam.parse(req.params).id, body.links))
   })
-  app.post('/v1/clubs/:id/book/links/:linkId/click', async (req, reply) => {
-    const p = z.object({ id: uuid, linkId: uuid }).parse(req.params)
-    await countLinkClick(db, me(req), p.id, p.linkId)
-    return reply.status(204).send()
-  })
 
   // -------------------------------------------------------------- leitura
   app.get('/v1/clubs/:id/stages/:stageId/posts', async (req) => {
@@ -177,11 +176,6 @@ export async function clubRoutes(app: FastifyInstance) {
     const body = z.object({ meetings: z.boolean(), roomOpen: z.boolean(), messages: z.boolean(), invites: z.boolean() }).partial().parse(req.body)
     return ok(await setPreferences(db, me(req), body))
   })
-  app.post('/v1/push-tokens', async (req, reply) => {
-    const body = z.object({ token: z.string().min(20).max(4096), platform: z.enum(['android', 'ios']), locale: z.enum(['pt', 'en', 'es']).default('pt') }).parse(req.body)
-    await registerPushToken(db, me(req), body)
-    return reply.status(204).send()
-  })
   app.delete('/v1/push-tokens', async (req, reply) => {
     await removePushToken(db, me(req), z.object({ token: z.string().max(4096) }).parse(req.body).token)
     return reply.status(204).send()
@@ -192,6 +186,23 @@ export async function clubRoutes(app: FastifyInstance) {
     await writing.register(rateLimit, { max: 30, timeWindow: '1 minute', hook: 'preHandler', keyGenerator: (req) => `clubs:${req.account?.id ?? req.ip}` })
 
     writing.post('/v1/clubs', async (req) => ok(await createClub(db, me(req), createShape.parse(req.body))))
+    // Clique e aparelho também contam no teto: sem ele, dava para inflar a métrica da parceria e encher a fila do Firebase.
+    writing.post('/v1/clubs/:id/book/links/:linkId/click', async (req, reply) => {
+      const p = z.object({ id: uuid, linkId: uuid }).parse(req.params)
+      await countLinkClick(db, me(req), p.id, p.linkId)
+      return reply.status(204).send()
+    })
+    writing.post('/v1/push-tokens', async (req, reply) => {
+      const body = z.object({ token: z.string().min(20).max(4096), platform: z.enum(['android', 'ios']), locale: z.enum(['pt', 'en', 'es']).default('pt') }).parse(req.body)
+      await registerPushToken(db, me(req), body)
+      return reply.status(204).send()
+    })
+    writing.get('/v1/clubs/:id/invites', async (req) => ok(await listInvites(db, me(req), clubParam.parse(req.params).id)))
+    writing.delete('/v1/clubs/:id/invites/:inviteId', async (req, reply) => {
+      const p = z.object({ id: uuid, inviteId: uuid }).parse(req.params)
+      await revokeInvite(db, me(req), p.id, p.inviteId)
+      return reply.status(204).send()
+    })
     writing.post('/v1/clubs/:id/invites', async (req) => {
       const body = z.object({ maxUses: z.number().int().optional(), days: z.number().int().optional() }).parse(req.body ?? {})
       return ok(await createInvite(db, me(req), clubParam.parse(req.params).id, body))

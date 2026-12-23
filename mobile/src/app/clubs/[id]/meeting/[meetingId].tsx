@@ -12,7 +12,7 @@ import { useToast } from '@/components/Toast'
 import { Toggle } from '@/components/ui'
 import { useRemote } from '@/components/useRemote'
 import { askNotices, cancelMeetingReminders, noticesAllowed, remindersFor, scheduleMeetingReminders, shouldAskNotices, type ReminderChoice } from '@/data/clubNotices'
-import { closeRoom, clubErrorKey, getClub, getMeeting, openRoom, rsvp } from '@/data/clubs'
+import { closeRoom, clubErrorKey, getClub, getMeeting, openRoom, ROOM_HOSTS, rsvp, safeExternalUrl } from '@/data/clubs'
 import { intlLocale, useI18n } from '@/i18n'
 import { READABLE_WIDTH, useWindowLayout } from '@/theme/layout'
 import { radius, type } from '@/theme/tokens'
@@ -139,7 +139,10 @@ export default function MeetingScreen() {
 
           {live && m.roomUrl ? (
             <>
-              <Button label={t('clubs.meeting.enter')} onPress={() => void Linking.openURL(m.roomUrl!)} style={{ backgroundColor: c.ember, borderColor: c.ember }} />
+              <Button label={t('clubs.meeting.enter')} onPress={() => {
+                const url = safeExternalUrl(m.roomUrl!, ROOM_HOSTS)
+                if (url) void Linking.openURL(url)
+              }} style={{ backgroundColor: c.ember, borderColor: c.ember }} />
               {manager ? <Button label={t('clubs.meeting.closeRoom')} variant="secondary" arrow={false} disabled={busy} onPress={() => void close()} /> : null}
             </>
           ) : null}

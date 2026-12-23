@@ -3,7 +3,7 @@ import { after, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { and, eq, inArray } from 'drizzle-orm'
 import { closeConnection, db } from '../db/client.ts'
-import { club, clubInvite, clubMeeting, clubMember, contentReport, notification, notificationPreference } from '../db/schema.ts'
+import { club, clubInvite, clubMeeting, clubMember, clubPost, contentReport, notification, notificationPreference, pushToken } from '../db/schema.ts'
 import { DomainError } from '../lib/http.ts'
 import { cleanupAccounts, deleteAccountRow, grantCloud, makeAccount } from '../test/helpers.ts'
 import { deleteAccount } from './account.ts'
@@ -14,17 +14,19 @@ import {
   clubDetail,
   createClub,
   createInvite,
+  listInvites,
   listMembers,
   listMyClubs,
   previewInvite,
   removeMember,
+  revokeInvite,
   saveProfile,
   setBookLinks,
   updateMyMembership,
 } from './clubs.ts'
-import { blockPerson, createPost, listPosts, reportPost, toggleReaction } from './conversation.ts'
+import { blockPerson, createPost, deleteOwnPost, listPosts, reportPost, toggleReaction } from './conversation.ts'
 import { closeRoom, createMeeting, meetingDetail, openRoom, rsvp } from './meetings.ts'
-import { setPreferences } from './notifications.ts'
+import { MAX_PUSH_TOKENS, registerPushToken, setPreferences } from './notifications.ts'
 
 const code = (c: string) => (e: unknown) => e instanceof DomainError && e.code === c
 const clubs: string[] = []
@@ -309,6 +311,67 @@ describe('dono e conta', () => {
     ;[c] = await db.select().from(club).where(eq(club.id, clubId))
     assert.equal(c!.status, 'active')
     assert.equal(c!.ownerLapsedAt, null)
+  })
+
+  it('auditoria 22/12: mensagem denunciada ou oculta não se apaga', async () => {
+    const o = await owner()
+    const a = await joined(o.clubId, o.id)
+    const [first] = await stages(o.clubId, o.id)
+    const reported = await createPost(db, a.id, o.clubId, first!.id, { body: 'Uma ofensa qualquer.' })
+    await reportPost(db, o.id, o.clubId, reported.id, { reason: 'offense' })
+    await assert.rejects(deleteOwnPost(db, a.id, o.clubId, reported.id), code('POST_UNDER_REVIEW'))
+    const hidden = await createPost(db, a.id, o.clubId, first!.id, { body: 'Outra.' })
+    await db.update(clubPost).set({ hiddenAt: new Date() }).where(eq(clubPost.id, hidden.id))
+    await assert.rejects(deleteOwnPost(db, a.id, o.clubId, hidden.id), code('POST_UNDER_REVIEW'))
+    const free = await createPost(db, a.id, o.clubId, first!.id, { body: 'Esta pode sair.' })
+    await deleteOwnPost(db, a.id, o.clubId, free.id)
+  })
+
+  it('auditoria 22/12: links só de quem criou, sem domínio disfarçado', async () => {
+    const o = await owner()
+    const m = await joined(o.clubId, o.id, 'Moderadora')
+    await db.update(clubMember).set({ role: 'moderator' }).where(and(eq(clubMember.clubId, o.clubId), eq(clubMember.accountId, m.id)))
+    const [first] = await stages(o.clubId, o.id)
+    await assert.rejects(createPost(db, m.id, o.clubId, first!.id, { body: 'compre em loja.com' }), code('POST_LINKS_NOT_ALLOWED'))
+    await assert.rejects(setBookLinks(db, m.id, o.clubId, [{ label: 'Loja', url: 'https://loja.com.br/livro', partnership: true }]), code('CLUB_OWNER_ONLY'))
+    await assert.rejects(setBookLinks(db, o.id, o.clubId, [{ label: 'Amazon', url: 'https://xn--amzon-hra.com/livro', partnership: false }]), code('BOOK_LINK_INVALID'))
+  })
+
+  it('auditoria 22/12: nomes sem link nem caractere invisível; data que não existe é recusada', async () => {
+    const p = await person('Pa\u202Eula\u200B')
+    const profile = await saveProfile(db, p.id, { displayName: 'Pa\u202Eula\u200B', avatar: 1, adultConfirmed: true, rulesAccepted: true })
+    assert.equal(profile.displayName, 'Paula')
+    await assert.rejects(saveProfile(db, p.id, { displayName: 'golpe.xyz', avatar: 1, adultConfirmed: true, rulesAccepted: true }), code('PROFILE_NAME_INVALID'))
+    await grantCloud(p.id)
+    await assert.rejects(createClub(db, p.id, { name: 'Pinha Book: confirme em x.co', joinPolicy: 'invite', book: BOOK, stages: STAGES }), code('CLUB_NAME_INVALID'))
+    await assert.rejects(
+      createClub(db, p.id, { name: 'Clube de fevereiro', joinPolicy: 'invite', book: BOOK, stages: [{ firstChapter: 1, lastChapter: 20, dueOn: '2027-02-31' }] }),
+      code('CLUB_SCHEDULE_INVALID'),
+    )
+  })
+
+  it('auditoria 22/12: quem cuida vê e revoga convites; revogado não vale', async () => {
+    const o = await owner()
+    const { code: c } = await createInvite(db, o.id, o.clubId)
+    const list = await listInvites(db, o.id, o.clubId)
+    assert.equal(list.length, 1)
+    assert.ok(!('code' in list[0]!), 'o código não volta na lista')
+    const a = await joined(o.clubId, o.id)
+    await assert.rejects(listInvites(db, a.id, o.clubId), code('CLUB_MANAGER_ONLY'))
+    await assert.rejects(revokeInvite(db, a.id, o.clubId, list[0]!.id), code('CLUB_MANAGER_ONLY'))
+    await revokeInvite(db, o.id, o.clubId, list[0]!.id)
+    await assert.rejects(previewInvite(db, c), code('INVITE_INVALID'))
+    await assert.rejects(revokeInvite(db, o.id, o.clubId, list[0]!.id), code('INVITE_INVALID'))
+  })
+
+  it('auditoria 22/12: no máximo 10 aparelhos por conta, sai o visto há mais tempo', async () => {
+    const p = await person()
+    for (let i = 0; i < MAX_PUSH_TOKENS + 3; i++) {
+      await registerPushToken(db, p.id, { token: `token-de-teste-${p.id}-${String(i).padStart(3, '0')}`, platform: 'android', locale: 'pt' })
+    }
+    const mine = await db.select().from(pushToken).where(eq(pushToken.accountId, p.id))
+    assert.equal(mine.length, MAX_PUSH_TOKENS)
+    assert.ok(!mine.some((t) => t.token.endsWith('-000')), 'o mais antigo saiu')
   })
 
   it('excluir a conta do dono encerra o clube; a denúncia fica, sem dono', async () => {

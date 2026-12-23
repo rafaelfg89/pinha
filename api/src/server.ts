@@ -8,6 +8,8 @@ import { env } from './env.ts'
 import { trustNearestProxies } from './lib/proxy.ts'
 import { registerErrorHandling } from './lib/http.ts'
 import { adminRoutes } from './routes/admin.ts'
+import { trackAdminAccess } from './modules/adminAccess.ts'
+import { db } from './db/client.ts'
 import { billingRoutes } from './routes/billing.ts'
 import { clubRoutes } from './routes/clubs.ts'
 import { eventRoutes } from './routes/events.ts'
@@ -106,6 +108,8 @@ export async function createServer() {
   })
 
   registerErrorHandling(app)
+  // Todo pedido ao backoffice fica registrado, inclusive o recusado.
+  trackAdminAccess(app, db)
 
   app.get('/health', async () => ({ status: 'ok' }))
 

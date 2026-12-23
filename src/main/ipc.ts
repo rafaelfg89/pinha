@@ -12,6 +12,7 @@ import * as sync from './services/sync'
 import * as cloud from './services/cloud'
 import * as lookup from './services/bookLookup'
 import * as clubs from './services/clubs'
+import { ROOM_HOSTS, safeExternalUrl } from '@shared/clubs'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { t } from './i18n'
@@ -300,8 +301,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
   handle('clubs:setReminders', (meeting, choice) => clubs.setReminders(meeting, choice))
   handle('clubs:takePending', () => clubs.takePendingTarget())
   // A sala do encontro e os links de compra abrem no navegador; só endereços da web.
-  handle('clubs:openExternal', (url) => {
-    if (typeof url === 'string' && /^https:\/\//i.test(url)) return shell.openExternal(url)
+  handle('clubs:openExternal', (url, kind) => {
+    const safe = typeof url === 'string' ? safeExternalUrl(url, kind === 'room' ? ROOM_HOSTS : undefined) : null
+    if (safe) return shell.openExternal(safe)
   })
   handle('clubs:copy', (text) => clipboard.writeText(String(text ?? '').slice(0, 2000)))
   // Pinha Cloud

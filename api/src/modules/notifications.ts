@@ -52,11 +52,20 @@ export async function setPreferences(db: Database, accountId: string, input: Par
 // ----------------------------------------------------------- aparelhos
 
 /** O mesmo aparelho em outra conta passa a ser dela: quem entrou por último recebe. */
+/** Aparelhos por conta: mais que isso é lixo ou abuso, e cada um vira uma chamada ao Firebase. */
+export const MAX_PUSH_TOKENS = 10
+
 export async function registerPushToken(db: Database, accountId: string, input: { token: string; platform: 'android' | 'ios'; locale: Locale }) {
-  await db
-    .insert(pushToken)
-    .values({ accountId, ...input })
-    .onConflictDoUpdate({ target: pushToken.token, set: { accountId, platform: input.platform, locale: input.locale, lastSeenAt: new Date() } })
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(pushToken)
+      .values({ accountId, ...input })
+      .onConflictDoUpdate({ target: pushToken.token, set: { accountId, platform: input.platform, locale: input.locale, lastSeenAt: new Date() } })
+    // Passou do teto: sai o aparelho visto há mais tempo.
+    const mine = await tx.select({ token: pushToken.token }).from(pushToken).where(eq(pushToken.accountId, accountId)).orderBy(desc(pushToken.lastSeenAt))
+    const extra = mine.slice(MAX_PUSH_TOKENS).map((t) => t.token)
+    if (extra.length) await tx.delete(pushToken).where(and(eq(pushToken.accountId, accountId), inArray(pushToken.token, extra)))
+  })
 }
 
 export async function removePushToken(db: Database, accountId: string, token: string) {

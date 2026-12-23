@@ -27,7 +27,8 @@
     "test:cloud-pc": "node --import ./src/test/setup.ts --env-file-if-exists=.env --experimental-strip-types --test-timeout=120000 --test scripts/test-cloud-pc.ts",
     "test:cloud-engine": "node --import ./src/test/setup.ts --env-file-if-exists=.env --experimental-strip-types --test-timeout=60000 --test scripts/test-cloud-engine.ts",
     "test:cloud-phone": "node --import ./src/test/setup.ts --env-file-if-exists=.env --experimental-strip-types --test-timeout=60000 --test scripts/test-cloud-phone.ts",
-    "smoke": "node --import ./src/test/setup.ts --env-file-if-exists=.env --experimental-strip-types scripts/smoke-test.ts"
+    "smoke": "node --import ./src/test/setup.ts --env-file-if-exists=.env --experimental-strip-types scripts/smoke-test.ts",
+    "probe:clubs": "node --env-file-if-exists=.env scripts/probe-clubs.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^10.1.0",

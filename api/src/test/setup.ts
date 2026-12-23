@@ -41,6 +41,8 @@ Object.assign(process.env, {
   STORAGE_MIN_FREE_BYTES: '1048576',
   UPLOAD_CHUNK_MAX_BYTES: '65536',
   ADMIN_DEV_LOGIN: 'false',
+  // Vazia: vale só a lista do banco. A trava da lista é testada com useTestAdminEmails.
+  ADMIN_EMAILS: '',
   ASAAS_API_KEY: 'test-asaas-key',
   ASAAS_API_URL: '',
   ASAAS_ENVIRONMENT: 'sandbox',
