@@ -370,6 +370,14 @@ barrar abreviação (`cap.5`, `p.ex.`) nem ponto sem espaço (`muito.Me`). A sal
 de encontro recusa página de desvio do serviço e parâmetro com outro endereço.
 O clique em link de compra conta uma vez por pessoa, link e dia.
 
+**Links de compra** ([`src/modules/bookStores.ts`](src/modules/bookStores.ts)).
+Qualquer página `https`, sem encurtador (`BOOK_LINK_SHORT`). O clube devolve,
+por link, `store` (a livraria reconhecida pelo domínio, ou `null`) e `host`; o
+app escreve "Comprar na {store}" ou "Comprar com" e o nome do dono (`owner`),
+nunca o rótulo digitado. Quem participa denuncia o link
+(`POST /v1/clubs/:id/book/links/:linkId/report`); na moderação, `remove_link`
+ou `warn` tiram o link, e o mesmo endereço não volta (`BOOK_LINK_REMOVED`).
+
 **Avisos:** lembretes de encontro são agendados pelo app no próprio aparelho.
 Daqui sai só o que acontece agora (sala aberta, resposta, pedido para entrar,
 denúncia respondida), gravado em `notification` e enviado depois pelo

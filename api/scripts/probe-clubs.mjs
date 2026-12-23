@@ -168,6 +168,28 @@ const meet = await call(h, 'POST', `/v1/clubs/${mineClub}/meetings`, { startsAt:
 for (const roomUrl of ['https://www.youtube.com/redirect?q=https://golpe.example', 'https://zoom.us/j/1?next=https%3A%2F%2Fgolpe.example', 'https://teams.microsoft.com/dl/launcher/launcher.html?url=/x', 'https://meet.google.com/linkredirect?dest=golpe.example', 'https://www.youtube.com/%72edirect?q=x']) {
   expect(`sala com desvio: ${new URL(roomUrl).pathname}`, await call(h, 'POST', `/v1/clubs/${mineClub}/meetings/${meet.data?.id}/open`, { roomUrl }), (r) => r.code === 'ROOM_URL_INVALID')
 }
+
+// Links de compra (decisão de 23/12): qualquer página, sem encurtador, nome do botão pelo endereço e denúncia.
+for (const url of ['https://amzn.to/3abc', 'https://bit.ly/livro', 'https://hotm.art/x']) {
+  expect(`link encurtado: ${new URL(url).hostname}`, await call(h, 'PUT', `/v1/clubs/${mineClub}/book/links`, { links: [{ label: 'Loja', url, partnership: false }] }), (r) => r.code === 'BOOK_LINK_SHORT')
+}
+const fakeStore = 'https://amazon.com.br.golpe.example/livro'
+await call(h, 'PUT', `/v1/clubs/${mineClub}/book/links`, { links: [{ label: 'Amazon', url: fakeStore, partnership: false }, { label: 'Amazon', url: 'https://www.amazon.com.br/dp/X', partnership: true }] })
+const shown = (await call(r1, 'GET', `/v1/clubs/${mineClub}`)).data?.book?.links ?? []
+expect('rótulo "Amazon" em página qualquer não vira Amazon', { status: 200 }, () => shown[0]?.store === null && shown[0]?.host === 'amazon.com.br.golpe.example' && shown[1]?.store === 'Amazon', `(${shown.map((l) => l.store).join(', ')})`)
+const fakeId = shown[0]?.id
+expect('quem não participa denuncia link', await call(outsider.accessToken, 'POST', `/v1/clubs/${mineClub}/book/links/${fakeId}/report`, { reason: 'scam' }), denied)
+expect('dono denuncia o próprio link', await call(h, 'POST', `/v1/clubs/${mineClub}/book/links/${fakeId}/report`, { reason: 'scam' }), (r) => r.code === 'REPORT_OWN_LINK')
+expect('motivo de mensagem em link', await call(r1, 'POST', `/v1/clubs/${mineClub}/book/links/${fakeId}/report`, { reason: 'spoiler' }), (r) => r.code === 'VALIDATION_ERROR')
+const linkReport = await call(r1, 'POST', `/v1/clubs/${mineClub}/book/links/${fakeId}/report`, { reason: 'scam' })
+const again = await call(r1, 'POST', `/v1/clubs/${mineClub}/book/links/${fakeId}/report`, { reason: 'scam' })
+expect('denunciar o link duas vezes não duplica', { status: 200 }, () => linkReport.status === 200 && again.data?.id === linkReport.data?.id)
+const adm = adminLogin.data?.token
+expect('tirar mensagem do ar numa denúncia de link', await call(adm, 'POST', `/v1/admin/reports/${linkReport.data?.id}/resolve`, { action: 'hide_post' }), (r) => r.code === 'REPORT_ACTION_INVALID')
+const took = await call(adm, 'POST', `/v1/admin/reports/${linkReport.data?.id}/resolve`, { action: 'remove_link' })
+const left = (await call(r1, 'GET', `/v1/clubs/${mineClub}`)).data?.book?.links ?? []
+expect('moderação tira o link do ar', { status: took.status }, () => took.status === 204 && left.length === 1 && left[0].store === 'Amazon', `(${left.length} link(s))`)
+expect('link tirado não volta', await call(h, 'PUT', `/v1/clubs/${mineClub}/book/links`, { links: [{ label: 'De novo', url: fakeStore, partnership: false }] }), (r) => r.code === 'BOOK_LINK_REMOVED')
 expect('entrada local por túnel (repasse)', await call(null, 'POST', '/v1/admin/auth/dev', { email: 'admin@pinha.local' }, { 'x-forwarded-for': '203.0.113.9' }), (r) => r.status === 403)
 
 console.log(results.join('\n'))

@@ -994,14 +994,18 @@ export const accountBlock = pgTable(
   (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] })],
 )
 
-export const reportReasonEnum = pgEnum('report_reason', ['spoiler', 'offense', 'spam', 'inappropriate', 'other'])
+export const reportReasonEnum = pgEnum('report_reason', ['spoiler', 'offense', 'spam', 'inappropriate', 'other', 'scam'])
 export const reportStatusEnum = pgEnum('report_status', ['open', 'resolved', 'dismissed'])
-export const reportActionEnum = pgEnum('report_action', ['hide_post', 'warn', 'remove_member', 'suspend_club', 'dismiss'])
+export const reportActionEnum = pgEnum('report_action', ['hide_post', 'warn', 'remove_member', 'suspend_club', 'dismiss', 'remove_link'])
 
 /**
- * Denúncia de mensagem. Registro de moderação: sobrevive às contas envolvidas
- * (`SET NULL`), sem guardar cópia da mensagem — se a autora excluir a conta, a
- * mensagem vai junto, como manda a exclusão.
+ * Denúncia de mensagem ou de link de compra. Registro de moderação: sobrevive
+ * às contas envolvidas (`SET NULL`), sem guardar cópia da mensagem — se a
+ * autora excluir a conta, a mensagem vai junto, como manda a exclusão.
+ *
+ * Do link fica o endereço (`linkUrl`): é público no clube, e o dono pode salvar
+ * os links de novo a qualquer hora, o que troca o `linkId`. Pelo endereço a
+ * moderação ainda acha o link e impede que ele volte.
  */
 export const contentReport = pgTable(
   'content_report',
@@ -1009,6 +1013,8 @@ export const contentReport = pgTable(
     id: uuid().primaryKey().defaultRandom(),
     clubId: uuid().references(() => club.id, { onDelete: 'set null' }),
     postId: uuid().references(() => clubPost.id, { onDelete: 'set null' }),
+    linkId: uuid().references(() => clubBookLink.id, { onDelete: 'set null' }),
+    linkUrl: text(),
     reporterId: uuid().references(() => account.id, { onDelete: 'set null' }),
     reportedId: uuid().references(() => account.id, { onDelete: 'set null' }),
     reason: reportReasonEnum().notNull(),
@@ -1024,6 +1030,7 @@ export const contentReport = pgTable(
   (t) => [
     index('content_report_open').on(t.status, t.dueAt),
     uniqueIndex('content_report_once').on(t.postId, t.reporterId).where(sql`${t.status} = 'open'`),
+    uniqueIndex('content_report_link_once').on(t.clubId, t.linkUrl, t.reporterId).where(sql`${t.status} = 'open' and ${t.linkUrl} is not null`),
   ],
 )
 

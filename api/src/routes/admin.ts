@@ -17,7 +17,7 @@
  *   POST   /v1/admin/admins                convidar                  (admin, rastro)
  *   PATCH  /v1/admin/admins/:id            papel / ativo             (admin, rastro)
  *   GET    /v1/admin/reports?status        denúncias dos clubes      (admin)
- *   GET    /v1/admin/reports/:id           mensagem e contexto       (admin, rastro)
+ *   GET    /v1/admin/reports/:id           mensagem ou link, e contexto (admin, rastro)
  *   POST   /v1/admin/reports/:id/resolve   { action, note? }         (admin, rastro)
  *   GET    /v1/admin/clubs                 clubes, sem conteúdo      (admin)
  *   GET    /v1/admin/clubs/:id             clube e atividade         (admin, rastro)
@@ -222,7 +222,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
   app.post('/v1/admin/reports/:id/resolve', admin, async (req, reply) => {
     const actor = currentAdmin(req)
-    const body = z.object({ action: z.enum(['hide_post', 'warn', 'remove_member', 'suspend_club', 'dismiss']), note: z.string().max(500).nullish() }).parse(req.body)
+    const body = z.object({ action: z.enum(['hide_post', 'warn', 'remove_member', 'suspend_club', 'dismiss', 'remove_link']), note: z.string().max(500).nullish() }).parse(req.body)
     await resolveReport(db, { id: actor.id, ip: actor.ip }, idParam.parse(req.params).id, body)
     return reply.status(204).send()
   })

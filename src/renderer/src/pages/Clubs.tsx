@@ -12,6 +12,7 @@ import {
   closeClub,
   clubErrorKey,
   clubsChanged,
+  countLinkClick,
   dayLabel,
   deletePost,
   getClub,
@@ -42,6 +43,7 @@ type Sheet =
   | { kind: 'meeting'; id: string }
   | { kind: 'newMeeting' }
   | { kind: 'report'; post: Post }
+  | { kind: 'reportLink'; linkId: string }
 
 export interface ClubsRoute {
   clubId?: string
@@ -195,6 +197,7 @@ function ClubSheets({ clubId, sheet, onClose, onSheet }: { clubId?: string; shee
   const c = club.data
   if (!sheet || !clubId) return null
   if (sheet.kind === 'report') return <ReportDialog clubId={clubId} post={sheet.post} onClose={onClose} />
+  if (sheet.kind === 'reportLink') return <ReportDialog clubId={clubId} linkId={sheet.linkId} onClose={onClose} />
   if (!c) return null
   if (sheet.kind === 'invite') return <InviteDialog club={c} onClose={onClose} />
   if (sheet.kind === 'members') return <MembersDialog club={c} onClose={onClose} />
@@ -400,15 +403,33 @@ function ClubView({ clubId, onSheet }: { clubId: string; onSheet: (s: Sheet) => 
         <section className="col" style={{ gap: 8 }}>
           <h2 className="t-h3">{t('clubs.buy')}</h2>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            {book.links.map((l) => (
-              <button key={l.id} className="btn btn-secondary btn-sm" title={l.url} onClick={() => void window.folio.clubs.openExternal(l.url, 'link')}>
-                <ExternalLink strokeWidth={2} aria-hidden />
-                {l.label}
-                {/* O domínio à vista: o nome do botão quem escreve é o clube, o endereço não engana. */}
-                <span className="t-caption c-secondary">{hostOf(l.url)}</span>
-                {l.partnership && <span className="t-caption c-secondary">· {t('clubs.buy.partner')}</span>}
-              </button>
-            ))}
+            {book.links.map((l) => {
+              // O nome vem do endereço (livraria conhecida) ou de quem criou o clube, nunca do rótulo digitado.
+              const title = l.store ? t('clubs.buy.store', { store: l.store }) : c.owner ? t('clubs.buy.creator', { name: c.owner.displayName }) : t('clubs.buy.page')
+              return (
+                <span key={l.id} className="row" style={{ gap: 2, alignItems: 'center' }}>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    title={l.url}
+                    onClick={() => {
+                      void countLinkClick(c.id, l.id).catch(() => {})
+                      void window.folio.clubs.openExternal(l.url, 'link')
+                    }}
+                  >
+                    <ExternalLink strokeWidth={2} aria-hidden />
+                    {title}
+                    {/* O domínio à vista: quem clica sabe onde vai cair. */}
+                    <span className="t-caption c-secondary">{l.host || hostOf(l.url)}</span>
+                    {l.partnership && <span className="t-caption c-secondary">· {t('clubs.buy.partner')}</span>}
+                  </button>
+                  {c.me.role !== 'owner' && (
+                    <button className="icon-btn sm" aria-label={t('clubs.buy.report')} title={t('clubs.buy.report')} onClick={() => onSheet({ kind: 'reportLink', linkId: l.id })}>
+                      <Flag strokeWidth={2} aria-hidden />
+                    </button>
+                  )}
+                </span>
+              )
+            })}
           </div>
         </section>
       )}

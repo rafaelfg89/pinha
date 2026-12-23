@@ -51,6 +51,12 @@ const me = session.accountId
   }
 }
 
+// Links de compra do livro atual, como o dono deixaria: uma livraria conhecida e a página do próprio dono.
+const quintasBook = sql(`select b.id from club_book b join club c on c.id = b.club_id where c.name = 'Clube das Quintas' and b.current`)
+const ownerName = sql(`select p.display_name from club_member m join club c on c.id = m.club_id join public_profile p on p.account_id = m.account_id where c.name = 'Clube das Quintas' and m.role = 'owner'`)
+sql(`delete from club_book_link where book_id = '${quintasBook}'`)
+sql(`insert into club_book_link (book_id, label, url, partnership, created_at) values ('${quintasBook}', 'Amazon', 'https://www.amazon.com.br/dp/8535914846', false, now() - interval '1 minute'), ('${quintasBook}', 'Amazon', 'https://www.editora-exemplo.com.br/dom-casmurro', true, now())`)
+
 // ---------- App ----------
 const env = { ...process.env, FOLIO_USER_DATA: userData, ELECTRON_RENDERER_URL: '', PINHA_API_URL: API, PINHA_GOOGLE_CLIENT_ID: 'test-client' }
 let app = await electron.launch({ args: [join(root, 'out', 'main', 'index.js')], cwd: root, env })
@@ -173,8 +179,24 @@ try {
   await win.click('.club-dialog .option-item:has-text("Outro motivo")')
   await win.click('.club-dialog .btn-primary:has-text("Enviar denúncia")')
   await win.waitForSelector('.club-dialog h2:has-text("Obrigado por avisar")')
-  check('denúncia gravada no banco, com prazo', sql(`select reason || '|' || (due_at > now()) from content_report where reporter_id = '${me}'`) === 'other|true')
+  check('denúncia gravada no banco, com prazo', sql(`select reason || '|' || (due_at > now()) from content_report where reporter_id = '${me}' and post_id is not null`) === 'other|true')
   await win.click('.club-dialog .btn-primary')
+
+  // ---------- Links de compra (decisão de 23/12) ----------
+  await win.click('.app-sidebar .nav-item:has-text("Clubes")')
+  await win.click('.club-card:has-text("Clube das Quintas")')
+  await win.waitForSelector('.club-view button:has-text("Comprar na Amazon")')
+  const buttons = await win.$$eval('.club-view button[title^="https://"]', (els) => els.map((e) => e.textContent ?? ''))
+  check('livraria conhecida: "Comprar na Amazon" com o endereço', buttons[0]?.includes('Comprar na Amazon') && buttons[0]?.includes('amazon.com.br'))
+  check('página própria: nome de quem criou, nunca o rótulo digitado', buttons[1]?.includes(`Comprar com ${ownerName}`) && buttons[1]?.includes('editora-exemplo.com.br') && !buttons[1]?.includes('Amazon'), `(${buttons[1]})`)
+  await shot('links')
+  await win.click('.club-view button[aria-label="Denunciar link"] >> nth=1')
+  await win.waitForSelector('.club-dialog h2:has-text("O que tem de errado neste link?")')
+  await win.click('.club-dialog .option-item:has-text("Golpe ou página falsa")')
+  await win.click('.club-dialog .btn-primary:has-text("Enviar denúncia")')
+  await win.waitForSelector('.club-dialog h2:has-text("Obrigado por avisar")')
+  check('denúncia do link gravada no banco', sql(`select reason || '|' || link_url from content_report where reporter_id = '${me}' and link_url is not null`) === 'scam|https://www.editora-exemplo.com.br/dom-casmurro')
+  await win.click('.club-dialog .btn-primary:has-text("Voltar para o clube")')
 
   // ---------- Avisos ----------
   await win.click('.app-sidebar .nav-item:has-text("Ajustes")')

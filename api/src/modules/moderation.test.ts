@@ -4,11 +4,11 @@ import assert from 'node:assert/strict'
 import { and, eq, inArray } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { closeConnection, db } from '../db/client.ts'
-import { adminAccount, adminAudit, club, clubMember, notification } from '../db/schema.ts'
+import { adminAccount, adminAudit, club, clubMember, contentReport, notification } from '../db/schema.ts'
 import { DomainError } from '../lib/http.ts'
 import { createServer } from '../server.ts'
 import { cleanupAccounts, device, googleToken, grantCloud, installProviderKeys, makeAccount, trackAccount } from '../test/helpers.ts'
-import { acceptInvite, clubDetail, createClub, createInvite, saveProfile } from './clubs.ts'
+import { acceptInvite, clubDetail, createClub, createInvite, reportLink, saveProfile, setBookLinks } from './clubs.ts'
 import { createPost, listPosts, reportPost } from './conversation.ts'
 import { clubForAdmin, listClubs, listReports, reportDetail, resolveReport, setClubSuspended } from './moderation.ts'
 
@@ -109,6 +109,69 @@ describe('moderação', () => {
     assert.equal(row.members, 2)
     assert.equal(row.openReports, 1)
     assert.match(row.owner!, /^T-/)
+  })
+})
+
+describe('denúncia de link de compra', () => {
+  const LINK = 'https://loja-falsa.example.com/pagar'
+
+  it('quem participa denuncia; responde quem criou; a decisão tira o link e ele não volta', async () => {
+    const s = await scene()
+    await setBookLinks(db, s.owner.id, s.clubId, [{ label: 'Loja do autor', url: LINK, partnership: true }])
+    const linkId = (await clubDetail(db, s.duda.id, s.clubId)).book!.links[0]!.id
+    await assert.rejects(reportLink(db, s.owner.id, s.clubId, linkId, { reason: 'scam' }), code('REPORT_OWN_LINK'))
+    const first = await reportLink(db, s.duda.id, s.clubId, linkId, { reason: 'scam', note: 'pede senha do banco' })
+    assert.equal((await reportLink(db, s.duda.id, s.clubId, linkId, { reason: 'scam' })).id, first.id, 'denunciar de novo duplicou')
+    const [row] = await db.select().from(contentReport).where(eq(contentReport.id, first.id))
+    assert.equal(row!.reportedId, s.owner.id)
+
+    // O dono salva os links de novo (o id muda): outra pessoa denuncia o mesmo endereço.
+    await setBookLinks(db, s.owner.id, s.clubId, [{ label: 'Loja do autor', url: LINK, partnership: true }])
+    const bia = await person('Bia', 2)
+    await acceptInvite(db, bia.id, (await createInvite(db, s.owner.id, s.clubId)).code)
+    const newId = (await clubDetail(db, bia.id, s.clubId)).book!.links[0]!.id
+    assert.notEqual(newId, linkId)
+    const second = await reportLink(db, bia.id, s.clubId, newId, { reason: 'scam' })
+
+    const queue = await listReports(db, { status: 'open' })
+    assert.equal(queue.find((r) => r.id === first.id)!.target, 'link')
+    const detail = await reportDetail(db, admin, first.id)
+    assert.deepEqual(detail.link, { url: LINK, label: 'Loja do autor', online: true })
+    await assert.rejects(resolveReport(db, admin, first.id, { action: 'hide_post' }), code('REPORT_ACTION_INVALID'))
+    await assert.rejects(resolveReport(db, admin, first.id, { action: 'remove_member' }), code('REPORT_ACTION_INVALID'))
+
+    await resolveReport(db, admin, first.id, { action: 'remove_link' })
+    assert.equal((await clubDetail(db, s.duda.id, s.clubId)).book!.links.length, 0)
+    const closed = await db.select().from(contentReport).where(inArray(contentReport.id, [first.id, second.id]))
+    assert.deepEqual(closed.map((r) => r.status), ['resolved', 'resolved'], 'a denúncia do mesmo endereço ficou aberta')
+    assert.equal((await db.select().from(notification).where(and(eq(notification.accountId, bia.id), eq(notification.kind, 'report_answered')))).length, 1)
+    assert.equal((await reportDetail(db, admin, first.id)).link!.online, false)
+
+    await assert.rejects(setBookLinks(db, s.owner.id, s.clubId, [{ label: 'De novo', url: LINK, partnership: false }]), code('BOOK_LINK_REMOVED'))
+    await setBookLinks(db, s.owner.id, s.clubId, [{ label: 'Outra loja', url: 'https://outra-loja.example.com/livro', partnership: false }])
+    await assert.rejects(reportLink(db, s.duda.id, s.clubId, linkId, { reason: 'spam' }), code('BOOK_LINK_NOT_FOUND'))
+  })
+
+  it('avisar o dono também tira o link; denúncia de mensagem não aceita tirar link', async () => {
+    const s = await scene()
+    await setBookLinks(db, s.owner.id, s.clubId, [{ label: 'Loja', url: LINK, partnership: false }])
+    const linkId = (await clubDetail(db, s.duda.id, s.clubId)).book!.links[0]!.id
+    const r = await reportLink(db, s.duda.id, s.clubId, linkId, { reason: 'inappropriate' })
+    await resolveReport(db, admin, r.id, { action: 'warn' })
+    assert.equal((await clubDetail(db, s.owner.id, s.clubId)).book!.links.length, 0)
+    assert.equal((await db.select().from(notification).where(and(eq(notification.accountId, s.owner.id), eq(notification.kind, 'moderation_warning')))).length, 1)
+    await assert.rejects(resolveReport(db, admin, s.reportId, { action: 'remove_link' }), code('REPORT_ACTION_INVALID'))
+  })
+
+  it('quem não participa não denuncia link de clube alheio', async () => {
+    const s = await scene()
+    await setBookLinks(db, s.owner.id, s.clubId, [{ label: 'Loja', url: LINK, partnership: false }])
+    const linkId = (await clubDetail(db, s.duda.id, s.clubId)).book!.links[0]!.id
+    const outsider = await person('Rui')
+    await assert.rejects(reportLink(db, outsider.id, s.clubId, linkId, { reason: 'scam' }), code('CLUB_NOT_FOUND'))
+    // Link de outro clube, com o id de um clube onde a pessoa está: não encontrado.
+    const other = await scene()
+    await assert.rejects(reportLink(db, other.duda.id, other.clubId, linkId, { reason: 'scam' }), code('BOOK_LINK_NOT_FOUND'))
   })
 })
 

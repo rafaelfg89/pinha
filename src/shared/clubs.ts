@@ -6,9 +6,11 @@ export type Role = 'owner' | 'moderator' | 'member'
 export type Membership = 'active' | 'pending' | 'waitlisted' | 'removed'
 export type ReactionKind = 'agree' | 'love' | 'hmm'
 export type ReportReason = 'spoiler' | 'offense' | 'spam' | 'inappropriate' | 'other'
+export type LinkReportReason = 'scam' | 'spam' | 'inappropriate' | 'other'
 
 export const REACTIONS: ReactionKind[] = ['agree', 'love', 'hmm']
 export const REPORT_REASONS: ReportReason[] = ['spoiler', 'offense', 'spam', 'inappropriate', 'other']
+export const LINK_REPORT_REASONS: LinkReportReason[] = ['scam', 'spam', 'inappropriate', 'other']
 /** Desenhos que a pessoa pode escolher no perfil dos clubes (1 a 6). */
 export const AVATAR_COUNT = 6
 
@@ -55,6 +57,8 @@ export interface ClubDetail {
   memberLimit: number
   members: number
   people: Person[]
+  /** Quem criou o clube: o botão de compra de página própria leva o nome dessa pessoa. */
+  owner: { displayName: string } | null
   me: { role: Role; progressChapter: number | null; shareProgress: boolean }
   book: {
     id: string
@@ -62,7 +66,8 @@ export interface ClubDetail {
     author: string | null
     coverUrl: string | null
     chapters: number
-    links: { id: string; label: string; url: string; partnership: boolean }[]
+    /** `store` é a livraria reconhecida pelo endereço; `host`, o domínio que o botão mostra. */
+    links: { id: string; label: string; url: string; partnership: boolean; store: string | null; host: string }[]
     stages: Stage[]
   } | null
 }
@@ -209,7 +214,9 @@ export const CLUB_ERROR_CODES = [
   'MEETING_NOT_NOW', 'ROOM_URL_INVALID', 'MEETING_TIME_INVALID', 'MEETING_OVER', 'REPORT_OWN_POST', 'BLOCK_SELF',
   'POST_UNDER_REVIEW',
   'NAME_RESERVED',
-  'TEXT_NOT_ALLOWED'
+  'TEXT_NOT_ALLOWED',
+  'BOOK_LINK_NOT_FOUND',
+  'REPORT_OWN_LINK'
 ]
 
 /** Salas aceitas, as mesmas do servidor (api/src/modules/meetings.ts). */

@@ -3,6 +3,7 @@ import { Bell, CalendarClock, Check, ChevronLeft, ChevronRight, Copy, ExternalLi
 import { coverUrl, type BookMatch } from '@shared/bookLookup'
 import {
   AVATAR_COUNT,
+  LINK_REPORT_REASONS,
   REPORT_REASONS,
   inviteCode,
   inviteLink,
@@ -13,6 +14,7 @@ import {
   type Membership,
   type Post,
   type Profile,
+  type LinkReportReason,
   type ReportReason
 } from '@shared/clubs'
 import { Modal, useDialog } from './Dialog'
@@ -39,6 +41,7 @@ import {
   openRoom,
   previewInvite,
   removeMember,
+  reportLink,
   reportPost,
   revokeInvite,
   rsvp,
@@ -851,21 +854,24 @@ export function NewMeetingDialog({ club, onClose, onCreated }: { club: ClubDetai
 
 // ---------- Denúncia (K16, K17) ----------
 
-export function ReportDialog({ clubId, post, onClose }: { clubId: string; post: Post; onClose: () => void }): ReactNode {
+/** Denúncia de mensagem ou, sem `post`, do link de compra `linkId`. */
+export function ReportDialog({ clubId, post, linkId, onClose }: { clubId: string; post?: Post; linkId?: string; onClose: () => void }): ReactNode {
   const { t } = useI18n()
-  const [reason, setReason] = useState<ReportReason | null>(null)
+  const [reason, setReason] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
   const [block, setBlock] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const name = post.author.displayName
+  const name = post?.author.displayName ?? ''
+  const reasons: string[] = post ? REPORT_REASONS : LINK_REPORT_REASONS
 
   const send = async (): Promise<void> => {
     if (!reason) return
     setBusy(true)
     setError(null)
     try {
-      await reportPost(clubId, post.id, reason)
+      if (post) await reportPost(clubId, post.id, reason as ReportReason)
+      else if (linkId) await reportLink(clubId, linkId, reason as LinkReportReason)
       setSent(true)
     } catch (err) {
       setError(err)
@@ -875,7 +881,7 @@ export function ReportDialog({ clubId, post, onClose }: { clubId: string; post: 
   }
 
   const finish = async (): Promise<void> => {
-    if (block) {
+    if (block && post) {
       try {
         await blockPerson(post.author.publicId)
         clubsChanged()
@@ -889,9 +895,9 @@ export function ReportDialog({ clubId, post, onClose }: { clubId: string; post: 
 
   if (sent) {
     return (
-      <Frame title={t('clubs.report.sentTitle')} onClose={onClose} footer={<button className="btn btn-primary btn-wide" onClick={() => void finish()}>{t('clubs.report.backToTalk')}</button>}>
+      <Frame title={t('clubs.report.sentTitle')} onClose={onClose} footer={<button className="btn btn-primary btn-wide" onClick={() => void finish()}>{t(post ? 'clubs.report.backToTalk' : 'clubs.report.backToClub')}</button>}>
         <ArtHero art={bellArt} title="" text={t('clubs.report.sentText')} />
-        <div className="set-row" style={{ borderTop: '1px solid var(--line-soft)' }}>
+        {post && <div className="set-row" style={{ borderTop: '1px solid var(--line-soft)' }}>
           <span className="set-text">
             <span className="t-body-strong">{t('clubs.message.block', { name })}</span>
             <span className="t-caption c-secondary">{t('clubs.report.blockNote', { name })}</span>
@@ -899,7 +905,7 @@ export function ReportDialog({ clubId, post, onClose }: { clubId: string; post: 
           <button className="switch" role="switch" aria-checked={block} aria-label={t('clubs.message.block', { name })} onClick={() => setBlock(!block)}>
             <span />
           </button>
-        </div>
+        </div>}
         <ErrorLine error={error} />
       </Frame>
     )
@@ -907,7 +913,7 @@ export function ReportDialog({ clubId, post, onClose }: { clubId: string; post: 
 
   return (
     <Frame
-      title={t('clubs.report.title')}
+      title={t(post ? 'clubs.report.title' : 'clubs.report.linkTitle')}
       onClose={onClose}
       footer={
         <button className="btn btn-primary btn-wide" disabled={!reason || busy} onClick={() => void send()}>
@@ -915,9 +921,9 @@ export function ReportDialog({ clubId, post, onClose }: { clubId: string; post: 
         </button>
       }
     >
-      {post.body && <blockquote className="report-quote t-body">{post.body}</blockquote>}
+      {post?.body && <blockquote className="report-quote t-body">{post.body}</blockquote>}
       <div className="option-list" role="radiogroup">
-        {REPORT_REASONS.map((r) => (
+        {reasons.map((r) => (
           <button key={r} role="radio" aria-checked={reason === r} className="option-item" onClick={() => setReason(r)}>
             {t(`clubs.report.reason.${r}`)}
             {reason === r && <Check className="option-check" strokeWidth={2.5} aria-hidden />}
