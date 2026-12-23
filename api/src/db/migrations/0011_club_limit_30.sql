@@ -1,0 +1,1 @@
+ALTER TABLE "club" ALTER COLUMN "member_limit" SET DEFAULT 30;

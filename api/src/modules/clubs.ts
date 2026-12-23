@@ -7,7 +7,8 @@
  * 1. **Só assinante da Pinha Cloud cria clube.** Participar é grátis.
  * 2. **Clube que não é seu não existe.** Para quem não participa, a resposta é
  *    "não encontrado", igual a um id inventado: nem o nome do clube vaza.
- * 3. **Até 100 pessoas sem custo.** Quem chega depois entra na lista de espera.
+ * 3. **Até 30 pessoas sem custo**, e até 3 clubes por assinante (decisão de
+ *    23/12). Quem chega depois entra na lista de espera.
  * 4. **Nenhum participante vê o id da conta de outro**, só o `publicId` do
  *    perfil público.
  * 5. **Dono sem assinatura:** 30 dias de aviso, depois o clube fica só para
@@ -32,8 +33,8 @@ export type Member = typeof clubMember.$inferSelect
 const DAY = 86_400_000
 /** Aviso ao dono sem assinatura antes de o clube ficar só para leitura. */
 export const OWNER_GRACE_DAYS = 30
-/** Freio de abuso: ninguém precisa abrir mais que isso de uma vez. */
-const MAX_OWNED_CLUBS = 10
+/** Clubes incluídos na Pinha Cloud por assinante (decisão de 23/12): um com os amigos, um do trabalho, um temático. */
+const MAX_OWNED_CLUBS = 3
 const INVITE_DAYS = 14
 
 // ------------------------------------------------------------------ apoio

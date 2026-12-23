@@ -787,8 +787,8 @@ export const club = pgTable(
     /** Quando pediu para aparecer ou mudou nome e sobre: a fila da revisão anda por aqui. */
     listingRequestedAt: timestamp({ withTimezone: true }),
     listingReviewedAt: timestamp({ withTimezone: true }),
-    /** Sem custo até 100 pessoas; acima disso, lista de espera até o dono escolher a faixa. */
-    memberLimit: integer().notNull().default(100),
+    /** Sem custo até 30 pessoas (decisão de 23/12); acima disso, lista de espera até o dono escolher a faixa. */
+    memberLimit: integer().notNull().default(30),
     /** Quando o aviso de assinatura vencida começou (30 dias até ficar só leitura). */
     ownerLapsedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),

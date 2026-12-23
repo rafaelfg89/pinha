@@ -145,7 +145,7 @@ expect('clube com nome oficial', await call(h, 'POST', '/v1/clubs', { name: 'Clu
 expect('clube com ofensa na descrição', await call(h, 'POST', '/v1/clubs', { name: 'Clube de sonda', about: 'aqui não entra nigger', joinPolicy: 'invite', book: sondaBook, stages: sondaStages }), (r) => r.code === 'TEXT_NOT_ALLOWED')
 const burst = await Promise.all(Array.from({ length: 13 }, (_, i) => call(h, 'POST', '/v1/clubs', { name: `Clube de sonda ${i + 1}`, joinPolicy: 'invite', book: sondaBook, stages: sondaStages })))
 const ownedNow = Number(sql(`select count(*) from club_member m join club c on c.id = m.club_id where m.account_id = '${host.accountId}' and m.role = 'owner' and c.status <> 'closed'`))
-expect('13 clubes ao mesmo tempo: o teto de 10 vale', { status: 200 }, () => ownedNow === 10 && burst.some((r) => r.code === 'CLUB_OWNER_LIMIT'), `(${ownedNow} clubes)`)
+expect('13 clubes ao mesmo tempo: o teto de 3 vale', { status: 200 }, () => ownedNow === 3 && burst.some((r) => r.code === 'CLUB_OWNER_LIMIT'), `(${ownedNow} clubes)`)
 const mineClub = burst.find((r) => r.data?.clubId).data.clubId
 const mineStage = sql(`select s.id from club_stage s join club_book b on b.id = s.book_id where b.club_id = '${mineClub}' and s.position = 1`)
 await call(h, 'PUT', `/v1/clubs/${mineClub}/book/links`, { links: [{ label: 'Livraria', url: 'https://livraria.example.com/dom-casmurro', partnership: true }] })

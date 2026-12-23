@@ -78,6 +78,13 @@
       "when": 1798033124214,
       "tag": "0010_club_discovery",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798038212838,
+      "tag": "0011_club_limit_30",
+      "breakpoints": true
     }
   ]
 }
