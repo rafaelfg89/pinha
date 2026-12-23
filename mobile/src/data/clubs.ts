@@ -9,6 +9,7 @@ export type Role = 'owner' | 'moderator' | 'member'
 export type Membership = 'active' | 'pending' | 'waitlisted' | 'removed'
 export type ReactionKind = 'agree' | 'love' | 'hmm'
 export type ReportReason = 'spoiler' | 'offense' | 'spam' | 'inappropriate' | 'other'
+export type LinkReportReason = 'scam' | 'spam' | 'inappropriate' | 'other'
 
 export interface Profile {
   publicId: string
@@ -53,6 +54,8 @@ export interface ClubDetail {
   memberLimit: number
   members: number
   people: Person[]
+  /** Quem criou o clube: o botão de compra de página própria leva o nome dessa pessoa. */
+  owner: { displayName: string } | null
   me: { role: Role; progressChapter: number | null; shareProgress: boolean }
   book: {
     id: string
@@ -60,7 +63,8 @@ export interface ClubDetail {
     author: string | null
     coverUrl: string | null
     chapters: number
-    links: { id: string; label: string; url: string; partnership: boolean }[]
+    /** `store` é a livraria reconhecida pelo endereço; `host`, o domínio que o botão mostra. */
+    links: { id: string; label: string; url: string; partnership: boolean; store: string | null; host: string }[]
     stages: Stage[]
   } | null
 }
@@ -200,6 +204,9 @@ export const toggleReaction = (id: string, postId: string, kind: ReactionKind) =
   call<{ on: boolean }>('POST', `/v1/clubs/${enc(id)}/posts/${enc(postId)}/reactions`, { kind })
 export const reportPost = (id: string, postId: string, reason: ReportReason, note?: string) =>
   call<{ id: string; dueAt: string }>('POST', `/v1/clubs/${enc(id)}/posts/${enc(postId)}/report`, { reason, note: note || null })
+export const reportLink = (id: string, linkId: string, reason: LinkReportReason, note?: string) =>
+  call<{ id: string; dueAt: string }>('POST', `/v1/clubs/${enc(id)}/book/links/${enc(linkId)}/report`, { reason, note: note || null })
+export const countLinkClick = (id: string, linkId: string) => call<void>('POST', `/v1/clubs/${enc(id)}/book/links/${enc(linkId)}/click`)
 export const blockPerson = (publicId: string) => call<void>('PUT', `/v1/clubs/blocks/${enc(publicId)}`)
 export const unblockPerson = (publicId: string) => call<void>('DELETE', `/v1/clubs/blocks/${enc(publicId)}`)
 export const listBlocks = () => call<Profile[]>('GET', '/v1/clubs/blocks')
@@ -226,7 +233,7 @@ export function clubErrorKey(err: unknown): string {
     'POST_LINKS_NOT_ALLOWED', 'POST_LENGTH', 'PROFILE_NAME_INVALID', 'PROFILE_REQUIRED', 'CLUBS_ADULTS_ONLY', 'CLUB_RULES_REQUIRED',
     'CLUB_CREATE_REQUIRES_CLOUD', 'CLUB_NAME_INVALID', 'CLUB_SCHEDULE_INVALID', 'CLUB_OWNER_LIMIT', 'CLUB_OWNER_CANNOT_LEAVE',
     'MEETING_NOT_NOW', 'ROOM_URL_INVALID', 'MEETING_TIME_INVALID', 'MEETING_OVER', 'REPORT_OWN_POST', 'BLOCK_SELF', 'POST_UNDER_REVIEW',
-    'NAME_RESERVED', 'TEXT_NOT_ALLOWED',
+    'NAME_RESERVED', 'TEXT_NOT_ALLOWED', 'BOOK_LINK_NOT_FOUND', 'REPORT_OWN_LINK',
   ]
   return known.includes(err.code) ? `clubs.error.${err.code}` : 'clubs.error.generic'
 }

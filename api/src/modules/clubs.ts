@@ -17,11 +17,13 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { and, asc, count, desc, eq, gt, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import type { Database, Transaction } from '../db/client.ts'
-import { account, club, clubBook, clubBookLink, clubInvite, clubLinkClick, clubMeeting, clubMember, clubStage, publicProfile } from '../db/schema.ts'
+import { account, club, clubBook, clubBookLink, clubInvite, clubLinkClick, clubMeeting, clubMember, clubStage, contentReport, publicProfile } from '../db/schema.ts'
 import { DomainError, errors } from '../lib/http.ts'
+import { addBusinessDays } from '../lib/businessDays.ts'
 import { localDay } from '../lib/localDay.ts'
 import { cloudAccess } from './entitlements.ts'
 import { notify } from './notifications.ts'
+import { displayHost, storeOf } from './bookStores.ts'
 import { hasHateTerm, hasOffensiveTerm, nameProblem } from './textRules.ts'
 
 export type Club = typeof club.$inferSelect
@@ -42,6 +44,19 @@ const hashCode = (code: string) => createHash('sha256').update(code).digest('hex
 
 /** Hosts aceitos para capa do livro: os mesmos da busca de livros do app. */
 const COVER_HOSTS = ['covers.openlibrary.org', 'books.google.com', 'books.googleusercontent.com']
+
+/**
+ * Encurtadores e desvios: escondem para onde o link leva, e o botão de compra
+ * mostra o endereço justamente para quem clica saber onde vai cair. Inclui os
+ * curtos das próprias lojas (amzn.to, hotm.art): a página completa diz o mesmo.
+ */
+const SHORTENER_HOSTS = [
+  'bit.ly', 'bitly.com', 'bit.do', 'tinyurl.com', 't.co', 'goo.gl', 'g.co', 'ow.ly', 'is.gd', 'v.gd', 'buff.ly', 'rebrand.ly', 'cutt.ly',
+  'shorturl.at', 'rb.gy', 'tiny.cc', 's.id', 't.ly', 'shorte.st', 'adf.ly', 'bl.ink', 'short.gy', 'tiny.one', 'qrco.de', 'lnkd.in',
+  'amzn.to', 'amzn.eu', 'a.co', 'hotm.art', 'mlb.am', 'tidd.ly', 'surl.li', 'urlgeni.us', 'l.facebook.com', 'lm.facebook.com', 'l.instagram.com',
+]
+
+const isShortener = (host: string) => SHORTENER_HOSTS.some((h) => host === h || host.endsWith('.' + h))
 
 export function safeHttpsUrl(value: string, hosts?: string[]): string | null {
   try {
@@ -259,11 +274,13 @@ async function currentBook(db: Database | Transaction, clubId: string) {
   const [book] = await db.select().from(clubBook).where(and(eq(clubBook.clubId, clubId), eq(clubBook.current, true))).limit(1)
   if (!book) return null
   const stages = await db.select().from(clubStage).where(eq(clubStage.bookId, book.id)).orderBy(asc(clubStage.position))
-  const links = await db
+  const rows = await db
     .select({ id: clubBookLink.id, label: clubBookLink.label, url: clubBookLink.url, partnership: clubBookLink.partnership })
     .from(clubBookLink)
     .where(eq(clubBookLink.bookId, book.id))
     .orderBy(asc(clubBookLink.createdAt))
+  // O botão mostra a livraria (ou quem criou o clube) e o domínio, nunca o rótulo digitado.
+  const links = rows.map((l) => ({ ...l, store: storeOf(l.url), host: displayHost(l.url) }))
   return { book, stages, links }
 }
 
@@ -317,9 +334,16 @@ export async function clubDetail(db: Database, accountId: string, clubId: string
     .orderBy(asc(clubMember.joinedAt))
     .limit(6)
   const stage = reading ? currentStage(reading.stages) : null
+  const [owner] = await db
+    .select({ displayName: publicProfile.displayName })
+    .from(clubMember)
+    .innerJoin(publicProfile, eq(publicProfile.accountId, clubMember.accountId))
+    .where(and(eq(clubMember.clubId, clubId), eq(clubMember.role, 'owner')))
+    .limit(1)
   return {
     id: c.id,
     name: c.name,
+    owner: owner ?? null,
     about: c.about,
     status: c.status,
     joinPolicy: c.joinPolicy,
@@ -532,7 +556,10 @@ export async function leaveClub(db: Database, accountId: string, clubId: string)
 // --------------------------------------------------------- onde comprar
 
 /**
- * Até três links de livro impresso, só `https`. A comissão é toda do criador.
+ * Até três links de livro impresso, só `https`, para qualquer loja ou página
+ * do próprio criador: a parceria e o link são responsabilidade dele (termos de
+ * uso). A proteção de quem clica é ver o endereço no botão, não ter encurtador
+ * e poder denunciar. A comissão é toda do criador.
  * Link da Amazon com etiqueta de afiliado volta com aviso: a regra deles não
  * paga clique vindo de app, e o certo é apontar para a página do criador.
  */
@@ -546,11 +573,23 @@ export async function setBookLinks(db: Database, accountId: string, clubId: stri
     const url = safeHttpsUrl(l.url)
     // Domínio em punycode (xn--) é o disfarce clássico de uma loja falsa com letra parecida.
     if (url && new URL(url).hostname.split('.').some((p) => p.startsWith('xn--'))) throw errors.invalid('BOOK_LINK_INVALID', 'Domínio com caracteres disfarçados', { userMessage: 'Use o endereço normal da loja.' })
+    if (url && isShortener(new URL(url).hostname.toLowerCase())) {
+      throw errors.invalid('BOOK_LINK_SHORT', 'Link encurtado', { userMessage: 'Cole o endereço completo da página do livro, sem encurtador.' })
+    }
     const label = nameShape(l.label)
     if (!url || !label || label.length > 40) throw errors.invalid('BOOK_LINK_INVALID', 'Link inválido', { userMessage: 'Use um endereço que comece com https://.' })
     if (hasOffensiveTerm(label)) throw textNotAllowed()
     return { label, url, partnership: l.partnership }
   })
+  // Link tirado pela moderação não volta ao clube, nem salvo de novo.
+  if (clean.length) {
+    const removed = await db
+      .select({ url: contentReport.linkUrl })
+      .from(contentReport)
+      .where(and(eq(contentReport.clubId, clubId), inArray(contentReport.action, ['remove_link', 'warn']), inArray(contentReport.linkUrl, clean.map((l) => l.url))))
+      .limit(1)
+    if (removed.length) throw errors.invalid('BOOK_LINK_REMOVED', 'Link tirado pela moderação', { userMessage: 'Esse link saiu do clube depois de uma denúncia. Escolha outra página.' })
+  }
   const reading = await currentBook(db, clubId)
   if (!reading) throw clubNotFound()
   await db.transaction(async (tx) => {
@@ -585,6 +624,50 @@ export async function countLinkClick(db: Database, accountId: string, clubId: st
       .returning({ linkId: clubLinkClick.linkId })
     if (first.length) await tx.update(clubBookLink).set({ clicks: sql`${clubBookLink.clicks} + 1` }).where(eq(clubBookLink.id, linkId))
   })
+}
+
+export type LinkReportReason = 'scam' | 'spam' | 'inappropriate' | 'other'
+
+/**
+ * Denúncia de link de compra, com resposta em até 2 dias úteis. Quem responde
+ * pelo link é quem criou o clube. Denunciar de novo o mesmo não duplica.
+ */
+export async function reportLink(db: Database, accountId: string, clubId: string, linkId: string, input: { reason: LinkReportReason; note?: string | null }) {
+  await requireMember(db, accountId, clubId)
+  const [link] = await db
+    .select({ url: clubBookLink.url })
+    .from(clubBookLink)
+    .innerJoin(clubBook, eq(clubBook.id, clubBookLink.bookId))
+    .where(and(eq(clubBookLink.id, linkId), eq(clubBook.clubId, clubId)))
+    .limit(1)
+  if (!link) throw errors.notFound('Link', 'BOOK_LINK_NOT_FOUND', { userMessage: 'Esse link já saiu do clube.' })
+  const [owner] = await db
+    .select({ accountId: clubMember.accountId })
+    .from(clubMember)
+    .where(and(eq(clubMember.clubId, clubId), eq(clubMember.role, 'owner')))
+    .limit(1)
+  if (owner?.accountId === accountId) throw errors.invalid('REPORT_OWN_LINK', 'Denunciar o próprio link')
+  const [row] = await db
+    .insert(contentReport)
+    .values({
+      clubId,
+      linkId,
+      linkUrl: link.url,
+      reporterId: accountId,
+      reportedId: owner?.accountId ?? null,
+      reason: input.reason,
+      note: input.note?.trim().slice(0, 500) || null,
+      dueAt: addBusinessDays(new Date(), 2),
+    })
+    .onConflictDoNothing()
+    .returning({ id: contentReport.id, dueAt: contentReport.dueAt })
+  if (row) return { id: row.id, dueAt: row.dueAt.toISOString() }
+  const [open] = await db
+    .select({ id: contentReport.id, dueAt: contentReport.dueAt })
+    .from(contentReport)
+    .where(and(eq(contentReport.clubId, clubId), eq(contentReport.linkUrl, link.url), eq(contentReport.reporterId, accountId), eq(contentReport.status, 'open')))
+    .limit(1)
+  return { id: open!.id, dueAt: open!.dueAt.toISOString() }
 }
 
 /** O registro de quem clicou só serve para o dia: some depois de dois. */

@@ -21,6 +21,7 @@
  *   POST   /v1/clubs/invites/:code/accept            entrar
  *   PUT    /v1/clubs/:id/book/links                  onde comprar (até 3)
  *   POST   /v1/clubs/:id/book/links/:linkId/click    conta o clique
+ *   POST   /v1/clubs/:id/book/links/:linkId/report   { reason, note? }
  *   GET    /v1/clubs/:id/stages/:stageId/posts       ?reveal&before
  *   POST   /v1/clubs/:id/stages/:stageId/posts       { body, replyToId? }
  *   DELETE /v1/clubs/:id/posts/:postId               apagar a própria mensagem
@@ -53,6 +54,7 @@ import {
   closeClub,
   clubDetail,
   countLinkClick,
+  reportLink,
   createClub,
   createInvite,
   declineMember,
@@ -222,6 +224,11 @@ export async function clubRoutes(app: FastifyInstance) {
       const p = postParam.parse(req.params)
       const { kind } = z.object({ kind: z.enum(['agree', 'love', 'hmm']) }).parse(req.body)
       return ok({ on: await toggleReaction(db, me(req), p.id, p.postId, kind) })
+    })
+    writing.post('/v1/clubs/:id/book/links/:linkId/report', async (req) => {
+      const p = z.object({ id: uuid, linkId: uuid }).parse(req.params)
+      const body = z.object({ reason: z.enum(['scam', 'spam', 'inappropriate', 'other']), note: z.string().max(1000).nullish() }).parse(req.body)
+      return ok(await reportLink(db, me(req), p.id, p.linkId, body))
     })
     writing.post('/v1/clubs/:id/posts/:postId/report', async (req) => {
       const p = postParam.parse(req.params)

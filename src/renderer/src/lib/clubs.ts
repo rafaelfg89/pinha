@@ -14,7 +14,8 @@ import {
   type PostPage,
   type Profile,
   type ReactionKind,
-  type ReportReason
+  type ReportReason,
+  type LinkReportReason
 } from '@shared/clubs'
 
 // Clubes de leitura na tela. Cada função devolve o que o servidor manda, sem cache
@@ -84,6 +85,9 @@ export const toggleReaction = (id: string, postId: string, kind: ReactionKind): 
   call('POST', `/v1/clubs/${enc(id)}/posts/${enc(postId)}/reactions`, { kind })
 export const reportPost = (id: string, postId: string, reason: ReportReason, note?: string): Promise<{ id: string; dueAt: string }> =>
   call('POST', `/v1/clubs/${enc(id)}/posts/${enc(postId)}/report`, { reason, note: note || null })
+export const reportLink = (id: string, linkId: string, reason: LinkReportReason, note?: string): Promise<{ id: string; dueAt: string }> =>
+  call('POST', `/v1/clubs/${enc(id)}/book/links/${enc(linkId)}/report`, { reason, note: note || null })
+export const countLinkClick = (id: string, linkId: string): Promise<void> => call('POST', `/v1/clubs/${enc(id)}/book/links/${enc(linkId)}/click`)
 export const blockPerson = (publicId: string): Promise<void> => call('PUT', `/v1/clubs/blocks/${enc(publicId)}`)
 export const unblockPerson = (publicId: string): Promise<void> => call('DELETE', `/v1/clubs/blocks/${enc(publicId)}`)
 export const listBlocks = (): Promise<Profile[]> => call('GET', '/v1/clubs/blocks')

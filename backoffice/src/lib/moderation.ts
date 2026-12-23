@@ -8,6 +8,7 @@ export const REASONS: Record<ReportReason, string> = {
   spam: 'Propaganda ou repetição',
   inappropriate: 'Conteúdo impróprio',
   other: 'Outro motivo',
+  scam: 'Golpe ou página falsa',
 }
 
 const ACTION_DONE: Record<ReportAction, string> = {
@@ -16,6 +17,7 @@ const ACTION_DONE: Record<ReportAction, string> = {
   remove_member: 'removida do clube',
   suspend_club: 'clube suspenso',
   dismiss: 'arquivada',
+  remove_link: 'link tirado do ar',
 }
 
 /** "em 2 dias", "hoje", "atrasada": o prazo como a pessoa pensa. */

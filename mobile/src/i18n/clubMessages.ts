@@ -49,6 +49,10 @@ const pt = {
 
   'clubs.buy': 'Onde comprar o livro',
   'clubs.buy.partner': 'parceria',
+  'clubs.buy.store': 'Comprar na {store}',
+  'clubs.buy.creator': 'Comprar com {name}',
+  'clubs.buy.page': 'Página indicada pelo clube',
+  'clubs.buy.report': 'Denunciar link',
 
   'clubs.menu.title': 'Opções do clube',
   'clubs.menu.invite': 'Convidar pessoas',
@@ -136,11 +140,14 @@ const pt = {
   'clubs.report.reason.spam': 'Propaganda ou repetição',
   'clubs.report.reason.inappropriate': 'Conteúdo impróprio',
   'clubs.report.reason.other': 'Outro motivo',
+  'clubs.report.reason.scam': 'Golpe ou página falsa',
+  'clubs.report.linkTitle': 'O que tem de errado neste link?',
   'clubs.report.send': 'Enviar denúncia',
   'clubs.report.sentTitle': 'Obrigado por avisar',
   'clubs.report.sentText': 'A gente olha com cuidado e responde em até 2 dias úteis.',
   'clubs.report.blockNote': 'Você deixa de ver o que {name} escreve, em todos os clubes.',
   'clubs.report.backToTalk': 'Voltar para a conversa',
+  'clubs.report.backToClub': 'Voltar para o clube',
 
   'clubs.members.title': 'Quem participa',
   'clubs.members.active': 'No clube',
@@ -260,6 +267,8 @@ const pt = {
   'clubs.error.POST_UNDER_REVIEW': 'Esta mensagem está com a moderação e não pode ser apagada agora.',
   'clubs.error.NAME_RESERVED': 'Esse nome lembra a equipe do Pinha Book. Escolha outro.',
   'clubs.error.TEXT_NOT_ALLOWED': 'Essa palavra não cabe no clube. Escreva de outro jeito.',
+  'clubs.error.BOOK_LINK_NOT_FOUND': 'Esse link já saiu do clube.',
+  'clubs.error.REPORT_OWN_LINK': 'Esse link é seu: para tirar, mude onde comprar.',
 } as const
 
 export const clubMessages: Catalog<typeof pt> = {
@@ -310,6 +319,10 @@ export const clubMessages: Catalog<typeof pt> = {
 
     'clubs.buy': 'Where to buy the book',
     'clubs.buy.partner': 'partner',
+    'clubs.buy.store': 'Buy at {store}',
+    'clubs.buy.creator': 'Buy from {name}',
+    'clubs.buy.page': 'Page shared by the club',
+    'clubs.buy.report': 'Report link',
 
     'clubs.menu.title': 'Club options',
     'clubs.menu.invite': 'Invite people',
@@ -397,11 +410,14 @@ export const clubMessages: Catalog<typeof pt> = {
     'clubs.report.reason.spam': 'Ads or repetition',
     'clubs.report.reason.inappropriate': 'Inappropriate content',
     'clubs.report.reason.other': 'Something else',
+    'clubs.report.reason.scam': 'Scam or fake page',
+    'clubs.report.linkTitle': "What's wrong with this link?",
     'clubs.report.send': 'Send report',
     'clubs.report.sentTitle': 'Thanks for letting us know',
     'clubs.report.sentText': "We'll look carefully and reply within 2 business days.",
     'clubs.report.blockNote': "You'll stop seeing what {name} writes, in every club.",
     'clubs.report.backToTalk': 'Back to the conversation',
+    'clubs.report.backToClub': 'Back to the club',
 
     'clubs.members.title': 'Who is in',
     'clubs.members.active': 'In the club',
@@ -521,6 +537,8 @@ export const clubMessages: Catalog<typeof pt> = {
     'clubs.error.POST_UNDER_REVIEW': 'This message is with our moderators and cannot be deleted right now.',
     'clubs.error.NAME_RESERVED': 'That name sounds like the Pinha Book team. Pick another one.',
     'clubs.error.TEXT_NOT_ALLOWED': "That word doesn't belong in the club. Try saying it another way.",
+    'clubs.error.BOOK_LINK_NOT_FOUND': 'That link is no longer in the club.',
+    'clubs.error.REPORT_OWN_LINK': "That link is yours: to take it down, change where to buy.",
   },
   es: {
     'tab.clubs': 'Clubes',
@@ -568,6 +586,10 @@ export const clubMessages: Catalog<typeof pt> = {
 
     'clubs.buy': 'Dónde comprar el libro',
     'clubs.buy.partner': 'alianza',
+    'clubs.buy.store': 'Comprar en {store}',
+    'clubs.buy.creator': 'Comprar con {name}',
+    'clubs.buy.page': 'Página indicada por el club',
+    'clubs.buy.report': 'Denunciar enlace',
 
     'clubs.menu.title': 'Opciones del club',
     'clubs.menu.invite': 'Invitar personas',
@@ -655,11 +677,14 @@ export const clubMessages: Catalog<typeof pt> = {
     'clubs.report.reason.spam': 'Publicidad o repetición',
     'clubs.report.reason.inappropriate': 'Contenido inapropiado',
     'clubs.report.reason.other': 'Otro motivo',
+    'clubs.report.reason.scam': 'Estafa o página falsa',
+    'clubs.report.linkTitle': '¿Qué tiene de malo este enlace?',
     'clubs.report.send': 'Enviar denuncia',
     'clubs.report.sentTitle': 'Gracias por avisar',
     'clubs.report.sentText': 'Lo revisamos con cuidado y respondemos en hasta 2 días hábiles.',
     'clubs.report.blockNote': 'Dejas de ver lo que escribe {name}, en todos los clubes.',
     'clubs.report.backToTalk': 'Volver a la conversación',
+    'clubs.report.backToClub': 'Volver al club',
 
     'clubs.members.title': 'Quién participa',
     'clubs.members.active': 'En el club',
@@ -779,5 +804,7 @@ export const clubMessages: Catalog<typeof pt> = {
     'clubs.error.POST_UNDER_REVIEW': 'Este mensaje está con la moderación y no se puede borrar ahora.',
     'clubs.error.NAME_RESERVED': 'Ese nombre recuerda al equipo de Pinha Book. Elige otro.',
     'clubs.error.TEXT_NOT_ALLOWED': 'Esa palabra no cabe en el club. Escríbelo de otra forma.',
+    'clubs.error.BOOK_LINK_NOT_FOUND': 'Ese enlace ya no está en el club.',
+    'clubs.error.REPORT_OWN_LINK': 'Ese enlace es tuyo: para quitarlo, cambia dónde comprar.',
   },
 }

@@ -247,6 +247,30 @@ describe('conversa', () => {
     assert.equal(affiliateWarning, true)
     assert.equal((await clubDetail(db, o.id, o.clubId)).book!.links.length, 1)
   })
+
+  it('links de compra: qualquer loja ou página do criador, mas sem encurtador', async () => {
+    const o = await owner()
+    for (const url of ['https://amzn.to/3abc', 'https://bit.ly/livro', 'https://www.bit.ly/livro', 'https://hotm.art/x', 'https://l.facebook.com/l.php?u=x', 'https://TinyURL.com/abc']) {
+      await assert.rejects(setBookLinks(db, o.id, o.clubId, [{ label: 'Loja', url, partnership: false }]), code('BOOK_LINK_SHORT'), url)
+    }
+    // Nome parecido com encurtador não é encurtador.
+    await setBookLinks(db, o.id, o.clubId, [
+      { label: 'Editora', url: 'https://editora-exemplo.com.br/livros/design', partnership: true },
+      { label: 'Estante Virtual', url: 'https://www.estantevirtual.com.br/livro/x', partnership: false },
+      { label: 'Loja do bitly', url: 'https://notbit.ly.example.com/livro', partnership: false },
+    ])
+    const detail = await clubDetail(db, o.id, o.clubId)
+    assert.deepEqual(
+      detail.book!.links.map((l) => [l.store, l.host]),
+      [
+        [null, 'editora-exemplo.com.br'],
+        ['Estante Virtual', 'estantevirtual.com.br'],
+        [null, 'notbit.ly.example.com'],
+      ],
+    )
+    // Sem loja conhecida, o botão leva o nome de quem criou o clube.
+    assert.ok(detail.owner?.displayName)
+  })
 })
 
 describe('encontros', () => {

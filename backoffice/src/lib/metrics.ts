@@ -150,12 +150,14 @@ export const fetchAudit = () => callApi<AuditRow[]>('/v1/admin/audit')
 // ------------------------------------------------------------ clubes (BK1, BK2)
 // Espelham `api/src/modules/moderation.ts` e `api/src/modules/adminAccess.ts`.
 
-export type ReportReason = 'spoiler' | 'offense' | 'spam' | 'inappropriate' | 'other'
-export type ReportAction = 'hide_post' | 'warn' | 'remove_member' | 'suspend_club' | 'dismiss'
+export type ReportReason = 'spoiler' | 'offense' | 'spam' | 'inappropriate' | 'other' | 'scam'
+export type ReportAction = 'hide_post' | 'warn' | 'remove_member' | 'suspend_club' | 'dismiss' | 'remove_link'
 
 export type ReportRow = {
   id: string
   club: string | null
+  /** Mensagem da conversa ou link de compra do livro. */
+  target: 'post' | 'link'
   reason: ReportReason
   reported: string | null
   reportsAgainst: number
@@ -180,6 +182,8 @@ export type ReportDetail = {
   reporter: string | null
   previousReports: number
   post: { body: string; createdAt: string; hidden: boolean } | null
+  /** `online` falso: o link já saiu do clube. O rótulo é o que o criador digitou. */
+  link: { url: string; label: string | null; online: boolean } | null
   context: Array<{ author: string | null; body: string; createdAt: string }>
 }
 

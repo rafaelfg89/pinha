@@ -12,14 +12,14 @@
 
 import { and, asc, count, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
-import { account, club, clubBook, clubMeeting, clubMember, clubPost, clubStage, contentReport } from '../db/schema.ts'
+import { account, club, clubBook, clubBookLink, clubMeeting, clubMember, clubPost, clubStage, contentReport } from '../db/schema.ts'
 import { errors } from '../lib/http.ts'
 import { recordAdminAudit } from './audit.ts'
 import { notify } from './notifications.ts'
 import { OWNER_GRACE_DAYS } from './clubs.ts'
 
 type Admin = { id: string; ip?: string }
-export type ReportAction = 'hide_post' | 'warn' | 'remove_member' | 'suspend_club' | 'dismiss'
+export type ReportAction = 'hide_post' | 'warn' | 'remove_member' | 'suspend_club' | 'dismiss' | 'remove_link'
 
 const pseudonyms = async (db: Database, ids: Array<string | null>) => {
   const list = ids.filter((x): x is string => Boolean(x))
@@ -46,6 +46,7 @@ export async function listReports(db: Database, filter: { status: 'open' | 'clos
   return rows.map(({ report: r, clubName }) => ({
     id: r.id,
     club: clubName,
+    target: r.linkUrl ? ('link' as const) : ('post' as const),
     reason: r.reason,
     reported: r.reportedId ? names.get(r.reportedId) ?? null : null,
     reportsAgainst: r.reportedId ? total.get(r.reportedId) ?? 1 : 0,
@@ -71,6 +72,15 @@ export async function reportDetail(db: Database, admin: Admin, reportId: string)
         .orderBy(desc(clubPost.createdAt))
         .limit(3)
     : []
+  // O link pode ter sido salvo de novo (outro id) ou já ter saído: vale o endereço.
+  const [live] = r.linkUrl && r.clubId
+    ? await db
+        .select({ label: clubBookLink.label })
+        .from(clubBookLink)
+        .innerJoin(clubBook, eq(clubBook.id, clubBookLink.bookId))
+        .where(and(eq(clubBook.clubId, r.clubId), eq(clubBookLink.url, r.linkUrl)))
+        .limit(1)
+    : []
   const names = await pseudonyms(db, [r.reportedId, r.reporterId, ...context.map((c) => c.authorId)])
   const [{ previous }] = r.reportedId
     ? ((await db.select({ previous: count() }).from(contentReport).where(and(eq(contentReport.reportedId, r.reportedId), sql`${contentReport.id} <> ${r.id}`))) as [{ previous: number }])
@@ -91,13 +101,15 @@ export async function reportDetail(db: Database, admin: Admin, reportId: string)
     previousReports: previous,
     // A autora pode ter excluído a conta: a mensagem foi junto.
     post: post ? { body: post.body, createdAt: post.createdAt.toISOString(), hidden: Boolean(post.hiddenAt) } : null,
+    link: r.linkUrl ? { url: r.linkUrl, label: live?.label ?? null, online: Boolean(live) } : null,
     context: context.reverse().map((c) => ({ author: names.get(c.authorId) ?? null, body: c.body, createdAt: c.createdAt.toISOString() })),
   }
 }
 
 /**
- * A decisão. Vale para todas as denúncias abertas da mesma mensagem, deixa
- * rastro na mesma transação e avisa quem denunciou (sem dizer o que foi feito).
+ * A decisão. Vale para todas as denúncias abertas da mesma mensagem (ou do
+ * mesmo link), deixa rastro na mesma transação e avisa quem denunciou (sem
+ * dizer o que foi feito).
  */
 export async function resolveReport(db: Database, admin: Admin, reportId: string, input: { action: ReportAction; note?: string | null }) {
   await db.transaction(async (tx) => {
@@ -106,6 +118,16 @@ export async function resolveReport(db: Database, admin: Admin, reportId: string
     if (r.status !== 'open') throw errors.conflict('REPORT_CLOSED', 'Denúncia já respondida')
 
     const now = new Date()
+    // Denúncia de link: quem responde é o dono do clube, e o que sai do ar é o link.
+    const isLink = Boolean(r.linkUrl)
+    if (isLink && (input.action === 'hide_post' || input.action === 'remove_member')) {
+      throw errors.invalid('REPORT_ACTION_INVALID', 'Ação não vale para link', { userMessage: 'Para um link, tire o link do ar, avise o dono ou suspenda o clube.' })
+    }
+    if (!isLink && input.action === 'remove_link') throw errors.invalid('REPORT_ACTION_INVALID', 'Ação só vale para link')
+    if (isLink && r.clubId && (input.action === 'remove_link' || input.action === 'warn')) {
+      const books = tx.select({ id: clubBook.id }).from(clubBook).where(eq(clubBook.clubId, r.clubId))
+      await tx.delete(clubBookLink).where(and(inArray(clubBookLink.bookId, books), eq(clubBookLink.url, r.linkUrl!)))
+    }
     if (input.action === 'hide_post' && r.postId) {
       await tx.update(clubPost).set({ hiddenAt: now }).where(eq(clubPost.id, r.postId))
     }
@@ -130,7 +152,16 @@ export async function resolveReport(db: Database, admin: Admin, reportId: string
     const closed = await tx
       .update(contentReport)
       .set({ status, action: input.action, resolvedBy: admin.id, resolvedAt: now })
-      .where(and(eq(contentReport.status, 'open'), r.postId ? eq(contentReport.postId, r.postId) : eq(contentReport.id, r.id)))
+      .where(
+        and(
+          eq(contentReport.status, 'open'),
+          r.postId
+            ? eq(contentReport.postId, r.postId)
+            : isLink && r.clubId
+              ? and(eq(contentReport.clubId, r.clubId), eq(contentReport.linkUrl, r.linkUrl!))
+              : eq(contentReport.id, r.id),
+        ),
+      )
       .returning({ reporterId: contentReport.reporterId, id: contentReport.id })
     const reporters = closed.map((c) => c.reporterId).filter((x): x is string => Boolean(x))
     await notify(tx, reporters, 'report_answered', { clubId: r.clubId })

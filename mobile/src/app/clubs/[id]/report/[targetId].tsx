@@ -7,29 +7,33 @@ import { Button } from '@/components/Button'
 import { IconButton } from '@/components/IconButton'
 import { useToast } from '@/components/Toast'
 import { Toggle } from '@/components/ui'
-import { blockPerson, clubErrorKey, listPosts, reportPost, unblockPerson, type ReportReason } from '@/data/clubs'
+import { blockPerson, clubErrorKey, listPosts, reportLink, reportPost, unblockPerson, type LinkReportReason, type ReportReason } from '@/data/clubs'
 import { useI18n } from '@/i18n'
 import { READABLE_WIDTH, useWindowLayout } from '@/theme/layout'
 import { radius, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/useTheme'
 
-const REASONS: ReportReason[] = ['spoiler', 'offense', 'spam', 'inappropriate', 'other']
+const POST_REASONS: ReportReason[] = ['spoiler', 'offense', 'spam', 'inappropriate', 'other']
+const LINK_REASONS: LinkReportReason[] = ['scam', 'spam', 'inappropriate', 'other']
 
-// Figma "Clubes de leitura" › K16 Denunciar mensagem e K17 Denúncia enviada.
+// Figma "Clubes de leitura" › K16 Denunciar mensagem e K17 Denúncia enviada. O link de compra usa a mesma tela.
 export default function ReportScreen() {
-  const { id, postId, stageId } = useLocalSearchParams<{ id: string; postId: string; stageId?: string }>()
+  const { id, targetId, stageId, kind } = useLocalSearchParams<{ id: string; targetId: string; stageId?: string; kind?: 'post' | 'link' }>()
+  const isLink = kind === 'link'
+  const postId = isLink ? null : targetId
+  const REASONS: string[] = isLink ? LINK_REASONS : POST_REASONS
   const { t } = useI18n()
   const { c } = useTheme()
   const { gutter } = useWindowLayout()
   const toast = useToast()
-  const [reason, setReason] = useState<ReportReason | null>(null)
+  const [reason, setReason] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
   const [blocked, setBlocked] = useState(false)
   // Quem escreveu vem do servidor, nunca do link: um link montado mostraria um nome e bloquearia outra pessoa.
   const [author, setAuthor] = useState<{ name: string; publicId: string } | null>(null)
   useEffect(() => {
-    if (!stageId) return
+    if (!stageId || !postId) return
     let alive = true
     listPosts(id, stageId, { reveal: true })
       .then(page => {
@@ -48,7 +52,8 @@ export default function ReportScreen() {
     if (!reason) return
     setSending(true)
     try {
-      await reportPost(id, postId, reason)
+      if (isLink) await reportLink(id, targetId, reason as LinkReportReason)
+      else await reportPost(id, targetId, reason as ReportReason)
       setSent(true)
     } catch (e) {
       toast({ message: t(clubErrorKey(e)) })
@@ -94,12 +99,12 @@ export default function ReportScreen() {
               </View>
             ) : null}
             <View style={styles.flex} />
-            <Button label={t('clubs.report.backToTalk')} arrow={false} onPress={() => router.back()} />
+            <Button label={t(isLink ? 'clubs.report.backToClub' : 'clubs.report.backToTalk')} arrow={false} onPress={() => router.back()} />
           </>
         ) : (
           <>
             <Text accessibilityRole="header" style={[type.largeTitle, { color: c.textPrimary }]}>
-              {t('clubs.report.title')}
+              {t(isLink ? 'clubs.report.linkTitle' : 'clubs.report.title')}
             </Text>
             <View accessibilityRole="radiogroup" style={styles.reasons}>
               {REASONS.map(r => {

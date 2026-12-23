@@ -1,5 +1,5 @@
 /**
- * BK1 · Denúncias.
+ * BK1 · Denúncias de mensagem e de link de compra.
  *
  * A fila não mostra texto nenhum: clube, motivo, pseudônimo de quem foi
  * denunciado e o prazo de 2 dias úteis. A mensagem e o contexto só aparecem ao
@@ -16,12 +16,22 @@ import { ApiError } from '../lib/session.ts'
 import { useLoad } from '../lib/useLoad.ts'
 import './Clubs.css'
 
-const ACTIONS: Array<{ id: ReportAction; label: string; danger?: boolean; help: string }> = [
+type Action = { id: ReportAction; label: string; danger?: boolean; help: string }
+
+const POST_ACTIONS: Action[] = [
   { id: 'hide_post', label: 'Ocultar mensagem', help: 'A mensagem some da conversa.' },
   { id: 'warn', label: 'Ocultar e advertir', help: 'Oculta e avisa a pessoa denunciada.' },
   { id: 'remove_member', label: 'Remover do clube', danger: true, help: 'Oculta e tira a pessoa deste clube.' },
   { id: 'suspend_club', label: 'Suspender o clube', danger: true, help: 'Pausa a conversa do clube inteiro.' },
   { id: 'dismiss', label: 'Arquivar sem ação', help: 'Nada muda na conversa.' },
+]
+
+// O link é de quem criou o clube: tirar alguém do clube não se aplica, e o link tirado não pode voltar.
+const LINK_ACTIONS: Action[] = [
+  { id: 'remove_link', label: 'Tirar o link do ar', help: 'O link sai do clube e não pode ser posto de novo.' },
+  { id: 'warn', label: 'Tirar e advertir', help: 'Tira o link e avisa quem criou o clube.' },
+  { id: 'suspend_club', label: 'Suspender o clube', danger: true, help: 'Pausa a conversa do clube inteiro.' },
+  { id: 'dismiss', label: 'Arquivar sem ação', help: 'O link continua no clube.' },
 ]
 
 export function Reports() {
@@ -71,7 +81,7 @@ export function Reports() {
                 {rows.map((r) => (
                   <tr key={r.id} data-clickable="true" aria-selected={openId === r.id} onClick={() => setOpenId(r.id)}>
                     <td>{r.club ?? '—'}</td>
-                    <td>{REASONS[r.reason]}</td>
+                    <td>{r.target === 'link' ? 'Link · ' : ''}{REASONS[r.reason]}</td>
                     <td className="mono">{r.reported ?? 'conta excluída'}</td>
                     <td className="num">{r.reportsAgainst}</td>
                     <td className={r.overdue ? 'error' : undefined}>{dueLabel(r)}</td>
@@ -93,7 +103,7 @@ export function Reports() {
               }}
             />
           ) : (
-            <p className="note">Escolha uma denúncia para ver a mensagem e o contexto.</p>
+            <p className="note">Escolha uma denúncia para ver a mensagem ou o link.</p>
           )}
         </aside>
       </div>
@@ -127,7 +137,7 @@ function ReportPanel(props: { id: string; onResolved: () => void }) {
       <Status loading={detail.loading} error={detail.error} />
       {d && (
         <div className="panel">
-          <h2 className="panel__title">Denúncia de <span className="mono">{d.reported ?? 'conta excluída'}</span></h2>
+          <h2 className="panel__title">{d.link ? 'Link de ' : 'Denúncia de '}<span className="mono">{d.reported ?? 'conta excluída'}</span></h2>
           <dl className="facts">
             <dt>Clube</dt><dd>{d.club ?? '—'}{d.clubStatus && d.clubStatus !== 'active' ? ` · ${d.clubStatus === 'suspended' ? 'suspenso' : 'só leitura'}` : ''}</dd>
             <dt>Motivo</dt><dd>{REASONS[d.reason]}{d.note ? ` — “${d.note}”` : ''}</dd>
@@ -135,28 +145,42 @@ function ReportPanel(props: { id: string; onResolved: () => void }) {
             <dt>Quem denunciou</dt><dd className="mono">{d.reporter ?? 'conta excluída'}</dd>
             <dt>Prazo</dt><dd>{d.status === 'open' ? `Responder até ${formatDateTime(d.dueAt)}` : dueLabel({ ...d, overdue: false })}</dd>
           </dl>
-          <h3 className="block__title">Mensagem e contexto</h3>
-          <ol className="thread">
-            {d.context.map((c, i) => (
-              <li key={i}>
-                <div className="thread__head"><span className="mono">{c.author ?? 'conta excluída'}</span><span className="note">{formatDateTime(c.createdAt)}</span></div>
-                <p>{c.body}</p>
-              </li>
-            ))}
-            {d.post ? (
-              <li className="thread__reported">
-                <div className="thread__head"><span className="mono">{d.reported ?? 'conta excluída'} · denunciada</span><span className="note">{formatDateTime(d.post.createdAt)}</span></div>
-                <p>{d.post.body}</p>
-                {d.post.hidden && <span className="badge">já oculta</span>}
-              </li>
-            ) : (
-              <li><p className="note">A mensagem não existe mais (a conta foi excluída).</p></li>
-            )}
-          </ol>
+          {d.link ? (
+            <>
+              <h3 className="block__title">Link denunciado</h3>
+              {/* Em texto, sem clique: se for golpe, não abre por engano daqui. */}
+              <p className="mono" style={{ wordBreak: 'break-all' }}>{d.link.url}</p>
+              <p className="note">
+                {d.link.label ? `Rótulo digitado por quem criou: “${d.link.label}”. ` : ''}
+                {d.link.online ? 'Ainda está no clube.' : 'Já saiu do clube.'}
+              </p>
+            </>
+          ) : (
+            <>
+              <h3 className="block__title">Mensagem e contexto</h3>
+              <ol className="thread">
+                {d.context.map((c, i) => (
+                  <li key={i}>
+                    <div className="thread__head"><span className="mono">{c.author ?? 'conta excluída'}</span><span className="note">{formatDateTime(c.createdAt)}</span></div>
+                    <p>{c.body}</p>
+                  </li>
+                ))}
+                {d.post ? (
+                  <li className="thread__reported">
+                    <div className="thread__head"><span className="mono">{d.reported ?? 'conta excluída'} · denunciada</span><span className="note">{formatDateTime(d.post.createdAt)}</span></div>
+                    <p>{d.post.body}</p>
+                    {d.post.hidden && <span className="badge">já oculta</span>}
+                  </li>
+                ) : (
+                  <li><p className="note">A mensagem não existe mais (a conta foi excluída).</p></li>
+                )}
+              </ol>
+            </>
+          )}
           {d.status === 'open' && (
             <div className="decide">
               <div className="decide__options" role="radiogroup" aria-label="Decisão">
-                {ACTIONS.map((a) => (
+                {(d.link ? LINK_ACTIONS : POST_ACTIONS).map((a) => (
                   <label key={a.id} className={`decide__option ${a.danger ? 'decide__option--danger' : ''}`}>
                     <input type="radio" name="action" checked={chosen === a.id} onChange={() => setChosen(a.id)} />
                     <span><strong>{a.label}</strong><span className="note">{a.help}</span></span>
@@ -173,7 +197,7 @@ function ReportPanel(props: { id: string; onResolved: () => void }) {
               {message && <p className="error" role="alert">{message}</p>}
             </div>
           )}
-          <p className="lock-note">Abrir esta denúncia ficou no registro de auditoria. Quem denunciou recebe a resposta no app; a pessoa denunciada recebe um aviso se houver advertência ou remoção.</p>
+          <p className="lock-note">Abrir esta denúncia ficou no registro de auditoria. Quem denunciou recebe a resposta no app; a pessoa denunciada (no link, quem criou o clube) recebe um aviso se houver advertência ou remoção.</p>
         </div>
       )}
     </>

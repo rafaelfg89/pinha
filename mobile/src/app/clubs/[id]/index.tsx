@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router'
-import { CalendarPlus, ChevronLeft, KeyRound, LogOut, Minus, MoreHorizontal, Plus, Share2, ShoppingBag, Trash2, UserRound } from 'lucide-react-native'
+import { CalendarPlus, ChevronLeft, Flag, KeyRound, LogOut, Minus, MoreHorizontal, Plus, Share2, ShoppingBag, Trash2, UserRound } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
 import { ActivityIndicator, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -11,7 +11,7 @@ import { StateView } from '@/components/StateView'
 import { useToast } from '@/components/Toast'
 import { ProgressBar } from '@/components/ui'
 import { useRemote } from '@/components/useRemote'
-import { closeClub, clubErrorKey, createInvite, getClub, inviteLink, leaveClub, listMeetings, safeExternalUrl, updateMe } from '@/data/clubs'
+import { closeClub, clubErrorKey, countLinkClick, createInvite, getClub, inviteLink, leaveClub, listMeetings, safeExternalUrl, updateMe } from '@/data/clubs'
 import { intlLocale, useI18n } from '@/i18n'
 import { READABLE_WIDTH, useWindowLayout } from '@/theme/layout'
 import { minTouch, radius, type } from '@/theme/tokens'
@@ -169,21 +169,43 @@ export default function ClubScreen() {
                 <Text accessibilityRole="header" style={[type.title, { color: c.textPrimary }]}>
                   {t('clubs.buy')}
                 </Text>
-                {book.links.map(l => (
-                  <Pressable
-                    key={l.id}
-                    accessibilityRole="link"
-                    onPress={() => {
-                      const url = safeExternalUrl(l.url)
-                      if (url) void Linking.openURL(url)
-                    }}
-                    style={({ pressed }) => [styles.link, { backgroundColor: c.card, opacity: pressed ? 0.85 : 1 }]}
-                  >
-                    <ShoppingBag size={20} color={c.textPrimary} />
-                    <Text style={[type.body, styles.flex, { color: c.textPrimary }]}>{l.label}</Text>
-                    {l.partnership ? <Text style={[type.caption, { color: c.textSecondary }]}>{t('clubs.buy.partner')}</Text> : null}
-                  </Pressable>
-                ))}
+                {book.links.map(l => {
+                  // O nome do botão vem do endereço (livraria conhecida) ou de quem criou o clube, nunca do rótulo digitado.
+                  const title = l.store
+                    ? t('clubs.buy.store', { store: l.store })
+                    : d.owner
+                      ? t('clubs.buy.creator', { name: d.owner.displayName })
+                      : t('clubs.buy.page')
+                  const detail = l.partnership ? `${l.host} · ${t('clubs.buy.partner')}` : l.host
+                  return (
+                    <View key={l.id} style={[styles.link, { backgroundColor: c.card, paddingRight: d.me.role === 'owner' ? 16 : 4 }]}>
+                      <Pressable
+                        accessibilityRole="link"
+                        accessibilityLabel={`${title}, ${detail}`}
+                        onPress={() => {
+                          const url = safeExternalUrl(l.url)
+                          if (!url) return
+                          void countLinkClick(id, l.id).catch(() => {})
+                          void Linking.openURL(url)
+                        }}
+                        style={({ pressed }) => [styles.linkMain, { opacity: pressed ? 0.7 : 1 }]}
+                      >
+                        {l.store ? <ShoppingBag size={20} color={c.textPrimary} /> : <UserRound size={20} color={c.textPrimary} />}
+                        <View style={styles.flex}>
+                          <Text style={[type.body, { color: c.textPrimary }]}>{title}</Text>
+                          <Text numberOfLines={1} style={[type.caption, { color: c.textSecondary }]}>{detail}</Text>
+                        </View>
+                      </Pressable>
+                      {d.me.role !== 'owner' ? (
+                        <IconButton
+                          accessibilityLabel={t('clubs.buy.report')}
+                          icon={<Flag size={18} color={c.textSecondary} />}
+                          onPress={() => router.push({ pathname: '/clubs/[id]/report/[targetId]', params: { id, targetId: l.id, kind: 'link' } })}
+                        />
+                      ) : null}
+                    </View>
+                  )
+                })}
               </>
             ) : null}
           </>
@@ -213,5 +235,6 @@ const styles = StyleSheet.create({
   bookRow: { flexDirection: 'row', gap: 14 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   step: { width: minTouch - 8, height: minTouch - 8, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 12 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 16, paddingRight: 4, borderRadius: 12 },
+  linkMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, minHeight: minTouch },
 })
