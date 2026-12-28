@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router'
 import { CalendarClock, ChevronLeft, Video } from 'lucide-react-native'
 import { useState } from 'react'
-import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { ART } from '@/brand/assets'
+import { ArtImage } from '@/components/ArtImage'
 import { Button } from '@/components/Button'
 import { Field, People } from '@/components/clubs'
 import { IconButton } from '@/components/IconButton'
@@ -126,7 +126,7 @@ export default function MeetingScreen() {
           <View style={styles.top}>
             <IconButton accessibilityLabel={t('common.back')} icon={<ChevronLeft size={26} color={c.textPrimary} />} onPress={() => router.back()} />
           </View>
-          <Image source={ART.readerWavesMeeting} accessible={false} style={[styles.art, { backgroundColor: c.paper2 }]} resizeMode="cover" />
+          <ArtImage art="readerWavesMeeting" ratio={1.6} />
           <Text style={[type.handSmall, { color: live ? c.emberText : c.textSecondary }]}>
             {live ? t('clubs.meeting.openNow') : over ? t('clubs.meeting.over') : d.name}
           </Text>
@@ -172,7 +172,7 @@ export default function MeetingScreen() {
 
               {askFirst ? (
                 <View style={[styles.card, { backgroundColor: c.card }]}>
-                  <Image source={ART.readerAndBell} accessible={false} style={styles.bell} resizeMode="cover" />
+                  <ArtImage art="readerAndBell" ratio={1.8} style={styles.bell} />
                   <Text style={[type.headline, { color: c.textPrimary }]}>{t('clubs.notices.askTitle')}</Text>
                   <Text style={[type.body, { color: c.textSecondary }]}>{t('clubs.notices.askText')}</Text>
                   <Button label={t('clubs.notices.allow')} onPress={() => void allow()} />
@@ -234,10 +234,9 @@ const styles = StyleSheet.create({
   loading: { marginTop: 120 },
   content: { flexGrow: 1, gap: 14, paddingBottom: 32, width: '100%', alignSelf: 'center' },
   top: { flexDirection: 'row', marginHorizontal: -8 },
-  art: { width: '100%', aspectRatio: 1.6, borderRadius: 20 },
   answers: { flexDirection: 'row', gap: 10 },
   card: { padding: 16, borderRadius: 14, gap: 12 },
-  bell: { width: '100%', aspectRatio: 1.8, borderRadius: radius.md },
+  bell: { borderRadius: radius.md },
   reminderHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 })

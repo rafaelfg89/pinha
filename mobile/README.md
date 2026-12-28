@@ -53,9 +53,11 @@ npx eas-cli build --platform android --profile production
 Mudança só em JavaScript, textos ou imagens chega pelo ar (EAS Update), sem build nova nem loja. A atualização vai para o canal escolhido e só é aceita por builds com o mesmo código nativo: a versão nativa sai do `fingerprint` (`runtimeVersion` em `app.json`). Instalou ou mudou um pacote nativo, um plugin ou o `app.json`? Aí precisa de build nova.
 
 ```powershell
-npx eas-cli update --channel preview --message "o que mudou"
-npx eas-cli update --channel production --message "o que mudou"
+node scripts/publish-update.mjs preview "o que mudou"
+node scripts/publish-update.mjs production "o que mudou"
 ```
+
+Use sempre esse comando, e não o `eas update` direto: os endereços da API e do login ficam no `env` do `eas.json`, que só vale para builds, e o app atualizado sairia sem conta. O script gera o pacote com eles e confere antes de enviar (`node scripts/publish-update.mjs preview --check` só confere).
 
 O app procura a atualização ao abrir e a aplica na abertura seguinte. Mande primeiro para `preview`, teste no celular, e só depois para `production`.
 
