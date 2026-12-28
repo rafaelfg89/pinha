@@ -2,14 +2,15 @@
 
 Tudo o que vai no Play Console, na ordem das telas e pronto para copiar. Medidas, contas e o que falta ficam em [PUBLICACAO.md](PUBLICACAO.md).
 
-**Situação em 28/12/2026:** app em rascunho na conta Studio Araucária (organização), com o teste interno ativo. **Seções 1 a 5 salvas no Play Console** nos três idiomas: textos, ícone, imagem de destaque, capturas e as 10 declarações. O site já publica a política e os termos com clubes e avisos. **Nada foi enviado para análise.**
+**Situação em 28/12/2026:** app em rascunho na conta Studio Araucária (organização), com o teste interno ativo. Textos, ícone, imagem de destaque e capturas salvos como rascunho nos três idiomas; as declarações do conteúdo do app também estão salvas. O painel marca **10 de 11 tarefas**: falta concluir a página da loja, que pede a declaração de recursos de IA. O site já publica a política e os termos com clubes e avisos. **Nada foi enviado para análise.**
 
 Falta, nesta ordem:
 
-1. Testar o app no celular: entrar com o Google, aceitar os termos, criar um clube e receber um aviso.
-2. Mandar a correção das artes para o canal `production`. O `.aab` de produção já gerado (versionCode 4) ainda leva as artes quebradas.
-3. Clicar em **Publicar app** no Google Auth Platform (seção 4, conta de revisão).
-4. Enviar o pacote e a versão (seção 6).
+1. **Publicar app** no Google Auth Platform › Público-alvo. Conferido em 28/12: sem logo enviado e só com `openid` e `email`.
+2. **Declaração de recursos de IA**: na página da loja, clicar em **Avançar**, responder e **Salvar** (seção 3).
+3. Terminar o teste no celular: aceitar os termos, criar um clube e receber um aviso.
+4. **Gerar um `.aab` novo.** O atual (versionCode 4) leva as artes quebradas. A atualização pelo ar só vale a partir da segunda abertura, então quem instala, inclusive o revisor, veria as artes quebradas na primeira.
+5. Criar a versão de produção, escolher os países e enviar para análise (seção 6).
 
 **Mudou desde 21/12:** o app agora tem clubes de leitura (conversa entre pessoas, denúncia e bloqueio) e avisos pelo Firebase. Isso muda a classificação do conteúdo, a segurança dos dados e o acesso dos revisores. A descrição ganhou um bloco sobre clubes, colado no Play Console em 28/12.
 
@@ -165,6 +166,10 @@ Una página a la vez.
 | Imagem de destaque | `google-play/feature-graphic-<idioma>.png` | Pilha de livros coloridos com uma planta e uma caneca, ao lado do nome Pinha Book |
 
 `node scripts/gen-play-assets.mjs` gera as imagens de novo.
+
+### Declaração de recursos de IA
+
+Aparece depois de **Avançar**, na etapa Avaliação, e **ainda não foi respondida**. É uma autodeclaração, imagem por imagem, e o que for declarado ganha uma identificação de IA na loja ([regra do Google](https://support.google.com/googleplay/android-developer/answer/17262077?hl=pt-BR)). As pessoas das capturas foram geradas com a IA do Figma. Conferir também a origem da arte da imagem de destaque e do ícone.
 
 ### Capturas de tela
 
