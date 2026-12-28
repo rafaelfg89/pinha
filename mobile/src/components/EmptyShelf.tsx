@@ -7,8 +7,8 @@ import { useWindowLayout } from '@/theme/layout'
 import { radius, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/useTheme'
 
-/** Estante vazia (Figma V04): a leitora sob a araucária e um convite para o primeiro livro. */
-export function EmptyShelf() {
+/** Estante vazia (Figma V04): uma arte e o convite para o primeiro livro. Cada tela usa a sua arte. */
+export function EmptyShelf({ art }: { art: keyof typeof ART }) {
   const { t } = useI18n()
   const { c } = useTheme()
   const { width, gutter, rail } = useWindowLayout()
@@ -16,7 +16,7 @@ export function EmptyShelf() {
   const artW = Math.min(520, width - gutter * 2 - (rail ? 110 : 0))
   return (
     <View style={styles.empty}>
-      <Image source={ART.readerUnderAraucaria} style={[styles.art, { width: artW, height: artW / 1.05, backgroundColor: c.paper2 }]} resizeMode="cover" accessible={false} />
+      <Image source={ART[art]} style={[styles.art, { width: artW, height: artW / 1.05, backgroundColor: c.paper2 }]} resizeMode="cover" accessible={false} />
       <Text accessibilityRole="header" style={[type.title, styles.center, { color: c.textPrimary }]}>
         {t('library.empty.title')}
       </Text>

@@ -41,6 +41,26 @@ Depois de mudar `TERMOS.md` ou `PRIVACIDADE.md` (na raiz), leve os textos para o
 npm run build:legal
 ```
 
+## Builds e atualizações pelo ar
+
+As builds saem pelo EAS, com três perfis em `eas.json`: `development`, `preview` (APK para instalar direto no celular) e `production` (AAB para a Google Play, com número de versão novo a cada build). Cada perfil tem o seu canal de atualização, com o mesmo nome.
+
+```powershell
+npx eas-cli build --platform android --profile preview
+npx eas-cli build --platform android --profile production
+```
+
+Mudança só em JavaScript, textos ou imagens chega pelo ar (EAS Update), sem build nova nem loja. A atualização vai para o canal escolhido e só é aceita por builds com o mesmo código nativo: a versão nativa sai do `fingerprint` (`runtimeVersion` em `app.json`). Instalou ou mudou um pacote nativo, um plugin ou o `app.json`? Aí precisa de build nova.
+
+```powershell
+node scripts/publish-update.mjs preview "o que mudou"
+node scripts/publish-update.mjs production "o que mudou"
+```
+
+Use sempre esse comando, e não o `eas update` direto: os endereços da API e do login ficam no `env` do `eas.json`, que só vale para builds, e o app atualizado sairia sem conta. O script gera o pacote com eles e confere antes de enviar (`node scripts/publish-update.mjs preview --check` só confere).
+
+O app procura a atualização ao abrir e a aplica na abertura seguinte. Mande primeiro para `preview`, teste no celular, e só depois para `production`.
+
 ## Estrutura
 
 ```

@@ -36,6 +36,7 @@
     "expo-status-bar": "~58.0.6",
     "expo-symbols": "~58.0.5",
     "expo-task-manager": "~58.0.16",
+    "expo-updates": "~58.0.25",
     "expo-widgets": "~58.0.34",
     "lucide-react-native": "^1.94.0",
     "react": "19.3.0",

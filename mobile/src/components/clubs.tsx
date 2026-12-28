@@ -1,7 +1,8 @@
 import { BookOpen, Check, ChevronRight, Users } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { Image, Pressable, StyleSheet, Text, TextInput, View, type ImageSourcePropType, type TextInputProps } from 'react-native'
-import { ART, AVATARS } from '@/brand/assets'
+import { AVATARS, type ART } from '@/brand/assets'
+import { ArtImage } from '@/components/ArtImage'
 import { BookCover } from '@/components/BookCover'
 import type { ClubSummary, Person, Post, ReactionKind, Stage } from '@/data/clubs'
 import { intlLocale, useI18n } from '@/i18n'
@@ -175,7 +176,7 @@ export function ArtHero({ art, title, text, children }: { art: keyof typeof ART;
   const { c } = useTheme()
   return (
     <View style={styles.hero}>
-      <Image source={ART[art]} accessible={false} style={[styles.heroArt, { backgroundColor: c.paper2 }]} resizeMode="cover" />
+      <ArtImage art={art} ratio={1.15} />
       <Text accessibilityRole="header" style={[type.title, { color: c.textPrimary }]}>
         {title}
       </Text>
@@ -241,5 +242,4 @@ const styles = StyleSheet.create({
   reactions: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   reaction: { flexDirection: 'row', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.full },
   hero: { gap: 12 },
-  heroArt: { width: '100%', aspectRatio: 1.15, borderRadius: 20 },
 })

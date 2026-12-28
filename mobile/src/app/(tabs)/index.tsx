@@ -43,7 +43,7 @@ export default function HomeScreen() {
     return (
       <Screen title={hello} subtitle={subtitle}>
         {paperCard}
-        <EmptyShelf />
+        <EmptyShelf art="readerFirstShelf" />
       </Screen>
     )
   }

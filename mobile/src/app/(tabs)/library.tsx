@@ -93,7 +93,7 @@ export default function LibraryScreen() {
   if (!books.length && !paper.length) {
     return (
       <Screen title={t('tab.library')}>
-        <EmptyShelf />
+        <EmptyShelf art="readerUnderAraucaria" />
       </Screen>
     )
   }

@@ -37,6 +37,7 @@ export type MascotPose = keyof typeof MASCOT
  * - forestPanelBooks: meta diária (painel verde-floresta);
  * - readerAvatars: entrar na conta;
  * - readerUnderAraucaria: biblioteca vazia;
+ * - readerFirstShelf: início sem livros (Arte 09);
  * - personOpeningBook: aceite dos termos (fundo transparente, vale nos dois temas).
  */
 export const ART = {
@@ -44,6 +45,7 @@ export const ART = {
   forestPanelBooks: require('../../assets/art/forest-panel-books.jpg'),
   readerAvatars: require('../../assets/art/reader-avatars.jpg'),
   readerUnderAraucaria: require('../../assets/art/reader-under-araucaria.jpg'),
+  readerFirstShelf: require('../../assets/art/reader-first-shelf.webp'),
   personOpeningBook: require('../../assets/art/person-opening-book.webp'),
   // Clubes de leitura (Figma "Direção de arte v2", Artes 05 a 08)
   readersOnBench: require('../../assets/art/readers-on-bench.webp'),
@@ -57,6 +59,7 @@ export const ART_RATIO: Record<keyof typeof ART, number> = {
   forestPanelBooks: 1,
   readerAvatars: 1080 / 458,
   readerUnderAraucaria: 1,
+  readerFirstShelf: 1,
   personOpeningBook: 1,
   readersOnBench: 1,
   readerOpensInvite: 1,
