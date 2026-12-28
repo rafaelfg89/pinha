@@ -2,9 +2,16 @@
 
 Tudo o que vai no Play Console, na ordem das telas e pronto para copiar. Medidas, contas e o que falta ficam em [PUBLICACAO.md](PUBLICACAO.md).
 
-**Situação em 23/12/2026 (fim do dia):** app em rascunho na conta Studio Araucária (organização), com o teste interno ativo. Seções 1 e 2 prontas. Na seção 3, textos, ícone e imagem de destaque salvos; faltam as capturas de tela e colar a descrição nova com o bloco de clubes. **Conteúdo do app: tudo em dia** (as 10 declarações salvas em 23/12). O site já publica a política e os termos com clubes e avisos. A conta de revisão está pronta (seção 4).
+**Situação em 28/12/2026:** app em rascunho na conta Studio Araucária (organização), com o teste interno ativo. **Seções 1 a 5 salvas no Play Console** nos três idiomas: textos, ícone, imagem de destaque, capturas e as 10 declarações. O site já publica a política e os termos com clubes e avisos. **Nada foi enviado para análise.**
 
-**Mudou desde 21/12:** o app agora tem clubes de leitura (conversa entre pessoas, denúncia e bloqueio) e avisos pelo Firebase. Isso muda a classificação do conteúdo, a segurança dos dados e o acesso dos revisores. A descrição ganhou um bloco sobre clubes, que precisa ser colado de novo no Play Console.
+Falta, nesta ordem:
+
+1. Testar o app no celular: entrar com o Google, aceitar os termos, criar um clube e receber um aviso.
+2. Mandar a correção das artes para o canal `production`. O `.aab` de produção já gerado (versionCode 4) ainda leva as artes quebradas.
+3. Clicar em **Publicar app** no Google Auth Platform (seção 4, conta de revisão).
+4. Enviar o pacote e a versão (seção 6).
+
+**Mudou desde 21/12:** o app agora tem clubes de leitura (conversa entre pessoas, denúncia e bloqueio) e avisos pelo Firebase. Isso muda a classificação do conteúdo, a segurança dos dados e o acesso dos revisores. A descrição ganhou um bloco sobre clubes, colado no Play Console em 28/12.
 
 ## 1. Criar o app
 
@@ -159,7 +166,13 @@ Una página a la vez.
 
 `node scripts/gen-play-assets.mjs` gera as imagens de novo.
 
-### Capturas de tela (celular: prontas em 23/12/2026)
+### Capturas de tela
+
+**Salvas no Play Console em 28/12/2026**, nos três idiomas: 6 de celular, 4 de tablet de 7 polegadas e as mesmas 4 no de 10. Dobráveis, computador e Android XR ficaram vazios: não são obrigatórios e não há arte para eles.
+
+Para trocar uma captura: abrir a página da loja, escolher o idioma e clicar em **Abrir a Biblioteca de Recursos** na área certa. O arquivo enviado entra direto nessa área, no fim da fila; enviar um por vez mantém a ordem. Um idioma sem imagens próprias mostra as do português. **Salvar como rascunho** guarda sem enviar.
+
+**Celular (prontas em 23/12/2026)**
 
 Seis por idioma, 1080×1920, PNG de 24 bits, em `google-play/capturas/<idioma>/`. Feitas no Figma (página "Loja · Google Play", seções "capturas artísticas") no estilo das capturas do Meu Cafofo: formas de papel no fundo, celular inclinado e cortado embaixo, cartões do app saltando da tela e uma persona do projeto em recorte de papel (gerada com a IA do Figma, seguindo a direção de arte v2). Telas do app v2 com a barra nova (Clubes) e barra de status do Android. As telas dentro do celular estão em português nos três idiomas; só legenda e cartões mudam.
 
@@ -190,23 +203,27 @@ A página está no ar com o texto dos clubes e dos avisos. Se a política mudar,
 
 ### Acesso ao app (detalhes do login)
 
-**Salvo em 23/12/2026** com uma conta Google só para revisão (nome "Google account with reading clubs"), instruções em inglês (o formulário exige inglês), a caixa de **acesso total, incluindo conteúdo pago** marcada e "permitir testes do Google com esse login" ligado (padrão). O endereço e a senha ficam fora deste repositório, que é público. A conta já está nos usuários de teste do login no Google Cloud.
+**Salvo em 23/12/2026, com as instruções corrigidas em 28/12**, com uma conta Google só para revisão (nome "Google account with reading clubs"), instruções em inglês (o formulário exige inglês), a caixa de **acesso total, incluindo conteúdo pago** marcada e "permitir testes do Google com esse login" ligado (padrão). O endereço e a senha ficam fora deste repositório, que é público. A conta já está nos usuários de teste do login no Google Cloud.
 
 Como foi preenchido:
 
 | Campo | Valor |
 |---|---|
-| Nome | Conta e clubes |
+| Nome | Google account with reading clubs |
 | Nome de usuário | o e-mail da conta Google de revisão |
 | Senha | a senha dessa conta |
-| Outras informações | ver o texto abaixo |
+| Outras informações (até 500) | ver o texto abaixo |
+
+O que está salvo (o texto do Play Console tem ainda um detalhe do login, que fica fora daqui):
 
 ```text
-O app funciona sem conta: leitor, dicionário, livros de papel e metas. Para a conta e os clubes, abra Ajustes > Conta > Entrar > Continuar com o Google. Use a conta Google informada acima. Aceite os termos no primeiro acesso. A conta participa do clube "Review club", onde dá para ler e escrever mensagens, reagir, denunciar (toque e segure uma mensagem) e bloquear uma pessoa. Criar um clube exige a assinatura Pinha Cloud, contratada fora do app, e não é necessário para testar.
+The app works without an account (reader, dictionary, paper books, goals). For the account and reading clubs: Settings > Account > Sign in > Continue with Google, using the Google account above. Accept the terms on first sign-in. The account has Pinha Cloud active and belongs to the club "Review club", where you can read and post messages, react, report (touch and hold a message) and block people. The app follows the device language (English, Portuguese or Spanish).
 ```
 
+Em português, só para referência:
+
 ```text
-The app works without an account: reader, dictionary, paper books and goals. For the account and clubs, open Settings > Account > Sign in > Continue with Google. Use the Google account above. Accept the terms on first sign-in. The account is a member of "Review club", where you can read and write messages, react, report (touch and hold a message) and block a person. Creating a club requires the Pinha Cloud subscription, bought outside the app, and is not needed for testing.
+O app funciona sem conta (leitor, dicionário, livros de papel e metas). Para a conta e os clubes de leitura: Ajustes > Conta > Entrar > Continuar com o Google, com a conta Google informada acima. Aceite os termos no primeiro login. A conta tem a Pinha Cloud ativa e participa do clube "Review club", onde dá para ler e escrever mensagens, reagir, denunciar (toque e segure uma mensagem) e bloquear pessoas. O app segue o idioma do aparelho (inglês, português ou espanhol).
 ```
 
 Situação da conta de revisão:

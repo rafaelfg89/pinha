@@ -22,8 +22,8 @@ _Medidas e limites conferidos nas páginas oficiais em 21/12/2026 (links no fim)
 |---|---|---|---|---|
 | Ícone | 512×512, PNG de 32 bits, até 1 MB, sem cantos arredondados | 1 | Sim | **Pronto**: `google-play/icon-512.png` |
 | Imagem de destaque | 1024×500, JPEG ou PNG sem transparência | 1 por idioma | Sim | **Pronta** em pt-BR, en e es |
-| Capturas de celular | 9:16 ou 16:9, lados de 320 a 3.840 px, até 8 MB. Usar **1080×1920** | 2 a 8 por idioma | Sim, ao menos 2 no total | Falta |
-| Capturas de tablet | 9:16 ou 16:9, lados de 1.080 a 7.680 px. Usar **1440×2560** | 4 a 8 por idioma | O Google não deixa claro; fazer, porque o app é pensado para tablet | Falta |
+| Capturas de celular | 9:16 ou 16:9, lados de 320 a 3.840 px, até 8 MB. Usar **1080×1920** | 2 a 8 por idioma | Sim, ao menos 2 no total | **Prontas**: 6 por idioma, em `google-play/capturas/` |
+| Capturas de tablet | 9:16 ou 16:9, lados de 1.080 a 7.680 px. Usar **2560×1440** | 4 a 8 por idioma | O Google não deixa claro; fazer, porque o app é pensado para tablet | **Prontas**: 4 por idioma, em `google-play/capturas-tablet/` |
 
 Regras do Google para as imagens: mostrar o app de verdade; legenda em até 20% da imagem; sem "grátis", "novo", "nº 1", "baixe agora", sem selos de loja e sem pessoas segurando o aparelho.
 
