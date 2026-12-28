@@ -35,7 +35,7 @@ export type MascotPose = keyof typeof MASCOT
  * Ilustrações editoriais da UI v2 (brand/ilustracoes/v4-editorial), em recorte de papel.
  * - readerAmongBooks: boas-vindas;
  * - forestPanelBooks: meta diária (painel verde-floresta);
- * - readerAvatars: entrar na conta;
+ * - hostAtOpenDoor: entrar na conta (Arte 10), em tela cheia sobre o verde dela (ART_WALL);
  * - readerUnderAraucaria: biblioteca vazia;
  * - readerFirstShelf: início sem livros (Arte 09);
  * - personOpeningBook: aceite dos termos (fundo transparente, vale nos dois temas).
@@ -43,7 +43,7 @@ export type MascotPose = keyof typeof MASCOT
 export const ART = {
   readerAmongBooks: require('../../assets/art/reader-among-books.jpg'),
   forestPanelBooks: require('../../assets/art/forest-panel-books.jpg'),
-  readerAvatars: require('../../assets/art/reader-avatars.jpg'),
+  hostAtOpenDoor: require('../../assets/art/host-at-open-door.webp'),
   readerUnderAraucaria: require('../../assets/art/reader-under-araucaria.jpg'),
   readerFirstShelf: require('../../assets/art/reader-first-shelf.webp'),
   personOpeningBook: require('../../assets/art/person-opening-book.webp'),
@@ -57,7 +57,7 @@ export const ART = {
 export const ART_RATIO: Record<keyof typeof ART, number> = {
   readerAmongBooks: 1,
   forestPanelBooks: 1,
-  readerAvatars: 1080 / 458,
+  hostAtOpenDoor: 928 / 1152,
   readerUnderAraucaria: 1,
   readerFirstShelf: 1,
   personOpeningBook: 1,
@@ -66,6 +66,9 @@ export const ART_RATIO: Record<keyof typeof ART, number> = {
   readerAndBell: 1,
   readerWavesMeeting: 1,
 }
+
+/** O verde do papel da Arte 10: continua a parede onde a arte não chega. */
+export const ART_WALL = '#2B4C39'
 
 /** Avatares ilustrados do perfil dos clubes, recortados da Arte 03 (mesmo recorte do componente v2/Avatar no Figma). */
 export const AVATARS = [

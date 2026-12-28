@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
   content: { paddingVertical: 24, gap: 20, flexGrow: 1, width: '100%', maxWidth: READABLE_WIDTH * 1.6, alignSelf: 'center' },
   art: { borderRadius: radius.sm, alignSelf: 'center' },
   text: { gap: 10 },
-  title: { fontSize: 40, lineHeight: 44 },
+  title: { fontSize: 40, lineHeight: 50 },
   stroke: { width: 210, height: 2.5, borderRadius: 2, marginTop: -2, marginBottom: 6 },
   actions: { marginTop: 'auto', paddingTop: 12 },
   row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 40 },
