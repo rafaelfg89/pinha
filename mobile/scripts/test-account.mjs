@@ -62,6 +62,12 @@ globalThis.__stubs = {
           },
   },
   images: {},
+  // Avisos dos clubes: sem permissão no aparelho, o app não registra nada no servidor.
+  notices: {
+    AndroidImportance: { DEFAULT: 3, HIGH: 4 },
+    getPermissionsAsync: async () => ({ granted: false, canAskAgain: true }),
+    unregisterForNotificationsAsync: async () => {},
+  },
   localization: { getLocales: () => [{ languageTag: 'pt-BR' }] },
 }
 const STUBS = {
@@ -77,6 +83,7 @@ const STUBS = {
   'expo-file-system/legacy': [null],
   'expo-image-manipulator': ['images', 'ImageManipulator', 'SaveFormat'],
   'expo-image-picker': [null],
+  'expo-notifications': ['notices', 'AndroidImportance', 'getPermissionsAsync', 'unregisterForNotificationsAsync'],
 }
 const stubs = {
   name: 'stubs',
