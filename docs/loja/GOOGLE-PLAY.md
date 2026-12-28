@@ -2,7 +2,9 @@
 
 Tudo o que vai no Play Console, na ordem das telas e pronto para copiar. Medidas, contas e o que falta ficam em [PUBLICACAO.md](PUBLICACAO.md).
 
-**Situação em 21/12/2026:** app criado na conta Studio Araucária, ainda em rascunho. Seções 1 e 2 preenchidas; na seção 3, textos, ícone e imagem de destaque salvos nos três idiomas. Faltam as capturas de tela e as seções 4 a 6.
+**Situação em 23/12/2026 (fim do dia):** app em rascunho na conta Studio Araucária (organização), com o teste interno ativo. Seções 1 e 2 prontas. Na seção 3, textos, ícone e imagem de destaque salvos; faltam as capturas de tela e colar a descrição nova com o bloco de clubes. **Conteúdo do app: tudo em dia** (as 10 declarações salvas em 23/12). O site já publica a política e os termos com clubes e avisos. A conta de revisão está pronta (seção 4).
+
+**Mudou desde 21/12:** o app agora tem clubes de leitura (conversa entre pessoas, denúncia e bloqueio) e avisos pelo Firebase. Isso muda a classificação do conteúdo, a segurança dos dados e o acesso dos revisores. A descrição ganhou um bloco sobre clubes, que precisa ser colado de novo no Play Console.
 
 ## 1. Criar o app
 
@@ -59,10 +61,13 @@ Cadastre seus livros físicos, cronometre a leitura, use blocos com pausas e ano
 VEJA SEU HÁBITO CRESCER
 Escolha uma meta diária do seu tamanho e acompanhe dias seguidos, minutos e páginas. Dez minutos já contam.
 
+LEIA EM CLUBE
+Entre num clube de leitura, siga o cronograma de capítulos e converse sobre cada parte sem spoiler. Marque presença nos encontros e receba um aviso quando a sala abrir.
+
 FEITO PARA TODO MUNDO LER
 Tema claro e escuro, textos que acompanham o tamanho de letra do aparelho e telas pensadas para celular, tablet e dobráveis. Em português, inglês e espanhol.
 
-Você pode ler sem criar conta e sem anúncios.
+Você pode ler sem criar conta e sem anúncios. Com a conta, sua leitura continua em todos os seus aparelhos.
 
 Uma página de cada vez.
 ```
@@ -95,10 +100,13 @@ Add your physical books, time your reading, use blocks with breaks and note the 
 WATCH YOUR HABIT GROW
 Pick a daily goal that fits you and follow your streak, minutes and pages. Ten minutes already count.
 
+READ WITH A CLUB
+Join a reading club, follow the chapter schedule and talk about each part without spoilers. RSVP to meetings and get a notification when the room opens.
+
 MADE FOR EVERYONE TO READ
 Light and dark themes, text that follows your device's font size, and screens designed for phones, tablets and foldables. In English, Portuguese and Spanish.
 
-You can read without an account and without ads.
+You can read without an account and without ads. With an account, your reading follows you to all your devices.
 
 One page at a time.
 ```
@@ -131,10 +139,13 @@ Añade tus libros físicos, cronometra la lectura, usa bloques con pausas y anot
 MIRA CRECER TU HÁBITO
 Elige una meta diaria a tu medida y sigue tu racha, tus minutos y tus páginas. Diez minutos ya cuentan.
 
+LEE EN CLUB
+Únete a un club de lectura, sigue el cronograma de capítulos y conversa sobre cada parte sin spoilers. Confirma tu presencia en los encuentros y recibe un aviso cuando la sala abra.
+
 HECHO PARA QUE TODOS LEAN
 Tema claro y oscuro, textos que siguen el tamaño de letra del dispositivo y pantallas pensadas para móvil, tableta y plegables. En español, portugués e inglés.
 
-Puedes leer sin crear una cuenta y sin anuncios.
+Puedes leer sin crear una cuenta y sin anuncios. Con la cuenta, tu lectura te sigue en todos tus dispositivos.
 
 Una página a la vez.
 ```
@@ -148,33 +159,109 @@ Una página a la vez.
 
 `node scripts/gen-play-assets.mjs` gera as imagens de novo.
 
-### Capturas de tela (a fazer, com a versão final do app)
+### Capturas de tela (celular: prontas em 23/12/2026)
 
-Oito por idioma no celular, e as quatro primeiras repetidas em tablet de 7 e de 10 polegadas. Só livros em domínio público.
+Seis por idioma, 1080×1920, PNG de 24 bits, em `google-play/capturas/<idioma>/`. Feitas no Figma (página "Loja · Google Play", seções "capturas artísticas") no estilo das capturas do Meu Cafofo: formas de papel no fundo, celular inclinado e cortado embaixo, cartões do app saltando da tela e uma persona do projeto em recorte de papel (gerada com a IA do Figma, seguindo a direção de arte v2). Telas do app v2 com a barra nova (Clubes) e barra de status do Android. As telas dentro do celular estão em português nos três idiomas; só legenda e cartões mudam.
 
-| # | Tela | Legenda pt-BR | en | es |
+| # | Legenda pt-BR | en | es | Persona |
 |---|---|---|---|---|
-| 1 | Leitor aberto num trecho | Volte ao ponto certo | Come back to the right spot | Vuelve al punto exacto |
-| 2 | Folha do dicionário | Toque numa palavra | Tap a word | Toca una palabra |
-| 3 | Início | Seu dia de leitura | Your reading day | Tu día de lectura |
-| 4 | Biblioteca | Seus livros juntos | Your books together | Tus libros juntos |
-| 5 | Sessão de livro de papel | Leia no papel também | Read on paper too | Lee también en papel |
-| 6 | Estatísticas | Veja seu hábito crescer | Watch your habit grow | Mira crecer tu hábito |
-| 7 | Palavras salvas | Guarde o que aprendeu | Keep what you learned | Guarda lo que aprendiste |
-| 8 | Leitor no tema escuro | Leia à noite | Read at night | Lee de noche |
+| 1 | Volte ao ponto certo | Come back to the right spot | Vuelve al punto exacto | Bruno, 28 |
+| 2 | Toque numa palavra | Tap a word | Toca una palabra | Diego, 32 |
+| 3 | Seus livros juntos | Your books together | Tus libros juntos | Camila, 26 |
+| 4 | Leia em clube | Read with a club | Lee en club | Marta, 61 |
+| 5 | Leia no papel também | Read on paper too | Lee también en papel | Lucas, 20 |
+| 6 | Guarde o que aprendeu | Keep what you learned | Guarda lo que aprendiste | Aline, 36 |
+
+**Tablet (prontas em 23/12/2026, a segunda refeita em 28/12 com os botões inteiros):** quatro por idioma, 2560×1440 (16:9), PNG de 24 bits, em `google-play/capturas-tablet/<idioma>/`. Mesmo estilo e mesmas personas do celular (Bruno, Diego, Camila, Marta), com as telas de iPad TB1, TB3, TB2 e a nova **TB4 · Clubes** (lista e conversa lado a lado, desenhada em 23/12 na página "Tablet e desktop v2"). Servem para as duas áreas do Play Console, tablet de 7 e de 10 polegadas.
 
 ## 4. Conteúdo do app
 
+As tarefas aparecem em **Monitorar e melhorar › Política e programas › Conteúdo do app**, na ordem abaixo. As respostas valem para a versão com login, clubes e avisos, que é a que vai para a loja.
+
+### Política de privacidade
+
+`https://pinha.studioaraucaria.com/privacidade/`
+
+A página está no ar com o texto dos clubes e dos avisos. Se a política mudar, publicar o site antes de enviar o app: o Google compara a política com o formulário de segurança dos dados.
+
+### Anúncios
+
+**Não, meu app não contém anúncios.** O botão "Comprar na…" dos clubes não conta como anúncio: é o link que quem criou o clube colocou, sem pagamento ao Pinha Book.
+
+### Acesso ao app (detalhes do login)
+
+**Salvo em 23/12/2026** com uma conta Google só para revisão (nome "Google account with reading clubs"), instruções em inglês (o formulário exige inglês), a caixa de **acesso total, incluindo conteúdo pago** marcada e "permitir testes do Google com esse login" ligado (padrão). O endereço e a senha ficam fora deste repositório, que é público. A conta já está nos usuários de teste do login no Google Cloud.
+
+Como foi preenchido:
+
+| Campo | Valor |
+|---|---|
+| Nome | Conta e clubes |
+| Nome de usuário | o e-mail da conta Google de revisão |
+| Senha | a senha dessa conta |
+| Outras informações | ver o texto abaixo |
+
+```text
+O app funciona sem conta: leitor, dicionário, livros de papel e metas. Para a conta e os clubes, abra Ajustes > Conta > Entrar > Continuar com o Google. Use a conta Google informada acima. Aceite os termos no primeiro acesso. A conta participa do clube "Review club", onde dá para ler e escrever mensagens, reagir, denunciar (toque e segure uma mensagem) e bloquear uma pessoa. Criar um clube exige a assinatura Pinha Cloud, contratada fora do app, e não é necessário para testar.
+```
+
+```text
+The app works without an account: reader, dictionary, paper books and goals. For the account and clubs, open Settings > Account > Sign in > Continue with Google. Use the Google account above. Accept the terms on first sign-in. The account is a member of "Review club", where you can read and write messages, react, report (touch and hold a message) and block a person. Creating a club requires the Pinha Cloud subscription, bought outside the app, and is not needed for testing.
+```
+
+Situação da conta de revisão:
+
+1. ~~Criar a conta Google~~: feita em 23/12/2026.
+2. ~~Pôr nos usuários de teste do login~~: feito em 23/12/2026. **Para o lançamento**, ainda é preciso clicar em **Publicar app** em Google Auth Platform › Público-alvo (com só `openid` e `email` não há verificação, desde que o logo não tenha sido enviado em Branding).
+3. ~~Pinha Cloud e "Review club"~~: feito em 23/12/2026. A conta tem a Pinha Cloud ativa e participa de um clube de exemplo por convite, com um livro em domínio público e mensagens de demonstração para o revisor poder denunciar e bloquear. Os termos são aceitos no primeiro login no app.
+4. Depois da aprovação, apagar o clube e a pessoa de demonstração.
+
+Se o Google pedir mais detalhes, a política deles aceita instruções e um vídeo curto; não é preciso dar acesso ao backoffice.
+
+### Classificação do conteúdo
+
+**Salvo em 23/12/2026:** Livre no Brasil (ClassInd), Livre (ESRB), PEGI 3, USK todas as idades, 3 anos no resto do mundo; todas com "Usuários interagem". Respostas além da tabela: conteúdo de usuários não é a fonte principal; bloquear, denunciar e moderação: sim; interação só com amigos convidados: não; conteúdo online em destaque: não.
+
+Questionário da IARC, com o e-mail `contato@studioaraucaria.com`.
+
+| Pergunta | Resposta |
+|---|---|
+| Categoria | Todos os outros tipos de app (não é jogo) |
+| Violência, medo, sexo, linguagem imprópria, drogas, humor grosseiro | Não. Os livros são arquivos da própria pessoa: o app não traz nenhum |
+| Jogos de azar, simulados ou com dinheiro | Não |
+| Os usuários interagem ou trocam conteúdo | **Sim**: mensagens de texto nos clubes de leitura. Antes era "não" |
+| Compartilha a localização atual com outras pessoas | Não |
+| Permite comprar produtos digitais | Não. A assinatura é contratada no site, fora do app |
+| Navegador ou busca sem restrição | Não. Links abrem fora do app |
+
+A classificação sai na hora, por país. A interação entre usuários aparece como aviso na página da loja.
+
+### Público-alvo e conteúdo
+
+**Salvo em 23/12/2026: só "Maiores de 18 anos"**, com a opção **"Restringir usuários que o Google determinou serem menores de idade"** ligada (o Google Play esconde o app de quem ele considera menor).
+
+- Primeiro foi decidido 13 anos ou mais. Ao marcar 13 a 15, o Google avisou que, em alguns países, essa faixa conta como criança e puxa a Política para famílias (conteúdo adequado, COPPA, GDPR). Com o compartilhamento de dados ligado por padrão e o ECA Digital pendente, o Rafael escolheu só 18+.
+- Dá para abrir para menores depois da conversa com o advogado, revendo o compartilhamento por padrão e a idade nos clubes.
+
+### Segurança dos dados
+
+Ver a seção 5.
+
+### Apps governamentais, recursos financeiros e saúde
+
 | Declaração | Resposta |
 |---|---|
-| Política de privacidade | `https://pinha.studioaraucaria.com/privacidade/` |
-| Anúncios | Não contém anúncios |
-| Acesso ao app | Tudo funciona sem conta. Se o login já estiver aberto, informar uma conta de teste para a área logada |
-| Classificação do conteúdo | Categoria: todos os outros tipos de app. Violência, sexo, linguagem, drogas, jogos de azar: não. Interação entre usuários: não. Localização compartilhada: não. Compras digitais: não, até a assinatura existir |
-| Público-alvo | 13 a 15, 16 a 17 e 18 ou mais. Incluir menores de 13 traz as regras do programa Famílias |
-| App de notícias, governo, saúde, finanças | Não |
-| Identificador de publicidade | Não usa |
-| Exclusão de conta | `https://pinha.studioaraucaria.com/excluir-conta/` (obrigatório quando o app cria contas) |
+| Apps governamentais | Não é um app do governo nem feito em nome de um |
+| Recursos financeiros | **Meu app não oferece nenhum recurso financeiro**. A assinatura no site não é recurso financeiro para o Google |
+| Saúde | **Meu app não tem recursos de saúde**. Metas e tempo de leitura não contam |
+
+### Outras declarações (se aparecerem)
+
+| Declaração | Resposta |
+|---|---|
+| ID de publicidade | Não usa. Conferir no manifesto do `.aab` que `com.google.android.gms.permission.AD_ID` não entrou com alguma biblioteca; se entrou, pôr em `blockedPermissions` |
+| App de notícias | Não |
+| Exclusão de conta | `https://pinha.studioaraucaria.com/excluir-conta/` |
 
 ### Permissões no pacote
 
@@ -182,44 +269,46 @@ Nenhuma exige formulário próprio depois do ajuste no `app.json` (microfone, á
 
 | Permissão | Para quê |
 |---|---|
-| Internet | dicionário, tradução, busca de livros, conta e Pinha Cloud |
-| Notificações | andamento da sessão de leitura |
+| Internet | dicionário, tradução, busca de livros, conta, clubes e Pinha Cloud |
+| Notificações | andamento da sessão de leitura e avisos dos clubes |
 | Câmera | ler o código de barras do livro de papel e fotografar a capa. A imagem não sai do aparelho |
-| Vibração, reinício do aparelho | avisos da sessão |
+| Vibração, reinício do aparelho | avisos da sessão e lembretes de encontro |
 
 ## 5. Segurança dos dados
 
-O formulário descreve a versão enviada. **As respostas mudam quando o login abrir.** Conferir com a política antes de enviar: as duas precisam dizer a mesma coisa.
+Para o Google, dado que sai do aparelho conta como coletado, mesmo indo direto a outro serviço. Fornecedores que trabalham para nós (Firebase Cloud Messaging, Resend) não contam como compartilhamento. O que a pessoa publica para os outros participantes de um clube também não, porque parte de uma ação dela que ela espera ser vista.
 
-**Versão sem login** (sem endereço da API no pacote). O servidor do Pinha não recebe nada. Saem do aparelho só a palavra consultada, a frase traduzida e a busca de livros de papel, para os serviços citados na política. Para o Google, dado que sai do aparelho conta como coletado, mesmo indo direto a outro serviço:
+**Perguntas iniciais**
 
-| Tipo | Coletado | Compartilhado | Opcional | Finalidade |
-|---|---|---|---|---|
-| Histórico de pesquisas no app | Sim | Não, porque parte de uma ação da própria pessoa (conferir a exceção no formulário) | Sim | Funcionalidade do app |
+| Pergunta | Resposta |
+|---|---|
+| O app coleta ou compartilha algum dos tipos de dados exigidos? | Sim |
+| Todos os dados coletados são criptografados em trânsito? | Sim |
+| Como as pessoas podem pedir a exclusão dos dados? | No app (Ajustes › Conta) e pelo link `https://pinha.studioaraucaria.com/excluir-conta/` |
+| O app permite criar conta? | Sim, com login social (Google) |
 
-**Versão com login.** Acrescentar:
+**Tipos de dados**
 
-| Tipo | O que é no Pinha | Opcional | Finalidade |
-|---|---|---|---|
-| Endereço de e-mail | conta, avisos da conta e da assinatura e a boas-vindas (com oferta e descadastro) | Sim (conta opcional) | Gerenciamento da conta, comunicações do desenvolvedor |
-| IDs do usuário | identificador da conta | Sim | Gerenciamento da conta, funcionalidade |
-| Outro conteúdo gerado pelo usuário | título, autor e andamento dos livros | Sim (Ajustes › Privacidade) | Análise, personalização, publicidade ou marketing |
-| Outro conteúdo gerado pelo usuário (sincronização) | palavras salvas com a frase, notas, livros de papel, página onde parou | Sim (Ajustes › Conta) | Funcionalidade do app |
-| Outras ações | minutos, dias lidos, metas | Sim | Análise, personalização, publicidade ou marketing |
-| Interações com o app | telas e recursos usados | Sim | Análise |
-| IDs do dispositivo ou outros | identificador aleatório da instalação | Sim | Análise, funcionalidade |
-| Arquivos e documentos | os arquivos dos livros, com a Pinha Cloud (envio automático, tirar da nuvem quando quiser) | Sim (só com a assinatura) | Funcionalidade do app |
+Nenhum é compartilhado. Todos são opcionais, porque o app funciona sem conta.
 
-O formulário tem uma linha só por tipo: em **Outro conteúdo gerado pelo usuário**, marcar as finalidades das duas linhas.
+| Tipo no formulário | O que é no Pinha | Finalidades |
+|---|---|---|
+| Informações pessoais › Endereço de e-mail | conta, avisos da conta e da assinatura, boas-vindas com oferta e descadastro | Gerenciamento da conta, Comunicações do desenvolvedor |
+| Informações pessoais › Nome | nome que a pessoa escolhe no perfil dos clubes (a conta em si não guarda nome) | Funcionalidade do app |
+| Informações pessoais › IDs do usuário | identificador da conta e do perfil público | Gerenciamento da conta, Funcionalidade do app, Análise |
+| Mensagens › Outras mensagens no app | mensagens, respostas e reações nos clubes | Funcionalidade do app |
+| Arquivos e documentos | os arquivos dos livros, só para quem assina a Pinha Cloud | Funcionalidade do app |
+| Atividade no app › Interações com o app | telas e recursos usados; cliques em link de compra dos clubes | Análise, Funcionalidade do app |
+| Atividade no app › Histórico de pesquisas no app | palavra consultada, frase traduzida e busca de livro de papel, enviadas direto a Free Dictionary, MyMemory e Open Library. Marcar **processado de forma efêmera** | Funcionalidade do app |
+| Atividade no app › Outro conteúdo gerado pelo usuário | título, autor e andamento dos livros; palavras salvas, notas e página onde parou (sincronização); nome, descrição, livros, encontros e links de quem cria clube | Funcionalidade do app, Análise, Personalização, Publicidade ou marketing |
+| Atividade no app › Outras ações | minutos, dias lidos e metas; presença em encontros; capítulo em que está no clube | Funcionalidade do app, Análise, Personalização, Publicidade ou marketing |
+| IDs do dispositivo ou outros | identificador aleatório da instalação e o identificador de avisos do Firebase | Funcionalidade do app, Análise |
 
-"Publicidade ou marketing" entra porque os termos dizem que os dados ajudam a decidir planos e ofertas.
+Não entram: localização, contatos, fotos (as capas ficam no aparelho e o avatar é um desenho escolhido), áudio, saúde, informações financeiras (o pagamento é no site, pelo Asaas), histórico de compras, registros de falha e diagnóstico (o app não tem ferramenta de falhas).
 
-- Dados criptografados em trânsito: **sim**.
-- A pessoa pode pedir a exclusão: **sim**, com o link de exclusão de conta.
-- **Pinha Cloud (22/12/2026):** os arquivos dos livros entram como **Arquivos e documentos**, só de quem assina, para funcionalidade e sem compartilhamento. **Histórico de compras** não entra: a compra é no site, e o app só recebe se a assinatura está ativa, o que já está em IDs e conta. Conferir no formulário se o Google pede o contrário.
-- Os e-mails da conta usam o endereço para **comunicações do desenvolvedor** (boas-vindas com oferta, sempre com descadastro); os avisos de serviço contam como gerenciamento da conta.
+"Publicidade ou marketing" entra porque os termos dizem que os dados ajudam a decidir planos e ofertas, e o e-mail de boas-vindas pode trazer oferta da Pinha Cloud.
 
-O enquadramento de título de livro e hábito de leitura é nossa leitura das categorias: o Google não cita esses exemplos.
+O enquadramento de título de livro, hábito de leitura e participação em clube é nossa leitura das categorias: o Google não cita esses exemplos.
 
 ## 6. Primeira versão
 
