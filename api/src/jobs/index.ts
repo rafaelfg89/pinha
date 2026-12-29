@@ -25,6 +25,7 @@ import { checkClubOwners, purgeOldLinkClicks } from '../modules/clubs.ts'
 import { closeForgottenRooms } from '../modules/meetings.ts'
 import { deliverPushes, purgeOldNotifications } from '../modules/notifications.ts'
 import { listUploadKeys, removeUpload } from '../storage/blobStore.ts'
+import { startPushLoop } from './pushLoop.ts'
 import { sql } from 'drizzle-orm'
 
 const HOURLY_MS = 60 * 60 * 1000
@@ -67,6 +68,7 @@ export async function runHourly(db: Database, log: FastifyBaseLogger): Promise<v
     ['nuvens vencidas', () => purgeLapsedClouds(db)],
     ['clubes sem assinatura do dono', () => checkClubOwners(db)],
     ['salas esquecidas abertas', () => closeForgottenRooms(db)],
+    // Rede de segurança: o normal é sair na hora, pelo pushLoop.
     ['avisos pendentes', () => deliverPushes(db)],
     ['avisos antigos', () => purgeOldNotifications(db)],
     ['cliques de ontem nos links de compra', () => purgeOldLinkClicks(db)],
@@ -93,7 +95,9 @@ export function startJobs(db: Database, log: FastifyBaseLogger): () => void {
   // A primeira volta logo depois de subir garante as partições do mês.
   const first = setTimeout(() => void runHourly(db, log), 5_000)
   const timer = setInterval(() => void runHourly(db, log), HOURLY_MS)
+  const stopPushes = startPushLoop(db, log)
   return () => {
+    stopPushes()
     clearTimeout(first)
     clearInterval(timer)
   }

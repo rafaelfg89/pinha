@@ -82,7 +82,7 @@ src/
   storage/           arquivos no disco e URLs assinadas
   analytics/         lista fechada, ingestão, retenção
   routes/            HTTP só: valida, autoriza, chama o módulo
-  jobs/              o laço de manutenção (de hora em hora)
+  jobs/              o laço de manutenção (de hora em hora) e o envio dos avisos (na hora)
   db/                schema, migrações, seed
 ```
 
@@ -526,6 +526,12 @@ Apple, envios vencidos e órfãos, conteúdo sem dono, nuvens vencidas há mais 
 clubes: dono sem assinatura, salas esquecidas abertas, avisos pendentes e a
 caixa de entrada de mais de 90 dias. Todo
 passo é repetível; com várias instâncias, rodar duas vezes dá o mesmo resultado.
+
+Os avisos dos clubes não esperam o laço: `src/jobs/pushLoop.ts` manda cerca de
+um segundo depois de o aviso ser gravado. Se o Google falhar, tenta de novo em
+1 min, 5 min, 30 min e 2 h, contados de quando o aviso nasceu. Ele acorda com o
+aviso, sem consultar a fila de tempos em tempos, para não manter o banco de
+produção acordado. O passo do laço de hora em hora é só a rede de segurança.
 
 ## O que ainda depende de contas (com o dono do produto)
 
