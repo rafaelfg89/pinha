@@ -4,19 +4,19 @@ Tudo o que vai no Partner Center, pronto para copiar. Os campos seguem a ordem d
 
 ## 0. Antes de enviar
 
-1. Partner Center › **Apps e jogos › Novo produto › App MSIX ou PWA** › reservar **Pinha Book**.
+1. Partner Center › **Apps e jogos › Novo produto › App MSIX ou PWA** › reservar **Pinha Book**. Feito em 28/12/2026 (Store ID `9PP31MJ5RVR5`). O primeiro envio precisa sair em até três meses, ou o nome é liberado.
 2. **Idiomas:** o pacote declara pt-BR, en-US e es-ES, então a submissão pede página da loja nos três idiomas (seções 5, 6 e 6b).
-3. **Gerenciamento do produto › Identidade do produto**: copiar os três valores para `package.json › build.appx`:
+3. **Gerenciamento do produto › Identidade do produto**: os três valores já estão em `package.json › build.appx`:
 
-   | Partner Center | `package.json` |
-   |---|---|
-   | `Package/Identity/Name` | `identityName` |
-   | `Package/Identity/Publisher` (`CN=…`) | `publisher` |
-   | `Package/Properties/PublisherDisplayName` | `publisherDisplayName` |
+   | Partner Center | `package.json` | Valor |
+   |---|---|---|
+   | `Package/Identity/Name` | `identityName` | `StudioAraucaria.PinhaBook` |
+   | `Package/Identity/Publisher` | `publisher` | `CN=5439916F-B5D4-4DCE-8299-E5DCFCF00BBF` |
+   | `Package/Properties/PublisherDisplayName` | `publisherDisplayName` | `Studio Araucaria` |
 
 4. Gerar o pacote: `npm run dist:store` → `release/Pinha-Book-<versão>-store.appx`.
    - A loja assina o pacote; não é preciso certificado.
-   - A versão do pacote vem do `version` do `package.json` (0.1.0 → 0.1.0.0). Cada novo envio precisa de versão maior.
+   - A versão do pacote vem do `version` do `package.json` (1.0.0 → 1.0.0.0). A loja não aceita versão que começa com 0. Cada novo envio precisa de versão maior.
 
 ## 1. Preço e disponibilidade
 
@@ -31,7 +31,7 @@ Tudo o que vai no Partner Center, pronto para copiar. Os campos seguem a ordem d
 - **Subcategoria:** (nenhuma; opcional).
 - **Política de privacidade:** https://pinha.studioaraucaria.com/privacidade/
 - **Site:** https://pinha.studioaraucaria.com
-- **Contato de suporte:** https://pinha.studioaraucaria.com/suporte/
+- **Contato público do app:** contato@studioaraucaria.com, com o site, o endereço e o telefone da empresa (opção _Use different details for this app_).
 - **Declarações do produto:**
   - "Este app foi testado para atender às diretrizes de acessibilidade": não marcar ainda.
   - "Os clientes podem instalar este app em unidades alternativas": marcar.
@@ -43,18 +43,19 @@ Tudo o que vai no Partner Center, pronto para copiar. Os campos seguem a ordem d
 |---|---|
 | Categoria do app | Referência, notícias ou educação (_Reference, News or Educational_) |
 | Violência, medo, linguagem imprópria, conteúdo sexual, drogas, jogos de azar | Não |
-| Usuários podem interagir ou trocar conteúdo entre si | Não |
+| Usuários podem interagir ou trocar conteúdo entre si | Sim — mensagens de texto e reações nos clubes de leitura, com denúncia e bloqueio |
 | O app compartilha a localização do usuário | Não |
 | O app permite compras digitais | Não (por enquanto) |
 | O app acessa a internet | Sim — dicionário, tradução, busca de livros de papel (Open Library) e conta |
 | Coleta ou compartilha dados pessoais | Sim, com conta: e-mail, livros lidos, hábitos de leitura e uso do app; e, para a sincronização, a página onde parou, palavras salvas, trechos e notas (ver PRIVACIDADE.md) |
 
-Resultado esperado: **Livre (L) / 3+ / Everyone**. O conteúdo dos PDFs é do próprio usuário e não entra na classificação.
+Resultado esperado: **Livre (L) / 3+ / Everyone**, com o aviso "usuários interagem". O conteúdo dos PDFs é do próprio usuário e não entra na classificação.
 
 ## 4. Pacote
 
 - Enviar `release/Pinha-Book-<versão>-store.appx`.
 - **Famílias de dispositivos:** apenas Windows 10/11 Desktop.
+- **Se pedirem a justificativa de `runFullTrust`:** "Pinha Book is a desktop (Win32/Electron) app packaged as MSIX. It needs full trust to run its desktop process and to open the PDF files the user chooses."
 
 ## 5. Página da loja — Português (Brasil)
 
@@ -98,19 +99,19 @@ Resultado esperado: **Livre (L) / 3+ / Everyone**. O conteúdo dos PDFs é do pr
 
 > Primeira versão na Microsoft Store.
 
-**Capturas de tela** (1440×900, em `docs/screenshots/`), na ordem:
+**Capturas de tela** (prontas em 28/12/2026): cinco por idioma, 2560×1440, em `docs/loja/microsoft/capturas/<idioma>/`. Feitas no Figma (página "Loja · Microsoft Store"), com a mesma identidade das capturas do Google Play e as telas de Windows DK1 a DK4 e WK2, traduzidas em cada idioma. Legendas, na ordem:
 
-| Arquivo | Legenda |
-|---|---|
-| `02-retomada.png` | Volte exatamente para onde parou |
-| `03-dicionario.png` | Pronúncia, significado e tradução sem sair da página |
-| `01-inicio.png` | Seu ponto de partida: continue lendo com um clique |
-| `04-biblioteca.png` | Todos os seus livros, com capa e progresso |
-| `05-salvos.png` | Palavras salvas, ligadas à página de origem |
-| `06-estatisticas.png` | Acompanhe seu hábito de leitura |
-| `07-leitor-escuro.png` | Tema escuro para ler à noite |
+| # | pt-BR | en-US | es-ES |
+|---|---|---|---|
+| 1 | Volte ao ponto certo | Come back to the right spot | Vuelve al punto exacto |
+| 2 | Selecione uma palavra | Select a word | Selecciona una palabra |
+| 3 | Seus livros juntos | Your books together | Tus libros juntos |
+| 4 | Leia em clube | Read with a club | Lee en club |
+| 5 | Guarde o que aprendeu | Keep what you learned | Guarda lo que aprendiste |
 
-**Logos da loja** (em `docs/loja/imagens/`, gerados por `npm run store:assets`):
+As telas puras do app (1440×900, em `docs/loja/microsoft/telas-do-app/`) são só apoio e saem de `npx electron-vite build` e `node scripts/store-screenshots.mjs`.
+
+**Logos da loja** (em `docs/loja/imagens/`, gerados por `python scripts/gen-app-icon.py` e `npm run store:assets`):
 
 - Box art 1:1 — `box-art-2160.png` (2160×2160)
 - Poster art 2:3 — `poster-art-1440x2160.png` (1440×2160)
@@ -156,8 +157,6 @@ Resultado esperado: **Livre (L) / 3+ / Everyone**. O conteúdo dos PDFs é do pr
 
 **What's new:** First release on the Microsoft Store.
 
-Screenshot captions: _Pick up exactly where you left off_ · _Pronunciation, meaning and translation without leaving the page_ · _Continue reading in one click_ · _All your books, with covers and progress_ · _Saved words linked to their page_ · _Track your reading habit_ · _Dark theme for night reading_.
-
 ## 6b. Página de la tienda — Español (España y Latinoamérica)
 
 **Nombre:** Pinha Book
@@ -196,10 +195,6 @@ Screenshot captions: _Pick up exactly where you left off_ · _Pronunciation, mea
 **Palabras clave:** `lector de pdf`, `pdf`, `libros`, `diccionario`, `inglés`, `vocabulario`, `lectura`
 
 **Novedades:** Primera versión en Microsoft Store.
-
-Leyendas de las capturas: _Vuelve justo donde lo dejaste_ · _Pronunciación, definición y traducción sin salir de la página_ · _Sigue leyendo con un clic_ · _Todos tus libros, con portada y progreso_ · _Palabras guardadas enlazadas a su página_ · _Sigue tu hábito de lectura_ · _Tema oscuro para leer de noche_.
-
-> Las capturas actuales están en portugués. Para la página en español, regenerarlas con la app en español: `node scripts/screenshots.mjs` tras elegir «Español» en Ajustes.
 
 ## 7. Depois do envio
 
