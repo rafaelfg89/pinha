@@ -7,6 +7,7 @@ import { authRoutes } from './auth/routes.ts'
 import { env } from './env.ts'
 import { trustNearestProxies } from './lib/proxy.ts'
 import { registerErrorHandling } from './lib/http.ts'
+import { serializeError } from './lib/dbErrors.ts'
 import { adminRoutes } from './routes/admin.ts'
 import { trackAdminAccess } from './modules/adminAccess.ts'
 import { db } from './db/client.ts'
@@ -50,7 +51,7 @@ export async function createServer() {
     logger: {
       level: env.NODE_ENV === 'production' ? 'info' : env.NODE_ENV === 'test' ? 'silent' : 'debug',
       redact: { paths: LOG_REDACT, censor: '[removido]' },
-      serializers: { req: safeRequest as never },
+      serializers: { req: safeRequest as never, err: serializeError as never },
       ...(env.NODE_ENV === 'development'
         ? { transport: { target: 'pino-pretty', options: { translateTime: 'HH:MM:ss' } } }
         : {}),

@@ -16,6 +16,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Database } from "../db/client.ts";
 import { adminAccessLog, adminAccount } from "../db/schema.ts";
 import { decrypt, encrypt } from "../lib/crypto.ts";
+import { unwrapDbError } from "../lib/dbErrors.ts";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -66,7 +67,7 @@ function inQueue(key: string, work: () => Promise<unknown>): Promise<unknown> {
 /** Liga o registro: um gancho no fim de todo pedido ao backoffice. */
 export function trackAdminAccess(app: FastifyInstance, db: Database): void {
   app.addHook("onError", async (req, _reply, err) => {
-    const code = (err as { code?: unknown }).code;
+    const code = (unwrapDbError(err) as { code?: unknown }).code;
     if (typeof code === "string") req.errorCode = code;
   });
   app.addHook("onResponse", async (req: FastifyRequest, reply) => {
@@ -119,7 +120,7 @@ export function trackAdminAccess(app: FastifyInstance, db: Database): void {
         });
       } catch (err) {
         req.log.error(
-          { err: (err as Error).message },
+          { err: unwrapDbError(err).message },
           "registro de acesso do backoffice falhou",
         );
       }

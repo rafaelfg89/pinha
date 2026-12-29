@@ -17,6 +17,7 @@ import { closeConnection, db } from './db/client.ts'
 import { adminAccount, adminAudit, events } from './db/schema.ts'
 import { env } from './env.ts'
 import Fastify from 'fastify'
+import { serializeError } from './lib/dbErrors.ts'
 import { replaceOutbound } from './lib/outbound.ts'
 import { trustNearestProxies } from './lib/proxy.ts'
 import { recordAdminAudit } from './modules/audit.ts'
@@ -360,6 +361,33 @@ describe('o servidor', () => {
     assert.equal(entitlementCounts({ store: 'web', environment: 'sandbox' }, 'development'), true)
     // A Apple em sandbox segue valendo: a App Review compra assim.
     assert.equal(entitlementCounts({ store: 'apple', environment: 'sandbox' }, 'production'), true)
+  })
+
+  it('o erro de validação diz o código e o caminho de cada campo, do jeito que os apps esperam', async () => {
+    const { accessToken } = await login(`t-valid-${randomUUID()}`)
+    const push = (changes: unknown) =>
+      app.inject({ method: 'POST', url: '/v1/sync/push', headers: auth(accessToken), payload: { ...device('v'), changes } as never })
+    const paths = (res: { json(): any }) => res.json().error.fields.map((f: { path: string }) => f.path)
+
+    const bad = await push([{ collection: 'nope', id: 'x', updatedAt: -1 }])
+    assert.equal(bad.statusCode, 422)
+    assert.equal(bad.json().error.code, 'VALIDATION_ERROR')
+    assert.deepEqual(paths(bad), ['changes.0.collection', 'changes.0.id', 'changes.0.updatedAt'])
+
+    // Lista acima do teto: um erro só, sem olhar item por item. Um erro por
+    // item transformava 10 MB de lixo em gigabytes de memória.
+    const flood = await push(Array(5000).fill(0))
+    assert.equal(flood.statusCode, 422)
+    assert.deepEqual(paths(flood), ['changes'])
+
+    // Id no formato certo mas fora da RFC 9562: continua sendo "não achei", não "campo inválido".
+    const oddId = await app.inject({ url: '/v1/clubs/11111111-1111-1111-1111-111111111111', headers: auth(accessToken) })
+    assert.equal(oddId.statusCode, 404, oddId.body)
+  })
+
+  it('o log da API passa os erros pelo filtro que tira os valores das consultas', () => {
+    const serializers = (app.log as unknown as Record<symbol, Record<string, unknown>>)[Symbol.for('pino.serializers')]
+    assert.equal(serializers?.err, serializeError)
   })
 
   it('JSON quebrado é 400 com código estável, não 500', async () => {

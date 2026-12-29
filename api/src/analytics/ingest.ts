@@ -76,17 +76,17 @@ const VALIDATORS = new Map(
 
 export const batchShape = z.object({
   /** UUID aleatório por instalação. Ausente só no último evento de quem revogou o consentimento. */
-  anonId: z.string().uuid().optional(),
+  anonId: z.guid().optional(),
   platform: z.enum(['ios', 'android', 'windows', 'web']),
   appVersion: z.string().regex(/^[0-9A-Za-z.+-]{1,32}$/),
   schemaVersion: z.number().int().min(1),
   events: z
     .array(
       z.object({
-        eventId: z.string().uuid(),
+        eventId: z.guid(),
         name: z.string().max(64),
         ts: z.number().int(),
-        props: z.record(z.unknown()).optional(),
+        props: z.record(z.string(), z.unknown()).optional(),
       }),
     )
     .min(1)

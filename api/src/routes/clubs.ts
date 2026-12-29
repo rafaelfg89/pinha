@@ -87,7 +87,7 @@ import { blockPerson, createPost, deleteOwnPost, listBlocks, listPosts, reportPo
 import { cancelMeeting, closeRoom, createMeeting, listMeetings, meetingDetail, openRoom, rsvp } from '../modules/meetings.ts'
 import { getPreferences, listNotifications, markRead, registerPushToken, removePushToken, setPreferences } from '../modules/notifications.ts'
 
-const uuid = z.string().uuid()
+const uuid = z.guid()
 const clubParam = z.object({ id: uuid })
 const memberParam = z.object({ id: uuid, publicId: uuid })
 const postParam = z.object({ id: uuid, postId: uuid })

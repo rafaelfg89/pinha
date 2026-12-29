@@ -40,9 +40,7 @@ const envShape = z.object({
    * dela. Agora o processo não sobe sem dizer onde está rodando.
    */
   NODE_ENV: z.enum(['development', 'test', 'production'], {
-    errorMap: () => ({
-      message: 'obrigatória: production no servidor, development na sua máquina (test é dos testes)',
-    }),
+    error: 'obrigatória: production no servidor, development na sua máquina (test é dos testes)',
   }),
   PORT: z.coerce.number().int().positive().default(3340),
   HOST: z.string().default('0.0.0.0'),
