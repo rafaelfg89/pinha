@@ -58,7 +58,7 @@ export default function MeetingScreen() {
   if (!m || !d) {
     if (data.loading) return <ActivityIndicator color={c.textSecondary} style={styles.loading} />
     return (
-      <StateView pose="lantern" title={t(clubErrorKey(data.error))}>
+      <StateView art="personLantern" title={t(clubErrorKey(data.error))}>
         <Button label={t('common.back')} onPress={() => router.back()} />
       </StateView>
     )

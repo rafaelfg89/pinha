@@ -73,11 +73,15 @@ function concat(parts) {
 
 // ---------- Temas de leitura (mesmos valores do app) ----------
 
+// Cores dos trechos marcados (as mesmas de MARK_COLORS, em src/theme/tokens.ts).
+const LIGHT_MARKS = { yellow: '#F9D98A', green: '#C5D6BA', pink: '#F7C6C8' }
+const DARK_MARKS = { yellow: '#6B5414', green: '#3B5A40', pink: '#74404A' }
+
 export const THEMES = {
-  light: { bg: '#F6EEE3', fg: '#161513', link: '#B04A10', mark: 'rgba(249, 217, 138, 0.85)', dark: false },
-  sepia: { bg: '#EFDFC4', fg: '#3E2A1C', link: '#B04A10', mark: 'rgba(226, 90, 16, 0.28)', dark: false },
-  dark: { bg: '#14221B', fg: '#F6EEE3', link: '#F2A06B', mark: 'rgba(107, 84, 20, 0.85)', dark: true },
-  contrast: { bg: '#000000', fg: '#FFE14D', link: '#9AD7FF', mark: 'rgba(255, 255, 255, 0.35)', dark: true },
+  light: { bg: '#F6EEE3', fg: '#161513', link: '#B04A10', mark: 'rgba(249, 217, 138, 0.85)', dark: false, marks: LIGHT_MARKS },
+  sepia: { bg: '#EFDFC4', fg: '#3E2A1C', link: '#B04A10', mark: 'rgba(226, 90, 16, 0.28)', dark: false, marks: LIGHT_MARKS },
+  dark: { bg: '#14221B', fg: '#F6EEE3', link: '#F2A06B', mark: 'rgba(107, 84, 20, 0.85)', dark: true, marks: DARK_MARKS },
+  contrast: { bg: '#000000', fg: '#FFE14D', link: '#9AD7FF', mark: 'rgba(255, 255, 255, 0.35)', dark: true, marks: DARK_MARKS },
 }
 
 export const LINE_HEIGHTS = { compact: 1.35, normal: 1.6, wide: 1.9 }
@@ -201,6 +205,67 @@ export function clearMark() {
   parent.normalize()
 }
 on('clearMark', clearMark)
+
+// ---------- Trechos marcados ----------
+
+/** Cores do tema para as marcas. No escuro elas clareiam o fundo em vez de escurecer o texto. */
+export function applyMarkColors(theme) {
+  const { style } = document.documentElement
+  for (const [name, color] of Object.entries(theme.marks)) style.setProperty(`--mark-${name}`, color)
+  style.setProperty('--mark-blend', theme.dark ? 'screen' : 'multiply')
+}
+
+const SELECTION_DELAY = 300
+const selectable = new Set()
+
+/** Avisa o app do trecho selecionado em `doc`: `read(range)` devolve { text, page, locator } ou null. */
+export function watchSelection(doc, read) {
+  selectable.add(doc)
+  let timer = 0
+  let active = false
+  let dismissing = false
+  const current = () => {
+    const sel = doc.getSelection()
+    return sel && !sel.isCollapsed && sel.rangeCount ? sel.getRangeAt(0) : null
+  }
+  doc.addEventListener('selectionchange', () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      const range = current()
+      let quote = null
+      try {
+        if (range) clearMark()
+        quote = range && read(range)
+      } catch (e) {
+        reportError(e)
+      }
+      if (quote) post({ type: 'selection', ...quote })
+      else if (active) post({ type: 'deselect' })
+      active = !!quote
+    }, SELECTION_DELAY)
+  })
+  // O toque que desfaz a seleção só faz isso: não abre o dicionário nem vira a página.
+  doc.addEventListener('pointerdown', () => (dismissing = !!current()), true)
+  doc.addEventListener(
+    'click',
+    e => {
+      if (!dismissing) return
+      dismissing = false
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      doc.getSelection()?.removeAllRanges()
+    },
+    true,
+  )
+}
+
+on('clearSelection', () => {
+  for (const doc of selectable) {
+    // capítulo que já saiu da tela
+    if (doc.defaultView) doc.getSelection()?.removeAllRanges()
+    else selectable.delete(doc)
+  }
+})
 
 // ---------- Teclado (tablet com teclado, Chromebook, iPad) ----------
 

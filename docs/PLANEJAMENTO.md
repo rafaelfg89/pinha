@@ -46,7 +46,7 @@ Um leitor de PDF calmo e minimalista, inspirado no Books/Preview da Apple, em qu
 **Should**
 - "Em outros contextos": exemplos da palavra nos **seus próprios livros** (busca full-text) + frases de referência
 - Estatísticas: tempo de leitura por dia, páginas, sequência (streak), meta anual
-- Destaques (highlight) de trechos
+- Destaques (highlight) de trechos: três cores, no leitor e em Salvos, sincronizados entre aparelhos
 - Ouvir (TTS): ler a página em voz alta com as vozes do Windows — o "audiobook" do app
 
 **Could**
@@ -113,7 +113,7 @@ Um leitor de PDF calmo e minimalista, inspirado no Books/Preview da Apple, em qu
 | `reading_positions` | document_id, page, offset_ratio, zoom, device_id, updated_at |
 | `reading_sessions` | id, document_id, started_at, ended_at, pages_read, seconds_active |
 | `bookmarks` | id, document_id, page, label, created_at |
-| `highlights` | id, document_id, page, rects (JSON), text, color, note |
+| `highlights` | id, document_id, page, locator, text, color |
 | `vocabulary` | id, term, lemma, lang, ipa, entry (JSON), status (new/learning/known), created_at |
 | `vocabulary_occurrences` | id, vocabulary_id, document_id, page, sentence, created_at |
 | `dictionary_cache` | term, lang, provider, payload (JSON), fetched_at |

@@ -1,5 +1,6 @@
 import type { BoundaryKind, TimerClock, TimerPlan } from './timer'
 import type { ScreenName } from './telemetry'
+import type { Streak } from './streak'
 import type { BookMatch, Genre, LookupErrorCode } from './bookLookup'
 import type { SyncCollection } from './syncEngine'
 import type { ClubMethod, ClubReply, ClubTarget, MeetingReminders, ReminderMeeting } from './clubs'
@@ -126,7 +127,23 @@ export interface Highlight {
   title: string
   page: number
   text: string
+  /** Ponto exato na página ("12#345"), para achar o trecho certo quando ele se repete. */
+  locator: string | null
+  color: HighlightColor
   createdAt: number
+}
+
+/** Cores da marcação: os papéis da paleta v2 (manteiga, sálvia e rosa). */
+export const HIGHLIGHT_COLORS = ['yellow', 'green', 'pink'] as const
+export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number]
+export const highlightColor = (v: unknown): HighlightColor => HIGHLIGHT_COLORS.find((c) => c === v) ?? 'yellow'
+
+export interface NewHighlight {
+  documentId: string
+  page: number
+  text: string
+  locator?: string | null
+  color?: HighlightColor
 }
 
 export interface DayStat {
@@ -140,8 +157,7 @@ export interface StatsSummary {
   weekSeconds: number
   weekPages: number
   lastWeekSeconds: number
-  streak: number
-  bestStreak: number
+  streak: Streak
   wordsThisWeek: number
   vocab: Record<VocabStatus, number>
   finishedThisYear: number
@@ -391,7 +407,8 @@ export interface FolioApi {
   }
   highlights: {
     list(): Promise<Highlight[]>
-    add(documentId: string, page: number, text: string): Promise<Highlight>
+    add(input: NewHighlight): Promise<Highlight>
+    setColor(id: string, color: HighlightColor): Promise<void>
     remove(id: string): Promise<void>
   }
   stats: {

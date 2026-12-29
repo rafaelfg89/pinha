@@ -157,7 +157,7 @@ function collectSnapshot(force = false): void {
       active_days_30: Number(recent.days),
       minutes_30: minutes,
       avg_minutes_active_day: recent.days ? minutes / Number(recent.days) : 0,
-      streak: stats.streak,
+      streak: stats.streak.current,
       daily_goal_minutes: stats.dailyGoalMinutes
     })
   }

@@ -2,6 +2,7 @@ import { randomUUID } from 'expo-crypto'
 import { AppState } from 'react-native'
 import { accessToken, accountState, onAccountChange, syncTerms } from './account'
 import { ApiError, device, platform, request } from './api'
+import { highlightColor } from './highlights'
 import { notify, type Topic } from './live'
 import { COVER_COLORS } from './paperBooks'
 import { applySyncedGoal, isGoal, savedGoals, settings } from './settings'
@@ -219,6 +220,28 @@ const collections: LocalCollections = guarded({
     remove: id => run('DELETE FROM occurrences WHERE id = ?', id),
   },
 
+  highlight: {
+    seed: seedFrom('SELECT id AS localId, updated_at AS changedAt FROM highlights'),
+    read(id) {
+      const h = first('SELECT h.*, b.fingerprint FROM highlights h JOIN books b ON b.id = h.book_id WHERE h.id = ?', id)
+      if (!h) return null
+      if (!MD5.test(String(h.fingerprint))) return 'later'
+      return { bookId: h.book_id, page: h.page, locator: h.locator, text: h.text, note: h.note, color: h.color, createdAt: h.created_at }
+    },
+    apply(id, data, updatedAt) {
+      const quote = str(data.text, 5000)
+      if (!isId(id) || !quote || !isId(data.bookId) || !exists('books', data.bookId)) return
+      const at = page(data.page)
+      run(
+        `INSERT INTO highlights (id, book_id, page, locator, text, note, color, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET text = excluded.text, note = excluded.note, locator = COALESCE(excluded.locator, locator),
+           color = excluded.color, updated_at = excluded.updated_at`,
+        id, data.bookId, at, str(data.locator, 2000), quote, str(data.note, 5000), highlightColor(data.color), when(data.createdAt) ?? updatedAt, updatedAt,
+      )
+    },
+    remove: id => run('DELETE FROM highlights WHERE id = ?', id),
+  },
+
   reading_day: {
     // Digital e papel ficam na mesma tabela. O fim do dia serve de data: a contagem só cresce.
     seed: () => all<{ day: string; book: string }>('SELECT day, book_id AS book FROM reading_days').map(r => ({ localId: `${r.day}|${r.book}`, changedAt: Date.parse(`${r.day}T23:59:59`) || 1 })),
@@ -346,6 +369,7 @@ const TOPICS: Partial<Record<SyncCollection, Topic[]>> = {
   position: ['books', 'paper', 'stats'],
   word: ['vocab', 'stats'],
   word_occurrence: ['vocab'],
+  highlight: ['highlights'],
   reading_day: ['stats'],
   paper_book: ['paper', 'stats'],
   reading_session: ['paper', 'stats'],

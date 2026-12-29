@@ -9,10 +9,11 @@ import { paper } from './messages/paper'
 import { reader } from './messages/reader'
 import { saved } from './messages/saved'
 import { shell } from './messages/shell'
+import { streak } from './messages/streak'
 
 export * from './core'
 
-const namespaces = [common, main, shell, reader, saved, paper, account, cloud, lookup, clubs]
+const namespaces = [common, main, shell, reader, saved, paper, account, cloud, lookup, clubs, streak]
 
 function merge(locale: Locale): Messages {
   const out: Messages = {}

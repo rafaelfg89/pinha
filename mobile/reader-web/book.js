@@ -1,7 +1,9 @@
 // Leitor de e-books (EPUB, MOBI, AZW3, FB2, CBZ via foliate-js) e de texto simples.
+import { Overlayer } from 'foliate-js/overlayer.js'
 import { makeBook } from 'foliate-js/view.js'
 import {
   addFontsTo,
+  applyMarkColors,
   clearMark,
   fonts,
   keyNav,
@@ -13,9 +15,11 @@ import {
   reportError,
   sentenceAround,
   THEMES,
+  watchSelection,
   wordAt,
 } from './common.js'
 import { sanitizeBook } from './sanitize.js'
+import { markAt, paintMarks, quoteOf } from './textMarks'
 
 const MIME = {
   epub: 'application/epub+zip',
@@ -35,9 +39,11 @@ let settings = null
 let view = null // foliate-view (e-books)
 let text = null // modo texto simples
 let last = null
+let marks = []
 
-on('open', async ({ file, locator, settings: s }) => {
+on('open', async ({ file, locator, settings: s, marks: saved }) => {
   settings = s
+  marks = saved ?? []
   if (file.format === 'txt') return openText(file.bytes, locator)
   view = document.createElement('foliate-view')
   document.body.append(view)
@@ -68,8 +74,12 @@ on('open', async ({ file, locator, settings: s }) => {
   applyBookStyles()
   keyNav(document, () => view.goRight(), () => view.goLeft())
 
-  view.addEventListener('load', ({ detail: { doc } }) => {
+  view.addEventListener('create-overlay', () => drawMarks())
+  view.addEventListener('draw-annotation', ({ detail: { draw, annotation } }) => draw(Overlayer.highlight, { color: `var(--mark-${annotation.color})` }))
+  view.addEventListener('load', ({ detail: { doc, index } }) => {
     addFontsTo(doc)
+    // página fixa (quadrinhos) não tem onde pintar a marca
+    if (!view.isFixedLayout) watchSelection(doc, range => readBookSelection(doc, index, range))
     doc.addEventListener('click', e => onBookClick(doc, e))
     keyNav(doc, () => view.goRight(), () => view.goLeft())
   })
@@ -160,6 +170,7 @@ function applyBookStyles() {
   // mesmo esquema de cor dos capítulos; senão o navegador pinta um fundo opaco atrás deles
   document.documentElement.style.colorScheme = theme.dark ? 'dark' : 'light'
   document.documentElement.style.setProperty('--reader-mark', theme.mark)
+  applyMarkColors(theme)
   if (view?.renderer) {
     view.renderer.setStyles?.(bookCss())
     for (const { doc } of view.renderer.getContents?.() ?? []) addFontsTo(doc)
@@ -167,15 +178,55 @@ function applyBookStyles() {
   if (text) applyTextStyles()
 }
 
+// ---------- Trechos marcados ----------
+
+/** Página do livro e posição atuais, como no evento de palavra. */
+const bookPage = () => (view.isFixedLayout ? (last?.section?.current ?? 0) + 1 : last?.location ? last.location.current + 1 : null)
+
+function readBookSelection(doc, index, range) {
+  const quote = quoteOf(doc.body, range)
+  return quote && { text: quote.text, page: bookPage(), locator: view.getCFI(index, range) }
+}
+
+/** Pinta as marcas dos capítulos abertos; as dos outros entram quando eles abrirem. */
+async function drawMarks() {
+  for (const { locator, color } of marks) {
+    // um ponto que não existe neste arquivo só deixa a marca sem pintura
+    if (locator?.startsWith('epubcfi(')) await view.addAnnotation({ value: locator, color }).catch(() => {})
+  }
+}
+
+function paintText() {
+  if (text) paintMarks(text.firstElementChild, text.firstElementChild, marks)
+}
+
+on('marks', async ({ marks: next }) => {
+  const old = marks
+  marks = next
+  if (text) return paintText()
+  if (!view) return
+  for (const { locator } of old) {
+    if (locator?.startsWith('epubcfi(')) await view.deleteAnnotation({ value: locator }).catch(() => {})
+  }
+  await drawMarks()
+})
+
 function onBookClick(doc, e) {
   if (e.target.closest?.('a[href]')) return
   try {
     const hit = wordAt(doc, e.clientX, e.clientY)
+    const block = hit && (hit.range.startContainer.parentElement?.closest('p, li, blockquote, dd, td, h1, h2, h3, h4, h5, h6, div') ?? doc.body)
+    const sentence = hit && sentenceAround(block, hit.range)
+    const [locator] = view.renderer.getContents().find(x => x.doc === doc)?.overlayer?.hitTest({ x: e.clientX, y: e.clientY }) ?? []
+    const mark = locator && marks.find(m => m.locator === locator)
+    if (mark) {
+      clearMark()
+      post({ type: 'mark', id: mark.id, word: hit?.word ?? null, sentence })
+      return
+    }
     if (hit) {
-      const block = hit.range.startContainer.parentElement?.closest('p, li, blockquote, dd, td, h1, h2, h3, h4, h5, h6, div') ?? doc.body
-      const sentence = sentenceAround(block, hit.range)
       markRange(hit.range)
-      post({ type: 'word', word: hit.word, sentence, page: view.isFixedLayout ? (last?.section?.current ?? 0) + 1 : last?.location ? last.location.current + 1 : null, locator: last?.cfi ?? null })
+      post({ type: 'word', word: hit.word, sentence, page: bookPage(), locator: last?.cfi ?? null })
       return
     }
     clearMark()
@@ -216,7 +267,7 @@ function openText(bytes, locator) {
   }
   text.append(article)
   document.body.append(text)
-  applyTextStyles()
+  applyBookStyles()
   addFontsTo(document)
   const frac = parseFloat(String(locator ?? '').replace(/^txt:/, ''))
   requestAnimationFrame(() => {
@@ -233,6 +284,12 @@ function openText(bytes, locator) {
   })
   text.addEventListener('click', e => {
     const hit = wordAt(document, e.clientX, e.clientY)
+    const mark = markAt(article, e.clientX, e.clientY)
+    if (mark) {
+      clearMark()
+      post({ type: 'mark', id: mark.id, word: hit?.word ?? null, sentence: hit ? sentenceAround(hit.range.startContainer.parentElement?.closest('p'), hit.range) : null })
+      return
+    }
     if (!hit) {
       clearMark()
       post({ type: 'tap' })
@@ -244,6 +301,17 @@ function openText(bytes, locator) {
     const max = text.scrollHeight - text.clientHeight
     post({ type: 'word', word: hit.word, sentence, page: textPage().page, locator: `txt:${(max > 0 ? text.scrollTop / max : 0).toFixed(5)}` })
   })
+  watchSelection(document, range => {
+    const quote = quoteOf(article, range)
+    if (!quote) return null
+    const max = text.scrollHeight - text.clientHeight
+    // um respiro acima do trecho, para ele não abrir colado no topo
+    const top = text.scrollTop + range.getBoundingClientRect().top - text.clientHeight * 0.2
+    const frac = max > 0 ? Math.min(1, Math.max(0, top / max)) : 0
+    return { text: quote.text, page: textPage().page, locator: `txt:${frac.toFixed(5)}#${quote.offset}` }
+  })
+  // Letra, largura ou fonte nova mudam as linhas de lugar.
+  new ResizeObserver(paintText).observe(article)
   post({ type: 'opened', toc: [], reflowable: true, title: null, author: null })
 }
 

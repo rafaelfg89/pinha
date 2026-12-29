@@ -21,7 +21,10 @@
     "test:e2e:account": "electron-vite build && node scripts/e2e-account.mjs",
     "test:lookup": "node scripts/test-book-lookup.mjs",
     "test:e2e:lookup": "electron-vite build && node scripts/e2e-lookup.mjs",
+    "test:streak": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-streak.mjs",
     "test:copy": "node scripts/test-copy.mjs",
+    "test:e2e:highlights": "electron-vite build && node scripts/e2e-highlights.mjs",
+    "test:mobile-marks": "node scripts/test-mobile-marks.mjs",
     "test:e2e:clubs": "electron-vite build && node scripts/e2e-clubs.mjs",
     "test:e2e:clubs-api": "electron-vite build && node scripts/e2e-clubs-api.mjs"
   },

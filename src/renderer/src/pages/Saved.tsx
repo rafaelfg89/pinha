@@ -9,6 +9,7 @@ import { t as tGlobal, useI18n } from '../i18n'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { WordCard } from '../components/WordCard'
 import emptyArt from '../assets/illustrations/forest-books.webp'
+import ribbonArt from '../assets/illustrations/person-ribbon.webp'
 
 const statusLabel = (s: VocabStatus): string => tGlobal(`saved.status.${s}`)
 
@@ -360,7 +361,7 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
         <div className="col" style={{ gap: 12 }}>
           {highlights?.length ? (
             highlights.map((h) => (
-              <div key={h.id} className="list-card" style={{ alignItems: 'flex-start' }}>
+              <div key={h.id} className="list-card quote-card" data-color={h.color} style={{ alignItems: 'flex-start' }}>
                 <Quote size={20} aria-hidden />
                 <div className="col" style={{ flex: 1, gap: 6, minWidth: 0 }}>
                   <span className="t-example" style={{ userSelect: 'text' }}>
@@ -385,7 +386,7 @@ export function Saved({ initialTab, initialTerm }: { initialTab?: SavedTab; init
             ))
           ) : (
             <div className="card empty">
-              <Quote size={28} color="var(--ember)" aria-hidden />
+              <img className="art" src={ribbonArt} alt="" width={200} height={200} />
               <p className="t-body">{t('saved.quotes.empty')}</p>
             </div>
           )}

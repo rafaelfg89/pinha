@@ -26,7 +26,7 @@ import { cleanupAccounts, googleToken, installProviderKeys, trackAccount } from 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const { build } = createRequire(join(root, 'mobile/package.json'))('esbuild')
 const dir = mkdtempSync(join(tmpdir(), 'pinha-sync-'))
-const TERMS = '2026-12-22'
+const TERMS = '2026-12-23'
 
 let server: FastifyInstance
 let api = ''
@@ -89,6 +89,7 @@ async function openPhone(name: string): Promise<App> {
     'expo-file-system/legacy': [],
     'expo-image-manipulator': ['ImageManipulator', 'SaveFormat'],
     'expo-image-picker': [],
+    'expo-notifications': ['AndroidImportance'],
   }
   const outfile = join(dir, `${name}.mjs`)
   await build({
@@ -98,6 +99,7 @@ export * as sync from '@/data/sync'
 export * as library from '@/data/library'
 export * as paper from '@/data/paperBooks'
 export * as vocab from '@/data/vocabulary'
+export * as highlights from '@/data/highlights'
 export * as stats from '@/data/stats'
 export { settings } from '@/data/settings'
 export { getDb } from '@/data/db'`,
@@ -270,6 +272,8 @@ describe('Windows e celular na mesma conta', () => {
   it('o motor é o mesmo arquivo nos dois apps', () => {
     const text = (f: string) => readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n')
     assert.equal(text('src/shared/syncEngine.ts'), text('mobile/src/data/syncEngine.ts'))
+    assert.equal(text('src/shared/streak.ts'), text('mobile/src/lib/streak.ts'))
+    assert.equal(text('src/renderer/src/lib/textMarks.ts'), text('mobile/reader-web/textMarks.ts'))
     assert.match(text('src/shared/telemetry.ts'), new RegExp(`TERMS_VERSION = '${TERMS}'`))
     assert.match(text('mobile/src/data/telemetryEvents.ts'), new RegExp(`TERMS_VERSION = '${TERMS}'`))
   })
@@ -399,7 +403,7 @@ describe('Windows e celular na mesma conta', () => {
     const doc = await pcImport(pc, PDF(4), 'Helena.pdf')
     const db = pc.database.getDb()
     db.prepare("UPDATE documents SET md5 = NULL, file_path = file_path || '.fora' WHERE id = ?").run(doc)
-    pc.reading.addHighlight(doc, 5, 'Um trecho do PC.')
+    pc.reading.addHighlight({ documentId: doc, page: 5, text: 'Um trecho do PC.', locator: '5#12', color: 'green' })
     const id = phoneImport(phone, PDF(4), 'Helena')
     read(phone, id, 77)
     await pass(phone, pc)
@@ -410,6 +414,21 @@ describe('Windows e celular na mesma conta', () => {
     assert.equal(pc.library.getDocument(doc).position.page, 77)
     assert.equal(pcOutbox(pc), 0)
     assert.equal(pc.reading.listHighlights().length, 1)
+    const [mark] = phone.highlights.bookHighlights(id)
+    assert.deepEqual([mark.text, mark.page, mark.locator, mark.color], ['Um trecho do PC.', 5, '5#12', 'green'], 'o trecho chega ao celular com ponto e cor')
+  })
+
+  it('trecho marcado num aparelho aparece no outro; cor e remoção também acompanham', async () => {
+    const id = phone.highlights.addHighlight({ bookId: phoneBook, page: 7, locator: '7#90', text: 'Verdes mares bravios', color: 'pink' })
+    await pass(phone, pc)
+    const onPc = () => pc.reading.listHighlights().find((h: any) => h.id === id)
+    assert.deepEqual([onPc().text, onPc().page, onPc().locator, onPc().color], ['Verdes mares bravios', 7, '7#90', 'pink'])
+    pc.reading.setHighlightColor(id, 'green')
+    await pass(pc, phone)
+    assert.equal(phone.highlights.listHighlights().find((h: any) => h.id === id).color, 'green')
+    phone.highlights.removeHighlight(id)
+    await pass(phone, pc)
+    assert.equal(onPc(), undefined)
   })
 
   it('metas acompanham a conta', async () => {
@@ -542,7 +561,7 @@ describe('Windows e celular na mesma conta', () => {
     const cautious = await openPhone('cautious')
     const stub = (globalThis as any).__cautious
     const real = stub.fetch
-    const ids = { book: randomUUID(), noMd5: randomUUID(), paper: randomUUID(), day: randomUUID(), badDay: randomUUID(), word: randomUUID(), session: randomUUID() }
+    const ids = { book: randomUUID(), noMd5: randomUUID(), paper: randomUUID(), day: randomUUID(), badDay: randomUUID(), word: randomUUID(), session: randomUUID(), mark: randomUUID(), badMark: randomUUID() }
     const strange = md5(Buffer.from('livro estranho'))
     let rev = 0
     let updatedAt = 0
@@ -563,6 +582,9 @@ describe('Windows e celular na mesma conta', () => {
       change('reading_day', ids.day, { day: '2026-12-20', bookId: ids.paper, seconds: 1e9, pages: -4 }),
       change('reading_session', ids.session, { bookId: 'nao-existe', mode: 'pomodoro', startedAt: 1, endedAt: 2 }),
       change('position', randomUUID(), { bookId: ids.book, page: 1e12, progress: 7, locator: 'L'.repeat(5000) }),
+      change('highlight', ids.mark, { bookId: ids.book, page: 'x', locator: 9, text: 'T'.repeat(9000), color: 'neon' }),
+      change('highlight', ids.badMark, { bookId: ids.book, page: 1, text: { a: 1 } }),
+      change('highlight', randomUUID(), { bookId: 'nao-existe', page: 1, text: 'x' }),
     ]
     let tampered = false
     stub.fetch = async (url: string, init: object) => {
@@ -593,6 +615,9 @@ describe('Windows e celular na mesma conta', () => {
     assert.equal(book.added_at, updatedAt, 'data impossível vira a do registro')
     assert.equal(all('SELECT 1 FROM books WHERE id = ?', ids.noMd5).length, 0, 'livro sem MD5 não entra')
     assert.equal(all('SELECT 1 FROM vocabulary WHERE id = ?', ids.word).length, 0, 'palavra sem termo não entra')
+
+    const marks = all<any>('SELECT * FROM highlights WHERE book_id = ?', ids.book)
+    assert.deepEqual(marks.map(m => [m.id, m.page, m.locator, m.text.length, m.color]), [[ids.mark, null, null, 5000, 'yellow']])
 
     const paper = all<any>('SELECT * FROM paper_books WHERE id = ?', ids.paper)[0]
     assert.deepEqual(

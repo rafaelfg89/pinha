@@ -39,7 +39,7 @@ const api: FolioApi = {
     remove: call('vocab:remove')
   },
   bookmarks: { list: call('bookmarks:list'), toggle: call('bookmarks:toggle'), remove: call('bookmarks:remove') },
-  highlights: { list: call('highlights:list'), add: call('highlights:add'), remove: call('highlights:remove') },
+  highlights: { list: call('highlights:list'), add: call('highlights:add'), setColor: call('highlights:setColor'), remove: call('highlights:remove') },
   stats: { addReading: call('stats:addReading'), summary: call('stats:summary') },
   paper: {
     list: call('paper:list'),

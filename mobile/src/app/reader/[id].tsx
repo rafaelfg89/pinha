@@ -1,3 +1,4 @@
+import * as Clipboard from 'expo-clipboard'
 import { router, useLocalSearchParams } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { ChevronLeft, ChevronRight, List, Minus, Plus, RotateCcw, Type as TypeIcon } from 'lucide-react-native'
@@ -12,14 +13,19 @@ import { useToast } from '@/components/Toast'
 import { useCloudDownload } from '@/components/useCloudDownload'
 import { ProgressBar } from '@/components/ui'
 import { useCloud } from '@/data/cloud'
+import { addHighlight, bookHighlights, removeHighlight, setHighlightColor, type Highlight, type HighlightColor } from '@/data/highlights'
 import { fileExists, fillAuthor, getBook, getPosition, markOpened, removeBook, savePosition } from '@/data/library'
+import { useLive } from '@/data/live'
+import { readingStreak } from '@/data/stats'
 import { onSync } from '@/data/sync'
 import { track } from '@/data/telemetry'
 import { progressBucket } from '@/data/telemetryEvents'
 import { useI18n } from '@/i18n'
+import { streakToast } from '@/lib/streak'
 import { AppearanceSheet } from '@/reader/AppearanceSheet'
 import { READER_COLORS, useAppearance, webSettings } from '@/reader/appearance'
 import { DictionarySheet, type WordHit } from '@/reader/DictionarySheet'
+import { MarkBar } from '@/reader/MarkBar'
 import { ReaderWeb, type ReaderEvent, type ReaderHandle, type TocItem } from '@/reader/ReaderWeb'
 import { useSidePanelInset } from '@/reader/Sheet'
 import { addText, isIndexed, markIndexed, resetText } from '@/data/textIndex'
@@ -38,6 +44,10 @@ interface Loc {
   pageCount: number | null
   chapter: string | null
 }
+
+type Focus =
+  | { kind: 'selection'; text: string; page: number | null; locator: string }
+  | { kind: 'mark'; id: string; word: string | null; sentence: string | null }
 
 // Leitor (Figma M07 EPUB, M12 PDF, M13 quadrinhos, A02 escuro). O livro é
 // desenhado numa WebView; o app cuida da barra, do progresso, da posição,
@@ -65,6 +75,12 @@ export default function ReaderScreen() {
   const [sheet, setSheet] = useState<'appearance' | 'toc' | null>(null)
   const [word, setWord] = useState<WordHit | null>(null)
   const [resumeToast, setResumeToast] = useState(false)
+  // Trecho em foco: o que está selecionado agora ou uma marca tocada.
+  const [focus, setFocus] = useState<Focus | null>(null)
+  const highlights = useLive('highlights', () => (book ? bookHighlights(book.id) : []), book?.id)
+  // Só o que a página pinta: assim ela não repinta por outra mudança.
+  const marks = useMemo(() => highlights.map(({ id: markId, page, locator, text, color }) => ({ id: markId, page, locator, text, color })), [highlights])
+  const mark = focus?.kind === 'mark' ? highlights.find(h => h.id === focus.id) : undefined
 
   const reader = useRef<ReaderHandle>(null)
   const panelInset = useSidePanelInset(sheet !== null || word !== null)
@@ -115,6 +131,17 @@ export default function ReaderScreen() {
       }),
     [book, t, toast],
   )
+
+  // Quando a leitura de hoje entra na sequência, um aviso curto celebra o dia.
+  const streak = useLive('stats', () => readingStreak())
+  const dayCounted = useRef(streak.todayDone)
+  useEffect(() => {
+    if (streak.todayDone && !dayCounted.current) {
+      const text = streakToast(streak)
+      if (text) toast({ message: t(text.key, { count: text.count }) })
+    }
+    dayCounted.current = streak.todayDone
+  }, [streak, t, toast])
 
   // "Retomado na pág. 11"; ainda na primeira página, a porcentagem diz mais.
   const resumedText = useCallback(
@@ -179,7 +206,21 @@ export default function ReaderScreen() {
         case 'word':
           session.activity()
           setResumeToast(false)
+          setFocus(null)
           setWord({ word: e.word, sentence: e.sentence, page: e.page, locator: e.locator })
+          break
+        case 'selection':
+          session.activity()
+          setResumeToast(false)
+          setFocus({ kind: 'selection', text: e.text, page: e.page, locator: e.locator })
+          break
+        case 'deselect':
+          setFocus(f => (f?.kind === 'selection' ? null : f))
+          break
+        case 'mark':
+          session.activity()
+          setResumeToast(false)
+          setFocus({ kind: 'mark', id: e.id, word: e.word, sentence: e.sentence })
           break
         case 'scale':
           setZoom(e.percent)
@@ -192,6 +233,7 @@ export default function ReaderScreen() {
           break
         case 'tap':
           session.activity()
+          setFocus(null)
           break
         case 'error':
           if (e.fatal) setStatus('error')
@@ -211,9 +253,37 @@ export default function ReaderScreen() {
     return () => clearTimeout(timer)
   }, [resumeToast])
 
+  const closeFocus = () => {
+    if (focus?.kind === 'selection') reader.current?.clearSelection()
+    setFocus(null)
+  }
+  const pickColor = (color: HighlightColor) => {
+    if (mark) setHighlightColor(mark.id, color)
+    else if (book && focus?.kind === 'selection') addHighlight({ bookId: book.id, page: focus.page, locator: focus.locator, text: focus.text, color })
+    closeFocus()
+  }
+  const copyFocus = async () => {
+    const text = mark?.text ?? (focus?.kind === 'selection' ? focus.text : null)
+    closeFocus()
+    if (!text) return
+    await Clipboard.setStringAsync(text)
+    toast({ message: t('mark.copied') })
+  }
+  const removeMark = ({ id: markId, bookId, page, locator, text, color }: Highlight) => {
+    removeHighlight(markId)
+    setFocus(null)
+    toast({ message: t('mark.removed'), action: { label: t('mark.undo'), onPress: () => void addHighlight({ bookId, page, locator, text, color }) } })
+  }
+  const lookupInMark = () => {
+    if (focus?.kind !== 'mark' || !focus.word || !mark) return
+    setFocus(null)
+    setWord({ word: focus.word, sentence: focus.sentence, page: mark.page, locator: mark.locator })
+  }
+
   const turn = (dir: 1 | -1) => {
     session.activity()
     setResumeToast(false)
+    closeFocus()
     if (dir > 0) reader.current?.next()
     else reader.current?.prev()
   }
@@ -232,7 +302,7 @@ export default function ReaderScreen() {
         <BackBar title={book?.title} />
         <View style={styles.center}>
           <StateView
-            pose="lantern"
+            art="readerMissingBook"
             title={t(elsewhere ? 'finished.elsewhere' : 'reader.notFound.title')}
             text={t(elsewhere ? 'reader.elsewhere.add' : 'reader.notFound.text', { title: book?.title ?? '' })}
           >
@@ -298,6 +368,7 @@ export default function ReaderScreen() {
               format={book.format}
               locator={at === 'start' ? null : (at ?? startPos?.locator ?? null)}
               settings={settings}
+              marks={marks}
               onEvent={onEvent}
             />
           ) : null}
@@ -326,13 +397,25 @@ export default function ReaderScreen() {
           {status !== 'ready' ? (
             <View style={[styles.overlay, { backgroundColor: c.paper }]}>
               {status === 'error' ? (
-                <StateView pose="lantern" title={t('reader.error.title')} text={t('reader.error.text')}>
+                <StateView art="personRibbon" title={t('reader.error.title')} text={t('reader.error.text')}>
                   <Button label={t('reader.backToLibrary')} variant="secondary" onPress={() => router.back()} />
                 </StateView>
               ) : (
-                <StateView pose="reading" title={t('reader.opening', { title: book.title })} />
+                <StateView art="personOpeningBook" title={t('reader.opening', { title: book.title })} />
               )}
             </View>
+          ) : null}
+
+          {mark || focus?.kind === 'selection' ? (
+            <MarkBar
+              selected={mark?.color}
+              word={focus?.kind === 'mark' ? focus.word : null}
+              onColor={pickColor}
+              onLookup={lookupInMark}
+              onCopy={() => void copyFocus()}
+              onRemove={mark ? () => removeMark(mark) : undefined}
+              onClose={closeFocus}
+            />
           ) : null}
 
           {resumeToast && status === 'ready' ? (

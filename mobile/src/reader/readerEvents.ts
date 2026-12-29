@@ -11,6 +11,8 @@ const MAX_SHORT = 500 // título, autor, capítulo, rótulo do sumário
 const MAX_LOCATOR = 2000 // CFI, "section:N", "txt:0.4", página
 const MAX_WORD = 100
 const MAX_SENTENCE = 1000
+const MAX_QUOTE = 5000 // o teto da conta
+const MAX_ID = 100
 const MAX_ERROR = 2000
 const MAX_TOC = 5000
 const MAX_TEXT_CHUNKS = 50
@@ -89,6 +91,19 @@ export function parseReaderEvent(msg: unknown): ReaderEvent | null {
       const locator = optionalText(msg.locator, MAX_LOCATOR)
       if (!isText(msg.word, MAX_WORD) || !msg.word.trim() || sentence === undefined || page === undefined || locator === undefined) return null
       return { type: 'word', word: msg.word, sentence, page, locator }
+    }
+    case 'selection': {
+      const page = optionalInt(msg.page, 0, MAX_PAGE)
+      if (!isText(msg.text, MAX_QUOTE) || !msg.text.trim() || !isText(msg.locator, MAX_LOCATOR) || page === undefined) return null
+      return { type: 'selection', text: msg.text, page, locator: msg.locator }
+    }
+    case 'deselect':
+      return { type: 'deselect' }
+    case 'mark': {
+      const word = optionalText(msg.word, MAX_WORD)
+      const sentence = optionalText(msg.sentence, MAX_SENTENCE)
+      if (!isText(msg.id, MAX_ID) || word === undefined || sentence === undefined) return null
+      return { type: 'mark', id: msg.id, word, sentence }
     }
     case 'scale':
       return isInt(msg.percent, 1, 10_000) ? { type: 'scale', percent: msg.percent } : null

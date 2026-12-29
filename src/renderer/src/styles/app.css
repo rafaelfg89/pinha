@@ -768,25 +768,47 @@ button.cover:hover {
   flex-direction: column;
   gap: 4px;
 }
-.week-bars {
+.streak-days {
+  display: grid;
+  grid-template-columns: repeat(7, 26px);
+  gap: 6px;
+  flex: none;
+  justify-items: center;
+}
+.streak-days .name {
+  font: 500 13px/18px var(--font-ui);
+}
+.streak-days .day {
   display: flex;
-  gap: 8px;
-  align-items: flex-end;
-  height: 62px;
-  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid var(--paper-sage);
 }
-.week-bars .bar {
-  display: block;
-  flex: none;
-  width: 14px;
-  border-radius: 3px;
+.streak-days .day.ahead {
+  opacity: 0.45;
+}
+.streak-days .day.read {
   background: var(--paper-sage);
+  color: var(--text-on-paper);
 }
-.week-bars .bar.today {
+.streak-days .day.today {
+  border-color: var(--ember);
+}
+.streak-days .day.today.read {
   background: var(--ember);
 }
-.week-bars .bar.idle {
-  background: color-mix(in srgb, var(--paper-sage) 40%, transparent);
+.streak-days svg {
+  width: 15px;
+  height: 15px;
+}
+.streak-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
 }
 .shelf {
   display: flex;
@@ -1252,6 +1274,51 @@ button.cover:hover {
 }
 .viewer-container .textLayer .highlight.selected {
   background-color: color-mix(in srgb, var(--ember) 45%, transparent);
+}
+/* Trechos marcados (lib/textMarks.ts): por cima da folha e por baixo do texto selecionável. */
+.text-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: var(--mark-blend);
+}
+.text-marks div {
+  position: absolute;
+  border-radius: 2px;
+}
+[data-color='yellow'] {
+  --mark: var(--mark-yellow);
+}
+[data-color='green'] {
+  --mark: var(--mark-green);
+}
+[data-color='pink'] {
+  --mark: var(--mark-pink);
+}
+.text-marks div,
+.swatch {
+  background: var(--mark);
+}
+.swatches {
+  display: flex;
+  gap: 8px;
+}
+.swatch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  color: var(--text-primary);
+}
+.swatch svg {
+  width: 18px;
+  height: 18px;
+}
+.list-card.quote-card {
+  border-left: 6px solid var(--mark);
 }
 .findbar {
   position: absolute;

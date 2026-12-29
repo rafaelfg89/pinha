@@ -1,6 +1,7 @@
 // Leitor de PDF (pdf.js) dentro da WebView do app.
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { clearMark, keyNav, markRange, on, post, reportError, sentenceAround, THEMES, wideSpread, wordAt } from './common.js'
+import { applyMarkColors, clearMark, keyNav, markRange, on, post, reportError, sentenceAround, THEMES, watchSelection, wideSpread, wordAt } from './common.js'
+import { markAt, paintMarks, quoteOf } from './textMarks'
 
 globalThis.pdfjsLib = pdfjsLib
 
@@ -17,6 +18,7 @@ let linkService = null
 let pdf = null
 let outlineDests = []
 let restored = false
+let marks = []
 // Enquanto o leitor não mexer no zoom, a página acompanha a largura da janela
 // (girar, dobrar/desdobrar, tela dividida).
 let fitWidth = true
@@ -39,8 +41,9 @@ document.addEventListener(
   true,
 )
 
-on('open', async ({ file, locator, settings }) => {
+on('open', async ({ file, locator, settings, marks: saved }) => {
   applySettings(settings)
+  marks = saved ?? []
   const { EventBus, PDFLinkService, PDFViewer, LinkTarget } = await loadViewer()
   const container = document.getElementById('viewerContainer')
   const eventBus = new EventBus()
@@ -74,6 +77,7 @@ on('open', async ({ file, locator, settings }) => {
       report()
     }, 250)
   })
+  eventBus.on('textlayerrendered', e => paintPage(e.source.div))
   eventBus.on('pagechanging', () => restored && report())
   eventBus.on('scalechanging', e => post({ type: 'scale', percent: Math.round(e.scale * 100) }))
 
@@ -190,10 +194,31 @@ on('zoom', ({ dir }) => {
 })
 on('settings', ({ settings }) => applySettings(settings))
 
+// ---------- Trechos marcados ----------
+
+function paintPage(page) {
+  const layer = page.querySelector('.textLayer')
+  const number = Number(page.dataset.pageNumber)
+  if (layer) paintMarks(page, layer, marks.filter(m => m.page === number), layer)
+}
+on('marks', ({ marks: next }) => {
+  marks = next
+  document.querySelectorAll('.pdfViewer .page').forEach(paintPage)
+})
+watchSelection(document, range => {
+  const start = range.startContainer
+  const layer = (start.nodeType === 3 ? start.parentElement : start)?.closest('.textLayer')
+  const quote = layer && quoteOf(layer, range)
+  if (!quote) return null
+  const page = Number(layer.closest('.page').dataset.pageNumber)
+  return { text: quote.text, page, locator: `${page}#${quote.offset}` }
+})
+
 function applySettings(s) {
   const theme = THEMES[s?.theme] ?? THEMES.light
   document.documentElement.style.setProperty('--reader-bg', theme.bg)
   document.documentElement.style.setProperty('--reader-mark', theme.mark)
+  applyMarkColors(theme)
   // Noite: inverte a página (texto claro sobre fundo escuro), mantendo as cores aproximadas.
   document.body.classList.toggle('invert', !!theme.dark)
 }
@@ -203,12 +228,18 @@ document.addEventListener('click', e => {
   if (e.target.closest?.('a')) return
   try {
     const hit = wordAt(document, e.clientX, e.clientY)
+    const pageEl = e.target.closest?.('.page')
+    const mark = pageEl && markAt(pageEl, e.clientX, e.clientY)
+    if (mark) {
+      clearMark()
+      post({ type: 'mark', id: mark.id, word: hit?.word ?? null, sentence: hit ? sentenceAround(pageEl.querySelector('.textLayer'), hit.range) : null })
+      return
+    }
     if (!hit) {
       clearMark()
       post({ type: 'tap' })
       return
     }
-    const pageEl = e.target.closest?.('.page')
     const page = Number(pageEl?.dataset.pageNumber) || viewer?.currentPageNumber || null
     const sentence = sentenceAround(pageEl?.querySelector('.textLayer'), hit.range)
     markRange(hit.range)

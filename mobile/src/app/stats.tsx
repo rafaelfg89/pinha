@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { BookCover } from '@/components/BookCover'
 import { Screen } from '@/components/Screen'
 import { StateView } from '@/components/StateView'
+import { StreakDays } from '@/components/StreakDays'
 import { Card, ProgressBar } from '@/components/ui'
 import { localDay } from '@/data/db'
 import { useLive } from '@/data/live'
@@ -10,6 +11,7 @@ import { settings, useSetting } from '@/data/settings'
 import { statsOverview } from '@/data/stats'
 import { intlLocale, useI18n } from '@/i18n'
 import { duration } from '@/lib/format'
+import { streakTexts } from '@/lib/streak'
 import { useWindowLayout } from '@/theme/layout'
 import { radius, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/useTheme'
@@ -45,7 +47,7 @@ export default function StatsScreen() {
   if (nothingYet) {
     return (
       <Screen title={t('stats.title')} onBack={() => router.back()}>
-        <StateView pose="sleeping" title={t('stats.empty.title')} text={t('stats.empty.text')} size={230} />
+        <StateView art="personNapping" title={t('stats.empty.title')} text={t('stats.empty.text')} size={230} />
       </Screen>
     )
   }
@@ -54,9 +56,19 @@ export default function StatsScreen() {
     <View style={styles.kpis}>
       <Kpi label={t('stats.kpi.time')} value={duration(t, s.weekSeconds)} note={delta === null ? t('stats.kpi.timeFirstWeek') : t('stats.kpi.timeDelta', { delta: delta > 0 ? `+${delta}` : delta })} wide={widthClass !== 'compact'} />
       <Kpi label={t('stats.kpi.pages')} value={String(s.weekPages)} note={t('stats.kpi.pagesPerDay', { count: pagesPerDay })} wide={widthClass !== 'compact'} />
-      <Kpi label={t('stats.kpi.streak')} value={t('stats.kpi.streakDays', { count: s.streak })} note={t('stats.kpi.best', { count: s.bestStreak })} wide={widthClass !== 'compact'} />
+      <Kpi label={t('stats.kpi.streak')} value={t('stats.kpi.streakDays', { count: s.streak.current })} note={t('stats.kpi.best', { count: s.streak.best })} wide={widthClass !== 'compact'} />
       <Kpi label={t('stats.kpi.words')} value={String(s.wordsThisWeek)} note={t('stats.kpi.wordsKnown', { count: s.wordsKnown })} wide={widthClass !== 'compact'} />
     </View>
+  )
+
+  const texts = streakTexts(s.streak)
+  const streakCard = (
+    <Card>
+      <Text accessibilityRole="header" style={[type.title, { color: c.textPrimary }]}>{t(texts.title.key, { count: texts.title.count })}</Text>
+      <Text style={[type.body, { color: c.emberText }]}>{t(texts.line.key, { count: texts.line.count })}</Text>
+      <StreakDays streak={s.streak} weeks={5} textColor={c.textSecondary} label={t('streak.monthLabel', { count: s.streak.calendar.filter(d => d.read).length })} />
+      <Text style={[type.caption, { color: c.textSecondary }]}>{t('streak.next', { count: s.streak.next })}</Text>
+    </Card>
   )
 
   const chart = (
@@ -157,6 +169,7 @@ export default function StatsScreen() {
   return (
     <Screen title={t('stats.title')} subtitle={range} onBack={() => router.back()}>
       {kpis}
+      {streakCard}
       {twoPane ? (
         <View style={styles.columns}>
           <View style={styles.colMain}>

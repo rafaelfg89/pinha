@@ -32,7 +32,7 @@ export default function ClubScreen() {
   if (!club.data) {
     if (club.loading) return <ActivityIndicator color={c.textSecondary} style={styles.loading} />
     return (
-      <StateView pose="lantern" title={t(clubErrorKey(club.error))}>
+      <StateView art="personLantern" title={t(clubErrorKey(club.error))}>
         <Button label={t('common.back')} onPress={() => router.back()} />
       </StateView>
     )

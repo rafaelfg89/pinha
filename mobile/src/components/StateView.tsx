@@ -1,16 +1,15 @@
 import type { ReactNode } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
-import type { MascotPose } from '@/brand/assets'
-import { Mascot } from '@/components/brand'
+import { Image, StyleSheet, Text, View } from 'react-native'
+import { ART } from '@/brand/assets'
 import { type } from '@/theme/tokens'
 import { useTheme } from '@/theme/useTheme'
 
 /**
- * Estado com o serelepe (Figma M22–M28): carregando, vazio ou erro.
+ * Estado com uma pessoa em recorte de papel (Figma M22–M28): carregando, vazio ou erro.
  * Mensagem curta, sem culpar o leitor, sempre com uma saída (children = botões).
  */
-export function StateView({ pose, title, text, children, size = 210 }: {
-  pose: MascotPose
+export function StateView({ art, title, text, children, size = 210 }: {
+  art: keyof typeof ART
   title: string
   text?: string
   children?: ReactNode
@@ -19,7 +18,7 @@ export function StateView({ pose, title, text, children, size = 210 }: {
   const { c } = useTheme()
   return (
     <View style={styles.root}>
-      <Mascot pose={pose} size={size} />
+      <Image source={ART[art]} style={{ width: size, height: size }} resizeMode="contain" accessible={false} importantForAccessibility="no" accessibilityElementsHidden />
       <Text accessibilityRole="header" style={[type.title, styles.center, { color: c.textPrimary }]}>
         {title}
       </Text>
