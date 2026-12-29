@@ -32,7 +32,7 @@ export async function eventRoutes(app: FastifyInstance) {
   })
 
   app.post('/v1/events/forget', async (req) => {
-    const { anonId } = z.object({ anonId: z.string().uuid() }).parse(req.body)
+    const { anonId } = z.object({ anonId: z.guid() }).parse(req.body)
     const removed = await forgetInstallation(db, anonId)
     await db.insert(privacyRequest).values({
       kind: 'delete',

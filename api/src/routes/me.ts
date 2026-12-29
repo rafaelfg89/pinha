@@ -33,7 +33,7 @@ export async function meRoutes(app: FastifyInstance) {
   })
 
   app.delete('/v1/me/devices/:id', async (req, reply) => {
-    const { id } = z.object({ id: z.string().uuid() }).parse(req.params)
+    const { id } = z.object({ id: z.guid() }).parse(req.params)
     await endDevice(db, currentAccount(req).id, id)
     return reply.status(204).send()
   })

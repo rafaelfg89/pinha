@@ -32,7 +32,7 @@ export const deviceShape = z.object({
   appVersion: z.string().regex(/^[0-9A-Za-z.+-]{1,32}$/).optional(),
 })
 
-const anonId = z.string().uuid().optional()
+const anonId = z.guid().optional()
 const token = z.string().min(20).max(4096)
 /** PKCE: 43 a 128 caracteres do conjunto não reservado (RFC 7636). */
 const verifier = z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/)

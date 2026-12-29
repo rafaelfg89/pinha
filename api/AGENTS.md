@@ -63,6 +63,12 @@ documents and `README.md` **in the same delivery**.
 8. **Every job is repeatable.** It runs on every instance, every hour. Club
    notices leave right away through `jobs/pushLoop.ts`, woken by `notify()`;
    never poll the database on a short timer, production sleeps when idle.
+9. **Ids are `z.guid()`, never `z.uuid()`.** Zod 4's `uuid()` refuses ids outside
+   RFC 9562 that Zod 3 accepted. Every array in a request body has a `.max()`:
+   Zod checks it before the items, so an oversized list costs one error.
+10. **Drizzle errors carry the query values.** Never log `err.message` of a
+    database failure: log `{ err }` (the server serializer cleans it) or
+    `unwrapDbError(err)`, from `lib/dbErrors.ts`. Postgres `code` is there too.
 
 ## Tests
 

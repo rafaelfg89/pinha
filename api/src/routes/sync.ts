@@ -16,6 +16,7 @@ import { emitServerEvent } from '../analytics/ingest.ts'
 import { currentAccount, requireAccount } from '../auth/guard.ts'
 import { deviceShape } from '../auth/routes.ts'
 import { ok } from '../lib/http.ts'
+import { unwrapDbError } from '../lib/dbErrors.ts'
 import { requireTerms } from '../modules/account.ts'
 import { changeShape, MAX_PULL, MAX_PUSH, pull, push } from '../modules/sync.ts'
 
@@ -50,7 +51,7 @@ export async function syncRoutes(app: FastifyInstance) {
         conflicts: Math.min(result.stale.length + result.remapped.length, 100_000),
         duration_ms: Math.min(Date.now() - started, 600_000),
       },
-    }).catch((e: Error) => req.log.warn({ reason: e.message }, 'sync_completed não gravado'))
+    }).catch((e: Error) => req.log.warn({ reason: unwrapDbError(e).message }, 'sync_completed não gravado'))
 
     return ok(result)
   })

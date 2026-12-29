@@ -66,7 +66,7 @@ export const MAX_PULL = 1000
 
 // ================================================================== formatos
 
-const uuid = z.string().uuid()
+const uuid = z.guid()
 const md5 = z.string().regex(/^[a-f0-9]{32}$/)
 const epochMs = z.number().int().min(0).max(8_640_000_000_000)
 const locator = z.string().max(2000).nullish()
@@ -188,7 +188,7 @@ export const changeShape = z.object({
   id: uuid,
   updatedAt: epochMs,
   deletedAt: epochMs.nullish(),
-  data: z.record(z.unknown()).optional(),
+  data: z.record(z.string(), z.unknown()).optional(),
 })
 export type IncomingChange = z.infer<typeof changeShape>
 

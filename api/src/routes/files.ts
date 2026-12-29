@@ -32,7 +32,7 @@ import {
 import { readBlob } from '../storage/blobStore.ts'
 
 const md5 = z.string().regex(/^[a-f0-9]{32}$/)
-const idParam = z.object({ id: z.string().uuid() })
+const idParam = z.object({ id: z.guid() })
 const md5Param = z.object({ md5 })
 const startBody = z.object({
   md5,

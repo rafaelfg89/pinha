@@ -41,7 +41,7 @@ import { clubForAdmin, listClubs, listReports, reportDetail, resolveReport, revi
 import { readAccessLog, recentDenied } from '../modules/adminAccess.ts'
 
 const days = z.object({ days: z.coerce.number().int().refine((d) => [7, 30, 90].includes(d)).default(30) })
-const idParam = z.object({ id: z.string().uuid() })
+const idParam = z.object({ id: z.guid() })
 
 async function pseudonymOf(id: string): Promise<string> {
   const [row] = await db.select({ pseudonym: account.pseudonym }).from(account).where(eq(account.id, id)).limit(1)

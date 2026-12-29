@@ -61,12 +61,12 @@ export async function billingRoutes(app: FastifyInstance) {
       })
 
       waiting.get('/v1/billing/checkout/:id', async (req) => {
-        const { id } = z.object({ id: z.string().uuid() }).parse(req.params)
+        const { id } = z.object({ id: z.guid() }).parse(req.params)
         return ok({ status: await checkoutStatus(db, currentAccount(req).id, id) })
       })
 
       waiting.get('/v1/billing/pix/:id', async (req) => {
-        const { id } = z.object({ id: z.string().uuid() }).parse(req.params)
+        const { id } = z.object({ id: z.guid() }).parse(req.params)
         return ok(await pixToPay(db, currentAccount(req).id, id))
       })
     })
