@@ -22,6 +22,7 @@ import { db } from '../db/client.ts'
 import { account, storeEvent, storeProduct } from '../db/schema.ts'
 import { bearer, currentAccount, requireAccount } from '../auth/guard.ts'
 import { verifyGooglePushToken } from '../auth/providers.ts'
+import { unwrapDbError } from '../lib/dbErrors.ts'
 import { errors, ok } from '../lib/http.ts'
 import { applyPurchase, cloudAccess, type VerifiedPurchase } from '../modules/entitlements.ts'
 import { verifyAppleNotification, verifyAppleTransaction } from '../stores/apple.ts'
@@ -132,7 +133,7 @@ export async function storeRoutes(app: FastifyInstance) {
         .catch(async (e: Error) => {
           // Produto desconhecido ou recibo de outra conta: registra e responde
           // 200 mesmo assim. Devolver erro faria a Apple reenviar para sempre.
-          await markResult('apple', notification.notificationUUID, `ignored: ${e.message.slice(0, 80)}`)
+          await markResult('apple', notification.notificationUUID, `ignored: ${unwrapDbError(e).message.slice(0, 80)}`)
         })
     } else {
       await markResult('apple', notification.notificationUUID, 'no_transaction')
@@ -166,7 +167,7 @@ export async function storeRoutes(app: FastifyInstance) {
       await applyPurchase(db, null, purchase)
       await markResult('google', body.message.messageId, 'applied')
     } catch (e) {
-      await markResult('google', body.message.messageId, `ignored: ${(e as Error).message.slice(0, 80)}`)
+      await markResult('google', body.message.messageId, `ignored: ${unwrapDbError(e).message.slice(0, 80)}`)
     }
     return reply.status(204).send()
   })
