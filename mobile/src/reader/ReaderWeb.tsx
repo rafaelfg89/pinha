@@ -6,6 +6,7 @@ import * as FS from 'expo-file-system/legacy'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type ComponentType, type RefAttributes } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { WebView as RNWebView, type WebViewMessageEvent, type WebViewProps } from 'react-native-webview'
+import type { Highlight } from '@/data/highlights'
 import type { BookFormat } from '@/lib/formats'
 import type { ReaderFont, WebSettings } from './appearance'
 import { MAX_MESSAGE_CHARS, parseReaderEvent } from './readerEvents'
@@ -25,6 +26,10 @@ export type ReaderEvent =
   | { type: 'opened'; toc: TocItem[]; reflowable: boolean; pageCount?: number; title?: string | null; author?: string | null }
   | { type: 'relocate'; locator: string | null; progress: number; page: number | null; pageCount: number | null; chapter: string | null }
   | { type: 'word'; word: string; sentence: string | null; page: number | null; locator: string | null }
+  | { type: 'selection'; text: string; page: number | null; locator: string }
+  | { type: 'deselect' }
+  /** Toque num trecho marcado; `word` é a palavra sob o dedo. */
+  | { type: 'mark'; id: string; word: string | null; sentence: string | null }
   | { type: 'scale'; percent: number }
   | { type: 'tap' }
   | { type: 'text'; chunks: { page: number; locator: string; label: string | null; text: string }[] }
@@ -39,6 +44,7 @@ export interface ReaderHandle {
   goToc(id: string): void
   zoom(dir: -1 | 0 | 1): void
   clearMark(): void
+  clearSelection(): void
   /** Pede o texto do livro inteiro, em lotes ("text" … "textDone"), para o índice de busca. */
   extractText(): void
   /** Vai para um ponto salvo (página, "section:N", "txt:0.4" ou CFI). */
@@ -65,6 +71,9 @@ const FONT_FILES: Record<Exclude<ReaderFont, 'original'>, { family: string; modu
 // 3 × 256 KB: múltiplo de 3, então cada pedaço vira base64 sem "=" no meio.
 const CHUNK = 786432
 
+const NO_MENU: NonNullable<WebViewProps['menuItems']> = []
+const SYSTEM_MENU: NonNullable<WebViewProps['suppressMenuItems']> = ['cut', 'copy', 'paste', 'replace', 'bold', 'italic', 'underline', 'select', 'selectAll', 'translate', 'lookup', 'share']
+
 const htmlCache = new Map<string, string>()
 async function loadPage(kind: keyof typeof PAGES): Promise<string> {
   const hit = htmlCache.get(kind)
@@ -83,15 +92,19 @@ async function fontBase64(font: ReaderFont): Promise<{ family: string; b64: stri
   return { family: f.family, b64 }
 }
 
+/** O que a página precisa para pintar um trecho marcado. */
+export type ReaderMark = Pick<Highlight, 'id' | 'page' | 'locator' | 'text' | 'color'>
+
 interface Props {
   fileUri: string
   format: BookFormat
   locator: string | null
   settings: WebSettings
+  marks: ReaderMark[]
   onEvent: (e: ReaderEvent) => void
 }
 
-export const ReaderWeb = forwardRef<ReaderHandle, Props>(function ReaderWeb({ fileUri, format, locator, settings, onEvent }, ref) {
+export const ReaderWeb = forwardRef<ReaderHandle, Props>(function ReaderWeb({ fileUri, format, locator, settings, marks, onEvent }, ref) {
   const web = useRef<WebViewHandle>(null)
   const [html, setHtml] = useState<string | null>(null)
   const sentFonts = useRef(new Set<string>())
@@ -100,9 +113,11 @@ export const ReaderWeb = forwardRef<ReaderHandle, Props>(function ReaderWeb({ fi
   const onEventRef = useRef(onEvent)
   const startRef = useRef({ locator, settings })
   const settingsRef = useRef(settings)
+  const marksRef = useRef(marks)
   useEffect(() => {
     onEventRef.current = onEvent
     settingsRef.current = settings
+    marksRef.current = marks
   })
 
   const kind = format === 'pdf' ? 'pdf' : 'book'
@@ -143,7 +158,7 @@ export const ReaderWeb = forwardRef<ReaderHandle, Props>(function ReaderWeb({ fi
         const b64 = await FS.readAsStringAsync(fileUri, { encoding: FS.EncodingType.Base64, position: i * CHUNK, length: CHUNK })
         send({ type: 'chunk', i, b64 })
       }
-      send({ type: 'end', locator: loc, settings: settingsRef.current })
+      send({ type: 'end', locator: loc, settings: settingsRef.current, marks: marksRef.current })
       opened.current = true
     } catch (e) {
       onEventRef.current({ type: 'error', message: String(e), fatal: true })
@@ -163,6 +178,10 @@ export const ReaderWeb = forwardRef<ReaderHandle, Props>(function ReaderWeb({ fi
     })()
   }, [settings, format, send, sendFont])
 
+  useEffect(() => {
+    if (opened.current) send({ type: 'marks', marks })
+  }, [marks, send])
+
   useImperativeHandle(
     ref,
     () => ({
@@ -172,6 +191,7 @@ export const ReaderWeb = forwardRef<ReaderHandle, Props>(function ReaderWeb({ fi
       goToc: (id: string) => send({ type: 'goToc', id }),
       zoom: (dir: -1 | 0 | 1) => send({ type: 'zoom', dir }),
       clearMark: () => send({ type: 'clearMark' }),
+      clearSelection: () => send({ type: 'clearSelection' }),
       extractText: () => send({ type: 'extractText' }),
       goLocator: (locator: string) => send({ type: 'goLocator', locator }),
     }),
@@ -226,6 +246,9 @@ export const ReaderWeb = forwardRef<ReaderHandle, Props>(function ReaderWeb({ fi
       setSupportMultipleWindows={false}
       allowsLinkPreview={false}
       textZoom={100}
+      // a barra de marcação do app fica no lugar do menu de seleção do sistema
+      menuItems={NO_MENU}
+      suppressMenuItems={SYSTEM_MENU}
       overScrollMode="never"
       bounces={false}
       // links do livro não abrem dentro do leitor: chegam como evento 'link'

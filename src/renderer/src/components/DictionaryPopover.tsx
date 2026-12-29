@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowUpRight, BookmarkCheck, Copy, Languages, Volume2, X } from 'lucide-react'
-import type { ContextResult, DictEntry, VocabItem } from '@shared/types'
+import { ArrowUpRight, BookmarkCheck, Copy, Highlighter, Languages, Trash, Volume2, X } from 'lucide-react'
+import type { ContextResult, DictEntry, HighlightColor, VocabItem } from '@shared/types'
 import { invalidate, useQuery } from '../lib/store'
 import { posLabel } from '../lib/format'
 import { pronounce, speak } from '../lib/speech'
 import { useApp } from '../app-context'
 import { useI18n } from '../i18n'
+import { HighlightSwatches } from './HighlightSwatches'
 import { PrimaryButton } from './PrimaryButton'
 import nappingArt from '../assets/illustrations/person-napping.webp'
 
@@ -102,10 +103,11 @@ interface WordProps {
   anchor: Anchor
   onClose: () => void
   onWord: (w: string) => void
+  onMark: () => void
   onNavigate: (docId: string, page: number) => void
 }
 
-export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose, onWord, onNavigate }: WordProps): React.ReactNode {
+export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose, onWord, onMark, onNavigate }: WordProps): React.ReactNode {
   const { toast, go } = useApp()
   const { t } = useI18n()
   const target = useTranslationTarget()
@@ -368,8 +370,11 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
               {t('dict.saveWord')}
             </PrimaryButton>
           )}
-          <button className="btn btn-secondary" onClick={copy}>
-            {t('dict.copy')}
+          <button className="icon-btn outline" style={{ width: 56, height: 56 }} aria-label={t('dict.copy')} title={t('dict.copy')} onClick={copy}>
+            <Copy />
+          </button>
+          <button className="icon-btn outline" style={{ width: 56, height: 56 }} aria-label={t('mark.add')} title={t('mark.add')} onClick={onMark}>
+            <Highlighter />
           </button>
         </div>
       </div>
@@ -379,16 +384,24 @@ export function DictionaryPopover({ word, sentence, docId, page, anchor, onClose
 
 interface PhraseProps {
   text: string
-  docId: string
   page: number
   anchor: Anchor
+  /** A cor, quando o trecho já está marcado. */
+  color?: HighlightColor
+  onColor: (color: HighlightColor) => void
+  onRemove?: () => void
   onClose: () => void
 }
 
-export function PhrasePopover({ text, docId, page, anchor, onClose }: PhraseProps): React.ReactNode {
+/** Trecho mais longo do que isso só é traduzido por partes. */
+const MAX_TRANSLATION = 1200
+
+/** Trecho selecionado, para marcar, ou já marcado, para trocar a cor ou remover. */
+export function PhrasePopover({ text, page, anchor, color, onColor, onRemove, onClose }: PhraseProps): React.ReactNode {
   const { toast } = useApp()
   const { t } = useI18n()
-  const target = useTranslationTarget()
+  const language = useTranslationTarget()
+  const target = text.length <= MAX_TRANSLATION ? language : null
   const [ref, pos] = usePlacement(anchor)
   const [tr, setTr] = useState<string | null | 'loading'>('loading')
   useEsc(onClose)
@@ -403,17 +416,10 @@ export function PhrasePopover({ text, docId, page, anchor, onClose }: PhraseProp
     }
   }, [text, target])
 
-  const saveQuote = async (): Promise<void> => {
-    await window.folio.highlights.add(docId, page, text)
-    invalidate('highlights')
-    toast({ message: t('dict.phrase.saved', { page }) })
-    onClose()
-  }
-
   return (
     <>
       <div className="popover-backdrop" onMouseDown={onClose} />
-      <div ref={ref} className="popover" style={{ left: pos.left, top: pos.top }} role="dialog" aria-label={t('dict.phrase.ariaLabel')}>
+      <div ref={ref} className="popover" style={{ left: pos.left, top: pos.top }} role="dialog" aria-label={t(color ? 'mark.ariaLabel' : 'dict.phrase.ariaLabel')}>
         <div className="scroll">
           <div className="head">
             <div className="row">
@@ -443,11 +449,12 @@ export function PhrasePopover({ text, docId, page, anchor, onClose }: PhraseProp
           </div>
         </div>
         <div className="foot">
-          <PrimaryButton arrow={false} onClick={() => void saveQuote()}>
-            {t('dict.phrase.save')}
-          </PrimaryButton>
-          <button className="btn btn-secondary" onClick={() => speak(text)}>
-            <Volume2 /> {t('dict.listen')}
+          <div className="col" style={{ gap: 6, flex: 1 }}>
+            <span className="t-label">{t(color ? 'mark.colors' : 'mark.add')}</span>
+            <HighlightSwatches selected={color} onPick={onColor} />
+          </div>
+          <button className="icon-btn outline" style={{ width: 56, height: 56 }} aria-label={t('dict.listen')} title={t('dict.listen')} onClick={() => speak(text)}>
+            <Volume2 />
           </button>
           <button
             className="icon-btn outline"
@@ -461,6 +468,11 @@ export function PhrasePopover({ text, docId, page, anchor, onClose }: PhraseProp
           >
             <Copy />
           </button>
+          {onRemove && (
+            <button className="icon-btn outline" style={{ width: 56, height: 56 }} aria-label={t('mark.remove')} title={t('mark.remove')} onClick={onRemove}>
+              <Trash />
+            </button>
+          )}
         </div>
       </div>
     </>

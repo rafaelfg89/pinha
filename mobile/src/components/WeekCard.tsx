@@ -1,18 +1,19 @@
 import { router } from 'expo-router'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { localDay } from '@/data/db'
+import { StreakDays } from '@/components/StreakDays'
 import { useLive } from '@/data/live'
 import { settings, useSetting } from '@/data/settings'
 import { booksDoneThisYear, weekStats } from '@/data/stats'
 import { useI18n } from '@/i18n'
 import { duration } from '@/lib/format'
+import { streakTexts } from '@/lib/streak'
 import { radius, type } from '@/theme/tokens'
 import { useTheme } from '@/theme/useTheme'
 
 /**
  * Painel da semana no Início (Figma V05 / TB1): fundo verde-floresta, sequência
- * em Fraunces, tempo da semana com a meta diária e as barrinhas dos dias (hoje
- * em ember). No tablet ganha a meta do ano. Toque leva às Estatísticas.
+ * em Fraunces com um convite, os dias já lidos (hoje em ember) e o tempo da
+ * semana com a meta diária. No tablet ganha a meta do ano. Toque leva às Estatísticas.
  */
 export function WeekCard({ showYear = false }: { showYear?: boolean }) {
   const { t } = useI18n()
@@ -21,42 +22,34 @@ export function WeekCard({ showYear = false }: { showYear?: boolean }) {
   const done = useLive('books', () => booksDoneThisYear())
   const yearGoal = useSetting(settings.yearlyGoalBooks)
   const dailyGoal = useSetting(settings.dailyGoalMinutes)
-  const max = Math.max(...week.days.map(d => d.seconds), dailyGoal * 60, 60)
-  const today = localDay()
-  const title = week.streak ? t('home.streak', { count: week.streak }) : t('home.weekStart')
+  const texts = streakTexts(week.streak)
+  const title = t(texts.title.key, { count: texts.title.count })
+  const invite = t(texts.line.key, { count: texts.line.count })
   const line = t('home.weekLine', { time: duration(t, week.weekSeconds), goal: dailyGoal })
   const year = showYear ? ` · ${t('home.goalBooks', { done, count: yearGoal })}` : ''
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}. ${line}${year}`}
+      accessibilityLabel={`${title}. ${invite} ${line}${year}`}
       accessibilityHint={t('home.viewStats')}
       onPress={() => router.push('/stats')}
       style={({ pressed }) => [styles.card, { backgroundColor: c.forest, opacity: pressed ? 0.9 : 1 }]}
     >
       <View style={styles.text}>
         <Text style={[type.title, styles.title, { color: c.onForest }]}>{title}</Text>
-        <Text style={[type.caption, { color: c.onForest }]}>
-          {line}
-          {year}
-        </Text>
+        <Text style={[type.callout, { color: c.onForest }]}>{invite}</Text>
       </View>
-      <View style={styles.bars} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        {week.days.map(d => (
-          <View
-            key={d.day}
-            style={[styles.bar, { height: Math.max(3, (d.seconds / max) * 34), backgroundColor: d.day === today ? '#F2823F' : '#9AAE8E', opacity: d.seconds || d.day === today ? 1 : 0.45 }]}
-          />
-        ))}
-      </View>
+      <StreakDays streak={week.streak} weeks={1} textColor={c.onForest} label={t('streak.weekLabel', { count: week.streak.calendar.slice(-7).filter(d => d.read).length })} />
+      <Text style={[type.caption, { color: c.onForest }]}>
+        {line}
+        {year}
+      </Text>
     </Pressable>
   )
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, borderRadius: radius.sm },
-  text: { flex: 1, gap: 4 },
+  card: { gap: 14, padding: 16, borderRadius: radius.sm },
+  text: { gap: 4 },
   title: { fontSize: 20, lineHeight: 26 },
-  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, height: 36 },
-  bar: { width: 8, borderRadius: 1.5 },
 })

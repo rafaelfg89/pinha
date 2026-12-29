@@ -131,7 +131,7 @@ function collectSnapshot(force = false): void {
       active_days_30: recent.days,
       minutes_30: minutes,
       avg_minutes_active_day: recent.days ? minutes / recent.days : 0,
-      streak: weekStats().streak,
+      streak: weekStats().streak.current,
       daily_goal_minutes: settings.dailyGoalMinutes(),
     })
   }

@@ -44,6 +44,11 @@
   --status-danger: #c03a25;
   --highlight: #f9d98a;
   --focus-ring: #b04a10;
+  /* Marcação de texto (HighlightSwatches e camada pintada na página) */
+  --mark-yellow: #f9d98a;
+  --mark-green: #c5d6ba;
+  --mark-pink: #f7c6c8;
+  --mark-blend: multiply;
   /* Ação que apaga algo (Figma › v2/Aviso · desktop, Destrutivo): o vermelho é fixo nos dois temas. */
   --danger-fill: #c03a25;
   --text-on-danger: #fffcf6;
@@ -114,6 +119,11 @@
     --status-danger: #f07a66;
     --highlight: #6b5a17;
     --focus-ring: #f2a06b;
+    /* Marcação de texto (HighlightSwatches e camada pintada na página) */
+    --mark-yellow: #6b5414;
+    --mark-green: #3b5a40;
+    --mark-pink: #74404a;
+    --mark-blend: screen;
     --danger-soft: #4a211a;
     --danger-icon: #f07a66;
     --veil: rgba(0, 0, 0, 0.5);

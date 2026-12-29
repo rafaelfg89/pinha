@@ -110,8 +110,15 @@ const pt = {
   'dict.phrase.ariaLabel': 'Trecho selecionado',
   'dict.phrase.title': 'Trecho · pág. {page}',
   'dict.phrase.translateFailed': 'Não foi possível traduzir agora.',
-  'dict.phrase.save': 'Salvar trecho',
-  'dict.phrase.saved': 'Trecho salvo · pág. {page}',
+  'mark.add': 'Marcar trecho',
+  'mark.ariaLabel': 'Trecho marcado',
+  'mark.colors': 'Cor da marca',
+  'mark.color.yellow': 'Amarelo',
+  'mark.color.green': 'Verde',
+  'mark.color.pink': 'Rosa',
+  'mark.remove': 'Remover marca',
+  'mark.removed': 'Marca removida',
+  'mark.undo': 'Desfazer',
   'dict.listen': 'Ouvir'
 }
 
@@ -211,8 +218,15 @@ export const reader: Catalog<typeof pt> = {
     'dict.phrase.ariaLabel': 'Selected text',
     'dict.phrase.title': 'Selected text · p. {page}',
     'dict.phrase.translateFailed': 'We could not translate it right now.',
-    'dict.phrase.save': 'Save highlight',
-    'dict.phrase.saved': 'Highlight saved · p. {page}',
+    'mark.add': 'Highlight',
+    'mark.ariaLabel': 'Highlighted text',
+    'mark.colors': 'Highlight color',
+    'mark.color.yellow': 'Yellow',
+    'mark.color.green': 'Green',
+    'mark.color.pink': 'Pink',
+    'mark.remove': 'Remove highlight',
+    'mark.removed': 'Highlight removed',
+    'mark.undo': 'Undo',
     'dict.listen': 'Listen'
   },
   es: {
@@ -309,8 +323,15 @@ export const reader: Catalog<typeof pt> = {
     'dict.phrase.ariaLabel': 'Fragmento seleccionado',
     'dict.phrase.title': 'Fragmento · pág. {page}',
     'dict.phrase.translateFailed': 'No se pudo traducir ahora.',
-    'dict.phrase.save': 'Guardar fragmento',
-    'dict.phrase.saved': 'Fragmento guardado · pág. {page}',
+    'mark.add': 'Resaltar',
+    'mark.ariaLabel': 'Fragmento resaltado',
+    'mark.colors': 'Color del resaltado',
+    'mark.color.yellow': 'Amarillo',
+    'mark.color.green': 'Verde',
+    'mark.color.pink': 'Rosa',
+    'mark.remove': 'Quitar resaltado',
+    'mark.removed': 'Resaltado eliminado',
+    'mark.undo': 'Deshacer',
     'dict.listen': 'Escuchar'
   }
 }

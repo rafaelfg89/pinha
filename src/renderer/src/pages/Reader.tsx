@@ -15,7 +15,8 @@ import {
   ZoomIn,
   ZoomOut
 } from 'lucide-react'
-import type { Bookmark as BookmarkT, Doc } from '@shared/types'
+import { streakToast } from '@shared/streak'
+import type { Bookmark as BookmarkT, Doc, Highlight, HighlightColor } from '@shared/types'
 import { useApp } from '../app-context'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { DictionaryPopover, PhrasePopover, type Anchor } from '../components/DictionaryPopover'
@@ -23,23 +24,27 @@ import { closePdf, flatOutline, loadViewer, openPdf, type OutlineEntry, type PDF
 import { invalidate, useQuery } from '../lib/store'
 import { relativeTime } from '../lib/format'
 import { speak, stopSpeaking } from '../lib/speech'
+import { markAt, paintMarks, quoteOf } from '../lib/textMarks'
 import { useImport } from '../lib/useImport'
 import { useDialog } from '../components/Dialog'
 import { ipcErrorMessage } from '../lib/format'
 import { useI18n } from '../i18n'
 import emptyArt from '../assets/illustrations/reader-under-araucaria.webp'
 import openingArt from '../assets/illustrations/person-opening-book.webp'
-import lanternArt from '../assets/illustrations/person-lantern.webp'
+import missingArt from '../assets/illustrations/reader-missing-book.webp'
 import ribbonArt from '../assets/illustrations/person-ribbon.webp'
 
 /** Por que o livro não abriu: cada caso tem a sua tela (Figma › DK6 e DK7). */
 type ReaderError = { kind: 'missing' } | { kind: 'notInLibrary' } | { kind: 'openFailed' }
 
 type Pop =
-  | { kind: 'word'; word: string; sentence: string | null; page: number; anchor: Anchor }
-  | { kind: 'phrase'; text: string; page: number; anchor: Anchor }
+  | { kind: 'word'; word: string; sentence: string | null; page: number; anchor: Anchor; locator: string; selected: string }
+  | { kind: 'phrase'; text: string; page: number; anchor: Anchor; locator: string }
+  | { kind: 'mark'; id: string; anchor: Anchor }
 
 const SAVE_DELAY = 1200
+/** Espera o segundo clique: dois cliques numa palavra marcada ainda abrem o dicionário. */
+const DOUBLE_CLICK = 280
 const TICK = 15
 
 /** Frase que contém a seleção, montada a partir da camada de texto do pdf.js. */
@@ -130,19 +135,48 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
     }
   }, [docId])
 
+  // Quando a leitura de hoje entra na sequência, um aviso curto celebra o dia.
+  const dayCounted = useRef(true)
+  useEffect(() => {
+    void window.folio.stats.summary().then((s) => (dayCounted.current = s.streak.todayDone))
+  }, [])
+  const celebrateDay = useCallback(async () => {
+    if (dayCounted.current) return
+    const { streak } = await window.folio.stats.summary()
+    if (!streak.todayDone || dayCounted.current) return
+    dayCounted.current = true
+    const text = streakToast(streak)
+    if (text) toast({ message: t(text.key, { count: text.count }) })
+  }, [t, toast])
+
   const flushStats = useCallback(() => {
     const a = activity.current
     if (docId && (a.seconds || a.pages)) {
-      void window.folio.stats.addReading(docId, a.seconds, a.pages)
+      void window.folio.stats.addReading(docId, a.seconds, a.pages).then(() => viewerRef.current && celebrateDay())
       a.seconds = 0
       a.pages = 0
       invalidate('stats')
     }
-  }, [docId])
+  }, [docId, celebrateDay])
 
   const loadBookmarks = useCallback(() => {
     if (docId) void window.folio.bookmarks.list(docId).then(setBookmarks)
   }, [docId])
+
+  // ---------- Marcação de texto ----------
+  const { data: highlights } = useQuery('highlights', () => window.folio.highlights.list())
+  const marks = useMemo(() => (highlights ?? []).filter((h) => h.documentId === docId), [highlights, docId])
+  const marksRef = useRef<Highlight[]>([])
+  const paintPage = useCallback((page: HTMLElement | undefined) => {
+    const layer = page?.querySelector('.textLayer')
+    if (!page || !layer) return
+    const number = Number(page.dataset.pageNumber)
+    paintMarks(page, layer, marksRef.current.filter((h) => h.page === number), layer)
+  }, [])
+  useEffect(() => {
+    marksRef.current = marks
+    viewerElRef.current?.querySelectorAll<HTMLElement>('.page').forEach(paintPage)
+  }, [marks, paintPage])
 
   // ---------- Abrir o PDF ----------
   useEffect(() => {
@@ -206,6 +240,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
         )
       }
       eventBus.on('textlayerrendered', offerWordCue)
+      eventBus.on('textlayerrendered', (e: { source: { div: HTMLElement } }) => paintPage(e.source.div))
       eventBus.on('pagechanging', offerWordCue)
 
       eventBus.on('pagesinit', () => {
@@ -461,28 +496,43 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
   }
 
   // ---------- Seleção → dicionário ----------
-  const onMouseUp = (): void => {
+  const markTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const onMouseUp = (e: React.MouseEvent): void => {
+    if (e.button !== 0) return
+    if (markTimer.current) clearTimeout(markTimer.current)
+    const { clientX, clientY, detail } = e
+    const clicked = e.target as HTMLElement
     setTimeout(() => {
       const sel = window.getSelection()
-      if (!sel || sel.isCollapsed || !sel.rangeCount) return
-      const text = sel.toString().replace(/\s+/g, ' ').trim()
-      if (!text) return
+      if (!sel || sel.isCollapsed || !sel.rangeCount) {
+        const page = clicked.closest('.page')
+        const mark = detail === 1 && page && !clicked.closest('a') ? markAt(page, clientX, clientY) : null
+        if (!mark) return
+        const { left, top, width, height } = mark.box
+        markTimer.current = setTimeout(() => setPop({ kind: 'mark', id: mark.id, anchor: { x: left, y: top, w: width, h: height } }), DOUBLE_CLICK)
+        return
+      }
       const range = sel.getRangeAt(0)
       const startNode = range.startContainer
       const startEl = startNode.nodeType === Node.TEXT_NODE ? startNode.parentElement : (startNode as Element)
       const pageEl = startEl?.closest('.page') as HTMLElement | null
       if (!pageEl || !containerRef.current?.contains(pageEl)) return
       const page = Number(pageEl.dataset.pageNumber) || pageNum
+      const layer = pageEl.querySelector('.textLayer')
+      const quote = layer && quoteOf(layer, range)
+      if (!quote) return
+      const { text } = quote
+      const locator = `${page}#${quote.offset}`
       const r = range.getClientRects()[0] ?? range.getBoundingClientRect()
       const anchor = { x: r.left, y: r.top, w: r.width, h: r.height }
       const words = text.split(' ')
       if (words.length === 1) {
         const word = text.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '')
         if (word.length < 2 || /\d/.test(word)) return
-        setPop({ kind: 'word', word, sentence: sentenceAround(pageEl, range), page, anchor })
-      } else if (text.length <= 1200) {
+        setPop({ kind: 'word', word, sentence: sentenceAround(pageEl, range), page, anchor, locator, selected: text })
+      } else {
         const b = range.getBoundingClientRect()
-        setPop({ kind: 'phrase', text, page, anchor: { x: b.left, y: b.top, w: b.width, h: b.height } })
+        setPop({ kind: 'phrase', text, page, locator, anchor: { x: b.left, y: b.top, w: b.width, h: b.height } })
       }
     }, 10)
   }
@@ -491,6 +541,28 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
     setPop(null)
     window.getSelection()?.removeAllRanges()
   }, [])
+
+  const addMark = async (text: string, page: number, locator: string, color?: HighlightColor): Promise<void> => {
+    if (!docId) return
+    closePop()
+    await window.folio.highlights.add({ documentId: docId, text, page, locator, color })
+    invalidate('highlights')
+  }
+  const recolorMark = async (id: string, color: HighlightColor): Promise<void> => {
+    closePop()
+    await window.folio.highlights.setColor(id, color)
+    invalidate('highlights')
+  }
+  const removeMark = async ({ id, text, page, locator, color }: Highlight): Promise<void> => {
+    closePop()
+    await window.folio.highlights.remove(id)
+    invalidate('highlights')
+    toast({
+      message: t('mark.removed'),
+      action: { label: t('mark.undo'), icon: <RotateCcw />, onClick: () => void addMark(text, page, locator ?? String(page), color) }
+    })
+  }
+  const openMark = pop?.kind === 'mark' ? marks.find((h) => h.id === pop.id) : undefined
 
   const navigateTo = (targetDoc: string, page: number): void => {
     closePop()
@@ -715,7 +787,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
             <div className="reader-loading">
               {error?.kind === 'missing' && doc ? (
                 <ReaderState
-                  art={lanternArt}
+                  art={missingArt}
                   title={t(doc.filePath ? 'reader.missing.title' : 'finished.elsewhere')}
                   path={doc.filePath}
                   body={doc.filePath ? t('reader.missing.desc') : t('reader.elsewhere.add', { title: doc.title })}
@@ -736,7 +808,7 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
                 />
               ) : error?.kind === 'notInLibrary' ? (
                 <ReaderState
-                  art={lanternArt}
+                  art={missingArt}
                   title={t('reader.error.notInLibrary')}
                   body={t('reader.notInLibrary.body')}
                   onBack={() => go({ name: 'library' })}
@@ -811,11 +883,29 @@ export function Reader({ docId, page: initialPage, docs }: { docId?: string; pag
           anchor={pop.anchor}
           onClose={closePop}
           onWord={(w) => setPop({ ...pop, word: w, sentence: null })}
+          onMark={() => void addMark(pop.selected, pop.page, pop.locator)}
           onNavigate={navigateTo}
         />
       )}
       {pop?.kind === 'phrase' && docId && (
-        <PhrasePopover text={pop.text} docId={docId} page={pop.page} anchor={pop.anchor} onClose={closePop} />
+        <PhrasePopover
+          text={pop.text}
+          page={pop.page}
+          anchor={pop.anchor}
+          onColor={(color) => void addMark(pop.text, pop.page, pop.locator, color)}
+          onClose={closePop}
+        />
+      )}
+      {openMark && pop && (
+        <PhrasePopover
+          text={openMark.text}
+          page={openMark.page}
+          anchor={pop.anchor}
+          color={openMark.color}
+          onColor={(color) => void recolorMark(openMark.id, color)}
+          onRemove={() => void removeMark(openMark)}
+          onClose={closePop}
+        />
       )}
     </div>
   )

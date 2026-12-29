@@ -142,7 +142,7 @@ export default function StageScreen() {
           page.loading ? (
             <ActivityIndicator color={c.textSecondary} style={styles.loading} />
           ) : (
-            <StateView pose="lantern" title={t(clubErrorKey(page.error))}>
+            <StateView art="personLantern" title={t(clubErrorKey(page.error))}>
               <Button label={t('clubs.retry')} variant="secondary" onPress={() => void page.reload()} />
             </StateView>
           )

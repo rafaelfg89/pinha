@@ -149,6 +149,22 @@ const MIGRATIONS: string[] = [
   // também sincroniza: o gatilho do livro passa a olhar a coluna nova.
   `ALTER TABLE books ADD COLUMN keep_off_cloud INTEGER NOT NULL DEFAULT 0;
    DROP TRIGGER sync_books_update;` + syncTrigger('book', 'books', 'UPDATE OF title, author, page_count, deleted_at, file_uri, keep_off_cloud'),
+  // 9: marcação de texto. A busca recomeça do zero para trazer os trechos que já estavam na
+  // conta (o app os ignorava antes de ter onde guardar).
+  `CREATE TABLE highlights (
+     id TEXT PRIMARY KEY,
+     book_id TEXT NOT NULL,
+     page INTEGER,
+     locator TEXT,
+     text TEXT NOT NULL,
+     note TEXT,
+     color TEXT NOT NULL DEFAULT 'yellow',
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   );
+   CREATE INDEX highlights_book ON highlights(book_id, created_at);
+   UPDATE sync_state SET cursor = 0;` +
+    [syncTrigger('highlight', 'highlights', 'INSERT'), syncTrigger('highlight', 'highlights', 'UPDATE'), syncTrigger('highlight', 'highlights', 'DELETE')].join(''),
 ]
 
 export function getDb(): SQLiteDatabase {

@@ -52,6 +52,18 @@ for (const href of ['javascript:alert(1)', 'data:text/html,x', 'file:///etc/pass
   assert.equal(parseReaderEvent({ type: 'link', href }), null, String(href).slice(0, 40))
 }
 
+// Marcação de texto: seleção e toque numa marca, com tetos de tamanho.
+const selection = { type: 'selection', text: 'Verdes mares bravios', page: 3, locator: '3#120' }
+assert.deepEqual(parseReaderEvent({ ...selection, extra: 1 }), selection)
+assert.deepEqual(parseReaderEvent({ ...selection, page: undefined }), { ...selection, page: null })
+for (const bad of [{ text: ' ' }, { text: 'x'.repeat(5001) }, { text: 1 }, { locator: null }, { locator: 'x'.repeat(2001) }, { page: 1.5 }]) {
+  assert.equal(parseReaderEvent({ ...selection, ...bad }), null, JSON.stringify(bad).slice(0, 40))
+}
+assert.deepEqual(parseReaderEvent({ type: 'deselect' }), { type: 'deselect' })
+assert.deepEqual(parseReaderEvent({ type: 'mark', id: 'a', word: 'mares', sentence: 'Verdes mares.' }), { type: 'mark', id: 'a', word: 'mares', sentence: 'Verdes mares.' })
+assert.deepEqual(parseReaderEvent({ type: 'mark', id: 'a' }), { type: 'mark', id: 'a', word: null, sentence: null })
+assert.equal(parseReaderEvent({ type: 'mark', id: 7 }), null)
+
 // As páginas geradas: CSP por hash do próprio script e os links desviados para o app.
 for (const page of ['book', 'pdf']) {
   const html = readFileSync(`assets/reader/${page}.html`, 'utf8')

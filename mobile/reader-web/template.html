@@ -19,8 +19,15 @@ foliate-view { display: block; position: fixed; inset: 0; }
 #viewerContainer .pdfViewer .page { margin: 12px auto; border: 0; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
 body.invert #viewerContainer .canvasWrapper { filter: invert(0.88) hue-rotate(180deg) contrast(0.92); }
 .textLayer mark.pinha-word { background: var(--reader-mark); color: transparent; border-radius: 2px; }
+/* Só o texto do livro pode ser selecionado, para marcar trechos. */
+.textLayer, #txt article { -webkit-user-select: text; user-select: text; }
+.text-marks { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: var(--mark-blend); }
+.text-marks div { position: absolute; border-radius: 2px; background: var(--mark-yellow); }
+.text-marks div[data-color='green'] { background: var(--mark-green); }
+.text-marks div[data-color='pink'] { background: var(--mark-pink); }
+foliate-view { --overlayer-highlight-opacity: 1; --overlayer-highlight-blend-mode: var(--mark-blend); }
 #txt { position: fixed; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-#txt article { max-width: 680px; margin: 0 auto; padding: 20px 22px 96px; }
+#txt article { position: relative; max-width: 680px; margin: 0 auto; padding: 20px 22px 96px; }
 #txt p { margin: 0 0 1em; -webkit-hyphens: auto; hyphens: auto; }
 #txt mark.pinha-word { background: var(--reader-mark); color: inherit; border-radius: 3px; }
 </style>

@@ -64,6 +64,11 @@ const dark: typeof light = {
 }
 
 export const colors = { light, dark }
+/** Trechos marcados: os papéis manteiga, sálvia e rosa (iguais aos de reader-web/common.js e do desktop). */
+export const MARK_COLORS = {
+  light: { yellow: '#F9D98A', green: '#C5D6BA', pink: '#F7C6C8' },
+  dark: { yellow: '#6B5414', green: '#3B5A40', pink: '#74404A' },
+} as const
 export type Colors = typeof light
 
 export const space = { 4: 4, 8: 8, 12: 12, 16: 16, 20: 20, 24: 24, 32: 32, 40: 40, 56: 56 } as const

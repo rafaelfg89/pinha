@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
 import { FolderOpen, Languages, Search } from 'lucide-react'
+import { streakTexts } from '@shared/streak'
 import type { Doc } from '@shared/types'
 import { useApp } from '../app-context'
 import { BookCover, Progress } from '../components/BookCover'
 import { PrimaryButton } from '../components/PrimaryButton'
+import { StreakDays } from '../components/StreakDays'
 import { WordCard } from '../components/WordCard'
 import { ActiveSessionCard } from '../components/paper'
 import { useQuery } from '../lib/store'
@@ -40,8 +42,6 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
   const hello = name ? t('home.greetingName', { greeting: greeting(), name }) : greeting()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const dateLine = useMemo(todayLine, [locale])
-  const todayIdx = (new Date().getDay() + 6) % 7
-  const maxSec = Math.max(1, ...(stats?.week.map((d) => d.seconds) ?? [1]))
 
   if (!list.length && docs) {
     return (
@@ -70,7 +70,7 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
   const page = current?.position?.page ?? 1
   const resumed = !!current?.position && page > 1
   const pct = current ? Math.round(progressOf(current) * 100) : 0
-  const streak = stats?.streak ?? 0
+  const streak = stats && streakTexts(stats.streak)
 
   return (
     <div className="screen">
@@ -117,9 +117,10 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
             </section>
           )}
 
-          <button className="card-forest week-card" onClick={() => go({ name: 'stats' })} aria-label={t('home.viewStats')}>
+          <button className="card-forest week-card" onClick={() => go({ name: 'stats' })} title={t('home.viewStats')}>
             <span className="text">
-              <span className="t-h2">{streak >= 1 ? plural(streak, 'home.streak') : t('home.streakNone')}</span>
+              <span className="t-h2">{streak ? t(streak.title.key, { count: streak.title.count }) : '\u00a0'}</span>
+              <span className="t-hand">{streak ? t(streak.line.key, { count: streak.line.count }) : '\u00a0'}</span>
               <span className="t-label">
                 {t('home.weekLine', {
                   time: duration(stats?.weekSeconds ?? 0),
@@ -129,18 +130,7 @@ export function Home({ docs, userName }: { docs: Doc[] | undefined; userName: st
                 })}
               </span>
             </span>
-            <span className="week-bars" aria-hidden>
-              {Array.from({ length: 7 }, (_, i) => {
-                const s = stats?.week[i]?.seconds ?? 0
-                return (
-                  <span
-                    key={i}
-                    className={`bar ${i === todayIdx ? 'today' : ''} ${!s && i !== todayIdx ? 'idle' : ''}`}
-                    style={{ height: Math.max(4, Math.round((s / maxSec) * 62)) }}
-                  />
-                )
-              })}
-            </span>
+            {stats && <StreakDays streak={stats.streak} weeks={1} label={t('streak.weekLabel', { count: stats.streak.calendar.slice(-7).filter((d) => d.read).length })} />}
           </button>
         </div>
 

@@ -1,11 +1,12 @@
 import { getDb, localDay } from './db'
 import { notify } from './live'
+import { streakOf, type Streak } from '@/lib/streak'
 
 export interface WeekStats {
   /** Segunda → domingo da semana atual. */
   days: { day: string; seconds: number }[]
   weekSeconds: number
-  streak: number
+  streak: Streak
 }
 
 export function addReading(bookId: string, seconds: number, pages: number): void {
@@ -15,6 +16,12 @@ export function addReading(bookId: string, seconds: number, pages: number): void
     localDay(), bookId, Math.round(seconds), Math.round(pages),
   )
   notify('stats')
+}
+
+/** Um dia conta para a sequência com pelo menos 60 s de leitura (regra do desktop). */
+export function readingStreak(now = new Date()): Streak {
+  const days = getDb().getAllSync<{ day: string }>('SELECT day FROM all_reading_days GROUP BY day HAVING SUM(seconds) >= 60')
+  return streakOf(days.map(r => r.day), now)
 }
 
 export function weekStats(now = new Date()): WeekStats {
@@ -29,17 +36,7 @@ export function weekStats(now = new Date()): WeekStats {
     const r = db.getFirstSync<{ s: number }>('SELECT COALESCE(SUM(seconds), 0) AS s FROM all_reading_days WHERE day = ?', day)
     return { day, seconds: r?.s ?? 0 }
   })
-  // Sequência: dias seguidos com leitura, contando de hoje (ou ontem) para trás.
-  // Um dia entra na sequência com pelo menos 60 s de leitura (regra do desktop).
-  const read = new Set(db.getAllSync<{ day: string }>('SELECT day FROM all_reading_days GROUP BY day HAVING SUM(seconds) >= 60').map(r => r.day))
-  let streak = 0
-  const cursor = new Date(now)
-  if (!read.has(localDay(cursor))) cursor.setDate(cursor.getDate() - 1)
-  while (read.has(localDay(cursor))) {
-    streak++
-    cursor.setDate(cursor.getDate() - 1)
-  }
-  return { days, weekSeconds: days.reduce((a, d) => a + d.seconds, 0), streak }
+  return { days, weekSeconds: days.reduce((a, d) => a + d.seconds, 0), streak: readingStreak(now) }
 }
 
 /** Livros concluídos no ano (como o desktop: chegou à última página dentro do ano). */
@@ -59,8 +56,7 @@ export interface StatsOverview {
   weekPages: number
   /** Dias da semana já passados, contando hoje (para páginas por dia). */
   daysSoFar: number
-  streak: number
-  bestStreak: number
+  streak: Streak
   wordsThisWeek: number
   wordsKnown: number
   vocab: { new: number; learning: number; known: number }
@@ -90,26 +86,6 @@ export function statsOverview(now = new Date()): StatsOverview {
   const lastWeekSeconds =
     db.getFirstSync<{ s: number }>('SELECT COALESCE(SUM(seconds), 0) AS s FROM all_reading_days WHERE day >= ? AND day < ?', localDay(lastMonday), localDay(monday))?.s ?? 0
 
-  // Sequência atual e recorde: dias com pelo menos 60 s (hoje ainda pode estar em aberto).
-  const readDays = db.getAllSync<{ day: string }>('SELECT day FROM all_reading_days GROUP BY day HAVING SUM(seconds) >= 60 ORDER BY day').map(r => r.day)
-  const set = new Set(readDays)
-  let streak = 0
-  const cursor = new Date(now)
-  if (!set.has(localDay(cursor))) cursor.setDate(cursor.getDate() - 1)
-  while (set.has(localDay(cursor))) {
-    streak++
-    cursor.setDate(cursor.getDate() - 1)
-  }
-  let best = 0
-  let run = 0
-  let prev: Date | null = null
-  for (const day of readDays) {
-    const d = new Date(`${day}T12:00:00`)
-    run = prev && Math.round((d.getTime() - prev.getTime()) / 86_400_000) === 1 ? run + 1 : 1
-    best = Math.max(best, run)
-    prev = d
-  }
-
   const vocabRows = db.getAllSync<{ status: string; n: number }>('SELECT status, COUNT(*) AS n FROM vocabulary GROUP BY status')
   const vocab = { new: 0, learning: 0, known: 0 }
   for (const r of vocabRows) if (r.status in vocab) vocab[r.status as keyof typeof vocab] = r.n
@@ -130,8 +106,7 @@ export function statsOverview(now = new Date()): StatsOverview {
     lastWeekSeconds,
     weekPages: days.reduce((a, d) => a + d.pages, 0),
     daysSoFar: ((now.getDay() + 6) % 7) + 1,
-    streak,
-    bestStreak: Math.max(best, streak),
+    streak: readingStreak(now),
     wordsThisWeek,
     wordsKnown: vocab.known,
     vocab,

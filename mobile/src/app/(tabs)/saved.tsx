@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Button } from '@/components/Button'
 import { Screen } from '@/components/Screen'
+import { SavedQuotes } from '@/components/SavedQuotes'
 import { SearchField } from '@/components/SearchField'
 import { StateView } from '@/components/StateView'
 import { Chip } from '@/components/ui'
@@ -16,6 +17,7 @@ import { useWindowLayout } from '@/theme/layout'
 import { type } from '@/theme/tokens'
 import { useTheme } from '@/theme/useTheme'
 
+type Tab = 'words' | 'quotes'
 type Filter = 'all' | 'learning' | 'known'
 const DAY = 86_400_000
 
@@ -23,6 +25,30 @@ const DAY = 86_400_000
 // Mesmo comportamento do desktop: busca na palavra e na tradução, filtros
 // Todas / Aprendendo / Dominadas, grupos por data e ▶ para ouvir.
 export default function SavedScreen() {
+  const { t } = useI18n()
+  const [tab, setTab] = useState<Tab>('words')
+  const params = useLocalSearchParams<{ term?: string }>()
+  // "Ver em Salvos", no dicionário, sempre leva às palavras.
+  const shown = params.term ? 'words' : tab
+  const tabs = (
+    <View style={styles.chips} accessibilityRole="tablist" accessibilityLabel={t('saved.tabs.label')}>
+      {(['words', 'quotes'] as const).map(id => (
+        <Chip
+          key={id}
+          label={t(`saved.tab.${id}`)}
+          selected={shown === id}
+          onPress={() => {
+            router.setParams({ term: undefined })
+            setTab(id)
+          }}
+        />
+      ))}
+    </View>
+  )
+  return shown === 'words' ? <SavedWords tabs={tabs} /> : <SavedQuotes tabs={tabs} />
+}
+
+function SavedWords({ tabs }: { tabs: ReactNode }) {
   const { t } = useI18n()
   const { c } = useTheme()
   const { twoPane } = useWindowLayout()
@@ -67,7 +93,8 @@ export default function SavedScreen() {
   if (!words.length) {
     return (
       <Screen title={t('saved.title')}>
-        <StateView pose="pineNut" title={t('saved.words.emptyTitle')} text={t('saved.words.emptyBody')}>
+        {tabs}
+        <StateView art="personShelf" title={t('saved.words.emptyTitle')} text={t('saved.words.emptyBody')}>
           <Button label={t('saved.empty.open')} onPress={() => router.push('/library')} />
         </StateView>
       </Screen>
@@ -79,6 +106,7 @@ export default function SavedScreen() {
 
   const list = (
     <>
+      {tabs}
       <SearchField value={query} onChangeText={setQuery} placeholder={t('saved.searchPlaceholder')} />
       <View style={styles.chips}>
         {(['all', 'learning', 'known'] as const).map(f => (

@@ -1,7 +1,9 @@
 import { BookOpen, ChevronLeft, Clock, Flame, Languages, Target } from 'lucide-react'
+import { streakTexts } from '@shared/streak'
 import type { Doc } from '@shared/types'
 import { useApp } from '../app-context'
 import { Progress } from '../components/BookCover'
+import { StreakDays } from '../components/StreakDays'
 import { useQuery } from '../lib/store'
 import { docState, duration, plural, progressOf } from '../lib/format'
 import { getIntlLocale, useI18n } from '../i18n'
@@ -29,6 +31,8 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
   const sunday = new Date(s.week[6].day + 'T12:00:00')
   const fmt = (d: Date): string => d.toLocaleDateString(getIntlLocale(), { day: 'numeric', month: 'long' })
 
+  const streak = streakTexts(s.streak)
+
   const kpis = [
     {
       icon: <Clock strokeWidth={2} />,
@@ -46,8 +50,8 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
     {
       icon: <Flame strokeWidth={2} />,
       label: t('stats.kpi.streak'),
-      value: plural(s.streak, 'stats.kpi.streakDays'),
-      sub: plural(s.bestStreak, 'stats.kpi.best')
+      value: plural(s.streak.current, 'stats.kpi.streakDays'),
+      sub: plural(s.streak.best, 'stats.kpi.best')
     },
     {
       icon: <Languages strokeWidth={2} />,
@@ -84,6 +88,15 @@ export function Stats({ docs }: { docs: Doc[] | undefined }): React.ReactNode {
           </div>
         ))}
       </div>
+
+      <section className="card streak-card">
+        <div className="col" style={{ gap: 8, flex: 1 }}>
+          <h2 className="t-h2">{t(streak.title.key, { count: streak.title.count })}</h2>
+          <p className="t-hand c-ember">{t(streak.line.key, { count: streak.line.count })}</p>
+          <p className="t-label c-secondary">{t('streak.next', { count: s.streak.next })}</p>
+        </div>
+        <StreakDays streak={s.streak} weeks={5} label={t('streak.monthLabel', { count: s.streak.calendar.filter((d) => d.read).length })} />
+      </section>
 
       <div className="two-col">
         <section className="card-forest">

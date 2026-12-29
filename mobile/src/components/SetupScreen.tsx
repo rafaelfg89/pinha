@@ -24,7 +24,7 @@ export function SetupScreen({ title, loading, error, footer, children }: { title
   if (loading) return <ActivityIndicator color={c.textSecondary} style={styles.loading} />
   if (error) {
     return (
-      <StateView pose="lantern" title={t(clubErrorKey(error))}>
+      <StateView art="personLantern" title={t(clubErrorKey(error))}>
         <Button label={t('common.back')} onPress={() => router.back()} />
       </StateView>
     )

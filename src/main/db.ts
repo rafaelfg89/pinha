@@ -215,7 +215,14 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE documents ADD COLUMN keep_off_cloud INTEGER NOT NULL DEFAULT 0;
   DROP TRIGGER IF EXISTS sync_documents_update;
-  ` + syncTrigger('book', 'documents', 'UPDATE OF title, author, page_count, md5, deleted_at, file_path, keep_off_cloud')
+  ` + syncTrigger('book', 'documents', 'UPDATE OF title, author, page_count, md5, deleted_at, file_path, keep_off_cloud'),
+  // 7: marcação de texto. O trecho ganha a cor e o ponto exato na página. A busca recomeça do zero
+  // para trazer também a cor do que já tinha chegado de outro aparelho.
+  `
+  ALTER TABLE highlights ADD COLUMN locator TEXT;
+  ALTER TABLE highlights ADD COLUMN color TEXT NOT NULL DEFAULT 'yellow';
+  UPDATE sync_state SET cursor = 0;
+  `
 ]
 
 export function openDb(): DatabaseSync {

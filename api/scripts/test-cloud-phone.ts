@@ -143,6 +143,7 @@ async function openPhone(name: string): Promise<Phone> {
   const fsNames = Object.keys(fileSystem(join(home, 'probe')))
   const stubs: Record<string, string[]> = {
     expo: ['requireOptionalNativeModule'],
+    'expo-notifications': ['AndroidImportance'],
     'expo-sqlite': ['openDatabaseSync'],
     'expo-sqlite/kv-store': ['Storage'],
     'expo-secure-store': ['getItem', 'setItem', 'WHEN_UNLOCKED_THIS_DEVICE_ONLY'],

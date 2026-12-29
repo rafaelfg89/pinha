@@ -1,6 +1,18 @@
 import { getDb, localDay, tx, uuidv7 } from '../db'
 import { deviceId, getSettings } from './settings'
-import type { Bookmark, DayStat, Highlight, PageText, ReadingPosition, StatsSummary, VocabStatus } from '@shared/types'
+import { streakOf } from '@shared/streak'
+import {
+  highlightColor,
+  type Bookmark,
+  type DayStat,
+  type Highlight,
+  type HighlightColor,
+  type NewHighlight,
+  type PageText,
+  type ReadingPosition,
+  type StatsSummary,
+  type VocabStatus
+} from '@shared/types'
 
 // ---------- Posição de leitura ----------
 
@@ -74,20 +86,24 @@ export function removeBookmark(id: string): void {
 export function listHighlights(): Highlight[] {
   return getDb()
     .prepare(
-      `SELECT h.id, h.document_id AS documentId, d.title, h.page, h.text, h.created_at AS createdAt
+      `SELECT h.id, h.document_id AS documentId, d.title, h.page, h.text, h.locator, h.color, h.created_at AS createdAt
        FROM highlights h JOIN documents d ON d.id = h.document_id
        WHERE d.deleted_at IS NULL ORDER BY h.created_at DESC`
     )
     .all() as unknown as Highlight[]
 }
 
-export function addHighlight(documentId: string, page: number, text: string): Highlight {
+export function addHighlight({ documentId, page, text, locator, color }: NewHighlight): Highlight {
   const id = uuidv7()
   const now = Date.now()
   getDb()
-    .prepare('INSERT INTO highlights (id, document_id, page, text, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(id, documentId, page, text.slice(0, 4000), now, now)
+    .prepare('INSERT INTO highlights (id, document_id, page, text, locator, color, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, documentId, page, text.slice(0, 4000), locator ?? null, highlightColor(color), now, now)
   return listHighlights().find((h) => h.id === id)!
+}
+
+export function setHighlightColor(id: string, color: HighlightColor): void {
+  getDb().prepare('UPDATE highlights SET color = ?, updated_at = ? WHERE id = ?').run(highlightColor(color), Date.now(), id)
 }
 
 export function removeHighlight(id: string): void {
@@ -140,23 +156,8 @@ export function statsSummary(): StatsSummary {
   let lastWeekSeconds = 0
   for (let i = 1; i <= 7; i++) lastWeekSeconds += byDay.get(localDay(addDays(monday, -i)))?.seconds ?? 0
 
-  // Sequência: dias seguidos com pelo menos 1 minuto (hoje ainda pode estar em aberto).
-  const active = (d: string): boolean => (byDay.get(d)?.seconds ?? 0) >= 60
-  let streak = 0
-  let cursor = active(localDay(today)) ? today : addDays(today, -1)
-  while (active(localDay(cursor))) {
-    streak++
-    cursor = addDays(cursor, -1)
-  }
-  const days = [...byDay.keys()].filter(active).sort()
-  let best = 0
-  let run = 0
-  let prev: string | null = null
-  for (const d of days) {
-    run = prev && localDay(addDays(new Date(prev + 'T12:00:00'), 1)) === d ? run + 1 : 1
-    best = Math.max(best, run)
-    prev = d
-  }
+  // Um dia conta para a sequência com pelo menos 1 minuto de leitura.
+  const streak = streakOf([...byDay.values()].filter((d) => d.seconds >= 60).map((d) => d.day), today)
 
   const weekStart = monday.getTime()
   const wordsThisWeek = (
@@ -200,7 +201,6 @@ export function statsSummary(): StatsSummary {
     weekPages: week.reduce((a, b) => a + b.pages, 0),
     lastWeekSeconds,
     streak,
-    bestStreak: Math.max(best, streak),
     wordsThisWeek: Number(wordsThisWeek),
     vocab,
     finishedThisYear: Number(finishedThisYear) + Number(paperFinished),

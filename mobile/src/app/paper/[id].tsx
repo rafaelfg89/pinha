@@ -43,7 +43,7 @@ export default function PaperBookScreen() {
 
   if (!book)
     return (
-      <StateView pose="lantern" title={t('paper.missing')} text={t('paper.missingText')}>
+      <StateView art="readerMissingBook" title={t('paper.missing')} text={t('paper.missingText')}>
         <Button label={t('common.back')} onPress={() => router.back()} />
       </StateView>
     )

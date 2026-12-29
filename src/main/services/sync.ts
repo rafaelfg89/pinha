@@ -18,7 +18,7 @@ import {
   type SyncData,
   type SyncDb
 } from '@shared/syncEngine'
-import { COVER_COLORS, type Settings } from '@shared/types'
+import { COVER_COLORS, highlightColor, type Settings } from '@shared/types'
 import { getDb, tx, uuidv7 } from '../db'
 import { accessToken, accountState, syncTerms } from './account'
 import { ApiError, request } from './api'
@@ -273,15 +273,17 @@ const collections: LocalCollections = guarded({
     read(id) {
       const h = first('SELECT h.*, d.md5 FROM highlights h JOIN documents d ON d.id = h.document_id WHERE h.id = ?', id)
       if (!h) return null
-      return h.md5 ? { bookId: h.document_id, page: h.page, text: h.text, note: h.note, createdAt: h.created_at } : 'later'
+      return h.md5 ? { bookId: h.document_id, page: h.page, locator: h.locator, text: h.text, note: h.note, color: h.color, createdAt: h.created_at } : 'later'
     },
     apply(id, data, updatedAt) {
       const quote = clip(data.text, 5000)
       if (!quote || !exists('documents', String(data.bookId))) return
       run(
-        `INSERT INTO highlights (id, document_id, page, text, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET text = excluded.text, note = excluded.note, updated_at = excluded.updated_at`,
-        id, String(data.bookId), int(data.page, 0, MAX_PAGE) ?? 1, quote, clip(data.note, 5000), time(data.createdAt) ?? updatedAt, updatedAt
+        `INSERT INTO highlights (id, document_id, page, text, note, locator, color, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET text = excluded.text, note = excluded.note, locator = COALESCE(excluded.locator, locator),
+           color = excluded.color, updated_at = excluded.updated_at`,
+        id, String(data.bookId), int(data.page, 0, MAX_PAGE) ?? 1, quote, clip(data.note, 5000), clip(data.locator, 2000), highlightColor(data.color),
+        time(data.createdAt) ?? updatedAt, updatedAt
       )
     },
     remove: (id) => run('DELETE FROM highlights WHERE id = ?', id)

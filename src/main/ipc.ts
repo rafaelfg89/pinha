@@ -20,6 +20,7 @@ import type {
   BookNote,
   DocMetaUpdate,
   FinishSessionInput,
+  NewHighlight,
   NewPaperBook,
   PageText,
   PaperBookPatch,
@@ -30,6 +31,7 @@ import type {
   SignInProvider,
   VocabStatus
 } from '@shared/types'
+import { highlightColor } from '@shared/types'
 import type { TimerPlan } from '@shared/timer'
 
 const str = (v: unknown, name = 'valor'): string => {
@@ -172,7 +174,17 @@ export function registerIpc(getWindow: () => BrowserWindow | null, onTheme: () =
   handle('bookmarks:toggle', (docId, page) => reading.toggleBookmark(str(docId), int(page)))
   handle('bookmarks:remove', (id) => reading.removeBookmark(str(id)))
   handle('highlights:list', () => reading.listHighlights())
-  handle('highlights:add', (docId, page, text) => reading.addHighlight(str(docId), int(page), str(text)))
+  handle('highlights:add', (input) => {
+    const h = input as NewHighlight
+    return reading.addHighlight({
+      documentId: str(h?.documentId),
+      page: int(h.page),
+      text: str(h.text),
+      locator: typeof h.locator === 'string' ? h.locator.slice(0, 100) : null,
+      color: highlightColor(h.color)
+    })
+  })
+  handle('highlights:setColor', (id, color) => reading.setHighlightColor(str(id), highlightColor(color)))
   handle('highlights:remove', (id) => reading.removeHighlight(str(id)))
 
   // Estatísticas

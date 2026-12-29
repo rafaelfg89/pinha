@@ -21,16 +21,6 @@ export const PAPER_ICONS = {
 } as const
 export type PaperIconName = keyof typeof PAPER_ICONS
 
-/** Serelepe, o mascote oficial (arte 19): estados de carregando, vazio e erro. */
-export const MASCOT = {
-  waving: require('../../assets/brand/mascot-waving.png'),
-  reading: require('../../assets/brand/mascot-reading.png'),
-  pineNut: require('../../assets/brand/mascot-pine-nut.png'),
-  sleeping: require('../../assets/brand/mascot-sleeping.png'),
-  lantern: require('../../assets/brand/mascot-lantern.png'),
-} as const
-export type MascotPose = keyof typeof MASCOT
-
 /**
  * Ilustrações editoriais da UI v2 (brand/ilustracoes/v4-editorial), em recorte de papel.
  * - readerAmongBooks: boas-vindas;
@@ -39,6 +29,8 @@ export type MascotPose = keyof typeof MASCOT
  * - readerUnderAraucaria: biblioteca vazia;
  * - readerFirstShelf: início sem livros (Arte 09);
  * - personOpeningBook: aceite dos termos (fundo transparente, vale nos dois temas).
+ * - personLantern, personNapping, personRibbon, personShelf e readerMissingBook:
+ *   estados de erro, vazio e livro não encontrado (as mesmas artes do desktop).
  */
 export const ART = {
   readerAmongBooks: require('../../assets/art/reader-among-books.jpg'),
@@ -47,6 +39,11 @@ export const ART = {
   readerUnderAraucaria: require('../../assets/art/reader-under-araucaria.jpg'),
   readerFirstShelf: require('../../assets/art/reader-first-shelf.webp'),
   personOpeningBook: require('../../assets/art/person-opening-book.webp'),
+  personLantern: require('../../assets/art/person-lantern.webp'),
+  personNapping: require('../../assets/art/person-napping.webp'),
+  personRibbon: require('../../assets/art/person-ribbon.webp'),
+  personShelf: require('../../assets/art/person-shelf.webp'),
+  readerMissingBook: require('../../assets/art/reader-missing-book.webp'),
   // Clubes de leitura (Figma "Direção de arte v2", Artes 05 a 08)
   readersOnBench: require('../../assets/art/readers-on-bench.webp'),
   readerOpensInvite: require('../../assets/art/reader-opens-invite.webp'),
@@ -61,6 +58,11 @@ export const ART_RATIO: Record<keyof typeof ART, number> = {
   readerUnderAraucaria: 1,
   readerFirstShelf: 1,
   personOpeningBook: 1,
+  personLantern: 1,
+  personNapping: 1,
+  personRibbon: 1,
+  personShelf: 1,
+  readerMissingBook: 1,
   readersOnBench: 1,
   readerOpensInvite: 1,
   readerAndBell: 1,

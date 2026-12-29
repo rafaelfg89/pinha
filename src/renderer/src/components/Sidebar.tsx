@@ -29,7 +29,8 @@ export function Sidebar(): React.ReactNode {
     : route.name === 'stats'
       ? 'home'
       : route.name
-  const streak = stats?.streak ?? 0
+  const streak = stats?.streak
+  const note = !streak?.current ? 'nav.streakNone' : streak.current > 1 ? 'nav.streak' : streak.todayDone ? 'nav.streakToday' : 'nav.streakNone'
   const state = useAccount()
   const { data: settings } = useQuery('settings', () => window.folio.settings.get())
   const name = settings?.userName || state?.account?.email?.split('@')[0]
@@ -53,7 +54,7 @@ export function Sidebar(): React.ReactNode {
       ))}
       <div className="grow" />
       <button className="sidebar-note t-caption" onClick={() => go({ name: 'stats' })}>
-        {streak >= 2 ? t('nav.streak', { count: streak }) : streak === 1 ? t('nav.streakToday') : t('nav.streakNone')}
+        {t(note, { count: streak?.current ?? 0 })}
       </button>
       {/* A conta, no pé da barra. Enquanto a entrada não abre, o convite não aparece aqui. */}
       {state?.account ? (
