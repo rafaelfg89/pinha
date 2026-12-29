@@ -99,8 +99,8 @@ export const fonts = {
 export const type = {
   /** v2/Display — Fraunces Black 44/46 */
   display: { fontFamily: fonts.display, fontSize: 44, lineHeight: 46, letterSpacing: -0.6 },
-  /** v2/H1 — Fraunces Black 32/36 */
-  largeTitle: { fontFamily: fonts.display, fontSize: 32, lineHeight: 36, letterSpacing: -0.4 },
+  /** v2/H1 — Fraunces Black 32/40 (32/36 no Figma): com menos altura, o Android corta o "g", o "j" e o "q". */
+  largeTitle: { fontFamily: fonts.display, fontSize: 32, lineHeight: 40, letterSpacing: -0.4 },
   /** v2/H2 — Fraunces Bold 24/30 */
   title: { fontFamily: fonts.titleBold, fontSize: 24, lineHeight: 30, letterSpacing: -0.2 },
   /** v2/H3 — Fraunces SemiBold 18/24 */

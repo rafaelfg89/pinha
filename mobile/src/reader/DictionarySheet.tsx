@@ -378,7 +378,7 @@ function Highlighted({ sentence, word, color }: { sentence: string; word: string
 }
 
 const styles = StyleSheet.create({
-  word: { fontFamily: 'Fraunces-Black', fontSize: 36, lineHeight: 40 },
+  word: { fontFamily: 'Fraunces-Black', fontSize: 36, lineHeight: 45 },
   flex: { flex: 1 },
   col: { flex: 1, gap: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
