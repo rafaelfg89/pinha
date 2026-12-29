@@ -60,7 +60,9 @@ documents and `README.md` **in the same delivery**.
 7. **Never put a `Date` inside a raw `sql` template**; and cast numeric params
    in date arithmetic (`current_date - ${n}::int`), or Postgres reads
    `date - date`.
-8. **Every job is repeatable.** It runs on every instance, every hour.
+8. **Every job is repeatable.** It runs on every instance, every hour. Club
+   notices leave right away through `jobs/pushLoop.ts`, woken by `notify()`;
+   never poll the database on a short timer, production sleeps when idle.
 
 ## Tests
 

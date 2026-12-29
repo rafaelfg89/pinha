@@ -6,11 +6,11 @@
  * dependem de algo acontecer agora (a sala abriu, alguém respondeu).
  *
  * Cada aviso é uma linha de `notification`, gravada junto com o que o causou.
- * O envio vem depois (`deliverPushes`): se o Google falhar, o laço tenta de
- * novo, e a caixa de entrada já tem o aviso de qualquer jeito.
+ * O envio vem logo depois (`jobs/pushLoop.ts` chama `deliverPushes`): se o
+ * Google falhar, tenta de novo, e a caixa de entrada já tem o aviso de qualquer jeito.
  */
 
-import { and, asc, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNull, lt, min, or, sql } from 'drizzle-orm'
 import type { Database, Transaction } from '../db/client.ts'
 import { club, notification, notificationPreference, pushToken } from '../db/schema.ts'
 import { pushConfigured, sendPush, type PushMessage } from '../notify/fcm.ts'
@@ -31,7 +31,14 @@ const GATE: Partial<Record<NotificationKind, keyof Preferences>> = {
 
 /** Avisos que só valem na hora. Depois disso, não adianta mais o push. */
 const FRESH_FOR_MS: Partial<Record<NotificationKind, number>> = { room_open: 3 * 3600_000 }
-const MAX_ATTEMPTS = 5
+
+/**
+ * Quando cada tentativa pode sair, contado de quando o aviso nasceu: na hora,
+ * 1 min, 5 min, 30 min e 2 h. Espaçadas, para o Google fora do ar por alguns
+ * minutos não gastar todas de uma vez.
+ */
+const RETRY_AT_MS = [0, 60_000, 5 * 60_000, 30 * 60_000, 2 * 3600_000]
+const MAX_ATTEMPTS = RETRY_AT_MS.length
 
 // ------------------------------------------------------------ preferências
 
@@ -74,6 +81,14 @@ export async function removePushToken(db: Database, accountId: string, token: st
 
 // -------------------------------------------------------------- caixa
 
+const listeners = new Set<() => void>()
+
+/** Chama quando nasce um aviso neste processo. A transação dele ainda pode estar aberta. */
+export function onNotify(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => void listeners.delete(listener)
+}
+
 /**
  * Grava os avisos de uma vez, respeitando as preferências de cada pessoa.
  * Chamado dentro da transação de quem causou o aviso.
@@ -95,6 +110,7 @@ export async function notify(
   }
   if (targets.length === 0) return 0
   await tx.insert(notification).values(targets.map((accountId) => ({ accountId, kind, clubId: input.clubId ?? null, payload: input.payload ?? {} })))
+  for (const wake of listeners) wake()
   return targets.length
 }
 
@@ -165,6 +181,27 @@ export function pushText(locale: Locale, kind: NotificationKind, clubName: strin
   return make({ club: clubName ?? 'Pinha Book' })
 }
 
+/** Pendente e já na hora da próxima tentativa. */
+function dueNow() {
+  const now = Date.now()
+  return or(
+    ...RETRY_AT_MS.map((wait, attempts) =>
+      and(eq(notification.pushAttempts, attempts), wait ? lt(notification.createdAt, new Date(now - wait)) : undefined),
+    ),
+  )
+}
+
+/** Quanto falta para o próximo aviso poder sair; `null` com a fila vazia. */
+export async function nextPushDelay(db: Database): Promise<number | null> {
+  const rows = await db
+    .select({ attempts: notification.pushAttempts, oldest: min(notification.createdAt) })
+    .from(notification)
+    .where(and(isNull(notification.pushedAt), lt(notification.pushAttempts, MAX_ATTEMPTS)))
+    .groupBy(notification.pushAttempts)
+  if (rows.length === 0) return null
+  return Math.max(0, Math.min(...rows.map((r) => r.oldest!.getTime() + RETRY_AT_MS[r.attempts]!)) - Date.now())
+}
+
 /**
  * Manda o push dos avisos pendentes. Repetível: cada linha é travada antes do
  * envio (`skip locked`), e quem chega depois pega as outras.
@@ -174,7 +211,7 @@ export async function deliverPushes(db: Database, limit = 200): Promise<number> 
   const pending = await db
     .select({ id: notification.id })
     .from(notification)
-    .where(and(isNull(notification.pushedAt), lt(notification.pushAttempts, MAX_ATTEMPTS)))
+    .where(and(isNull(notification.pushedAt), dueNow()))
     .orderBy(asc(notification.id))
     .limit(limit)
 

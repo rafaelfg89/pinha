@@ -7,7 +7,7 @@ import { notification, pushToken } from '../db/schema.ts'
 import { replaceOutbound } from '../lib/outbound.ts'
 import { forgetFcmToken } from '../notify/fcm.ts'
 import { cleanupAccounts, makeAccount } from '../test/helpers.ts'
-import { deliverPushes, listNotifications, markRead, notify, registerPushToken, setPreferences } from './notifications.ts'
+import { deliverPushes, listNotifications, markRead, nextPushDelay, notify, registerPushToken, setPreferences } from './notifications.ts'
 
 type Sent = { url: string; body: any; auth: string | null }
 let sent: Sent[] = []
@@ -69,7 +69,13 @@ describe('avisos', () => {
     assert.equal(pending!.pushedAt, null)
     assert.equal(pending!.pushAttempts, 1)
     answer = () => Response.json({ name: 'ok' })
+    // Um minuto antes da segunda tentativa: as cinco não podem sair em sequência.
+    assert.equal(await deliverPushes(db), 0)
+    const wait = await nextPushDelay(db)
+    assert.ok(wait !== null && wait > 50_000 && wait <= 60_000, `espera de ${wait}`)
+    await db.update(notification).set({ createdAt: new Date(Date.now() - 61_000) }).where(eq(notification.id, pending!.id))
     assert.equal(await deliverPushes(db), 1)
+    assert.equal(await nextPushDelay(db), null)
   })
 
   it('sala aberta de horas atrás não vira push; a caixa de entrada guarda', async () => {
